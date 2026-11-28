@@ -1,9 +1,9 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
 import { EV_MODELS, EVModel } from '../data/evModels';
-import { exportModelsToCSV, getSampleCSVTemplate } from '../utils/csvParser';
+import { exportModelsToCSV, getSampleCSVTemplate, normalizeBrandName } from '../utils/csvParser';
 import { getAdminAuthHeaders } from '../utils/authHeaders';
 
-const STORAGE_KEY = 'pakev_custom_catalog_v4';
+const STORAGE_KEY = 'pakev_custom_catalog_v5';
 
 const STALE_IMAGE_PATTERNS = [
   'crownelectricmobility.com/_next/image',
@@ -143,11 +143,11 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     let updatedList: EVModel[] = [];
 
     if (mode === 'replace') {
-      const brandToReplace = (targetBrand || newModels[0]?.brand || '').toLowerCase().trim();
-      if (brandToReplace) {
-        // Filter out all models belonging to this brand
+      const brandToReplace = normalizeBrandName(targetBrand || newModels[0]?.brand || '').toLowerCase().trim();
+      if (brandToReplace && brandToReplace !== 'custom ev') {
+        // Filter out all models belonging to this brand (normalized for variants like Crown vs Crown Electric)
         const remaining = (models || []).filter(
-          m => (m?.brand || '').toLowerCase().trim() !== brandToReplace
+          m => normalizeBrandName(m?.brand || '').toLowerCase().trim() !== brandToReplace
         );
         updatedList = [...remaining, ...newModels];
       } else {

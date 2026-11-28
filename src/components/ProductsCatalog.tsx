@@ -131,6 +131,17 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
   };
 
   useEffect(() => {
+    if (!selectedModelModal) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        closeModelModal();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedModelModal]);
+
+  useEffect(() => {
     if (!requestNonce) return;
     if (initialModelId) {
       const target = activeModels.find((m) => m.id === initialModelId);
@@ -576,244 +587,305 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
         </div>
       )}
 
-      {/* Model Specs Modal */}
+      {/* Model Specs Modal (Large View) */}
       {selectedModelModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-xl w-full p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto border border-slate-200 shadow-2xl">
-            <div className="flex items-start justify-between">
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          onClick={closeModelModal}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-5xl w-full max-h-[92vh] flex flex-col border border-slate-200 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Sticky Header */}
+            <div className="px-6 sm:px-8 py-5 border-b border-slate-200/80 bg-white flex items-start justify-between gap-4 shrink-0">
               <div>
-                <div className="flex items-center gap-2 mb-1 flex-wrap">
-                  <span className="px-2.5 py-0.5 rounded bg-purple-100 text-purple-800 text-xs font-bold uppercase">
+                <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                  <span className="px-3 py-1 rounded-md bg-purple-100 text-purple-800 text-xs font-extrabold uppercase tracking-wide">
                     {selectedModelModal.brand}
                   </span>
                   {selectedModelModal.category && (
-                    <span className="px-2.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
+                    <span className="px-3 py-1 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold">
                       {selectedModelModal.category}
                     </span>
                   )}
+                  <span
+                    className={`px-3 py-1 rounded-md text-xs font-bold border ${
+                      selectedModelModal.chemistry === 'lfp'
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : selectedModelModal.chemistry === 'graphene'
+                        ? 'bg-purple-50 text-purple-700 border-purple-200'
+                        : selectedModelModal.chemistry === 'nmc'
+                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                        : 'bg-rose-50 text-red-700 border-rose-200'
+                    }`}
+                  >
+                    {selectedModelModal.batteryType}
+                  </span>
                 </div>
-                <h2 className="text-2xl font-black text-slate-900 mt-2">
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
                   {getFullName(selectedModelModal)}
                 </h2>
               </div>
-              <button
-                onClick={closeModelModal}
-                className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-500 font-bold cursor-pointer"
-                aria-label="Close specifications"
-              >
-                ✕
-              </button>
+
+              <div className="flex items-center gap-4 shrink-0">
+                <div className="hidden sm:block text-right">
+                  <span className="text-[11px] text-slate-400 uppercase font-bold block">Ex-Factory Price</span>
+                  <strong className="text-2xl text-purple-700 font-black">
+                    {formatPKR(selectedModelModal.price)}
+                  </strong>
+                </div>
+                <button
+                  onClick={closeModelModal}
+                  className="w-10 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 hover:text-slate-900 font-bold cursor-pointer transition-colors"
+                  aria-label="Close specifications"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
-            {selectedModelModal.image && (
-              <div className="w-full h-52 sm:h-60 bg-slate-50 rounded-xl overflow-hidden flex items-center justify-center p-3 border border-slate-200">
-                <img
-                  src={selectedModelModal.image}
-                  alt={getFullName(selectedModelModal)}
-                  className="max-h-full max-w-full object-contain"
-                  referrerPolicy="no-referrer"
-                  onError={(e) => {
-                    (e.target as HTMLElement).style.display = 'none';
-                  }}
-                />
-              </div>
-            )}
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
-              <div>
-                <span className="text-slate-400 uppercase text-[10px] font-bold block">Retail Price</span>
-                <strong className="text-lg text-purple-700 font-extrabold">{formatPKR(selectedModelModal.price)}</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 uppercase text-[10px] font-bold block">Wh Capacity</span>
-                <strong className="text-lg text-slate-900 font-extrabold">{selectedModelModal.batteryWh} Wh</strong>
-              </div>
-              <div>
-                <span className="text-slate-400 uppercase text-[10px] font-bold block">Voltage &amp; Ah</span>
-                <span className="text-slate-800 font-bold">{selectedModelModal.voltage}V / {selectedModelModal.ampHours}Ah</span>
-              </div>
-              <div>
-                <span className="text-slate-400 uppercase text-[10px] font-bold block">Official Range</span>
-                <span className="text-blue-600 font-bold">{selectedModelModal.rangeMin}-{selectedModelModal.rangeMax} km</span>
-              </div>
-              <div>
-                <span className="text-slate-400 uppercase text-[10px] font-bold block">Motor Power</span>
-                <span className="text-slate-800 font-bold">{selectedModelModal.motor}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 uppercase text-[10px] font-bold block">Top Speed</span>
-                <span className="text-slate-800 font-bold">{selectedModelModal.topSpeed}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 uppercase text-[10px] font-bold block">Charge Speed</span>
-                <span className="text-slate-800 font-bold">{selectedModelModal.chargeTime}</span>
-              </div>
-              {selectedModelModal.charger && (
-                <div>
-                  <span className="text-slate-400 uppercase text-[10px] font-bold block">Charger Spec</span>
-                  <span className="text-slate-800 font-bold">{selectedModelModal.charger}</span>
-                </div>
-              )}
-              {selectedModelModal.speedModes && (
-                <div>
-                  <span className="text-slate-400 uppercase text-[10px] font-bold block">Speed Modes</span>
-                  <span className="text-slate-800 font-bold">{selectedModelModal.speedModes} Modes</span>
-                </div>
-              )}
-              {selectedModelModal.weight && (
-                <div>
-                  <span className="text-slate-400 uppercase text-[10px] font-bold block">Curb Weight</span>
-                  <span className="text-slate-800 font-bold">{selectedModelModal.weight}</span>
-                </div>
-              )}
-              {selectedModelModal.loadingCapacity && (
-                <div>
-                  <span className="text-slate-400 uppercase text-[10px] font-bold block">Max Payload</span>
-                  <span className="text-slate-800 font-bold">{selectedModelModal.loadingCapacity}</span>
-                </div>
-              )}
-              {selectedModelModal.brakes && (
-                <div>
-                  <span className="text-slate-400 uppercase text-[10px] font-bold block">Brake System</span>
-                  <span className="text-slate-800 font-bold">{selectedModelModal.brakes}</span>
-                </div>
-              )}
-              {selectedModelModal.security && (
-                <div>
-                  <span className="text-slate-400 uppercase text-[10px] font-bold block">Security</span>
-                  <span className="text-slate-800 font-bold">{selectedModelModal.security}</span>
-                </div>
-              )}
-              {selectedModelModal.waterResistance && (
-                <div>
-                  <span className="text-slate-400 uppercase text-[10px] font-bold block">Water Ingress</span>
-                  <span className="text-slate-800 font-bold">{selectedModelModal.waterResistance}</span>
-                </div>
-              )}
-            </div>
-
-            {/* Colors & Key Features */}
-            {(selectedModelModal.colors || selectedModelModal.keyFeatures) && (
-              <div className="space-y-3">
-                {selectedModelModal.colors && selectedModelModal.colors.length > 0 && (
-                  <div>
-                    <span className="text-slate-500 uppercase text-[10px] font-extrabold tracking-wider block mb-1.5">
-                      Available Official Colors
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {selectedModelModal.colors.map(col => (
-                        <span key={col} className="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
-                          {col}
-                        </span>
-                      ))}
+            {/* Scrollable Body */}
+            <div className="p-6 sm:p-8 space-y-7 overflow-y-auto flex-1">
+              {/* Large Hero Showcase: Image + Core Specs Side-by-Side */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left: Large Vehicle Image Showcase */}
+                <div className="lg:col-span-6 space-y-4">
+                  <div className="w-full h-72 sm:h-88 lg:h-[400px] bg-gradient-to-b from-slate-50 via-white to-slate-100/70 rounded-2xl overflow-hidden flex items-center justify-center p-5 border border-slate-200 relative">
+                    {selectedModelModal.image ? (
+                      <img
+                        src={selectedModelModal.image}
+                        alt={getFullName(selectedModelModal)}
+                        className="max-h-full max-w-full object-contain filter drop-shadow-sm"
+                        referrerPolicy="no-referrer"
+                        onError={(e) => {
+                          (e.target as HTMLElement).style.display = 'none';
+                          const parent = (e.target as HTMLElement).parentElement;
+                          if (parent) {
+                            const fallback = parent.querySelector('.svg-modal-fallback');
+                            if (fallback) fallback.classList.remove('hidden');
+                          }
+                        }}
+                      />
+                    ) : null}
+                    <div className={`svg-modal-fallback ${selectedModelModal.image ? 'hidden' : 'block'} w-full h-full flex items-center justify-center`}>
+                      <AnimatedEVBikeSvg className="w-full h-48 text-purple-600" />
                     </div>
                   </div>
-                )}
 
-                {selectedModelModal.keyFeatures && selectedModelModal.keyFeatures.length > 0 && (
-                  <div>
-                    <span className="text-slate-500 uppercase text-[10px] font-extrabold tracking-wider block mb-1.5">
-                      Key Highlights &amp; Equipment
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                      {selectedModelModal.keyFeatures.map((feat, idx) => (
-                        <div key={idx} className="flex items-center gap-1.5 text-xs text-slate-700 font-medium bg-purple-50/50 px-2.5 py-1.5 rounded-lg border border-purple-100">
-                          <span className="text-purple-600 font-bold">✓</span> {feat}
-                        </div>
-                      ))}
+                  {selectedModelModal.warranty && (
+                    <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-sm text-emerald-900">
+                      <span className="font-extrabold block uppercase text-[11px] text-emerald-800 tracking-wider mb-0.5">
+                        Official Warranty Coverage
+                      </span>
+                      <span className="font-semibold">{selectedModelModal.warranty}</span>
                     </div>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Official Visual Highlights & Engineering Breakdown */}
-            {selectedModelModal.featureHighlights && selectedModelModal.featureHighlights.length > 0 && (
-              <div className="pt-2 border-t border-slate-200">
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="w-4 h-4 text-purple-600" />
-                    <h4 className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-wider">
-                      Official Visual Highlights &amp; Engineering
-                    </h4>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-800">
-                    {selectedModelModal.featureHighlights.length} Official Highlights
-                  </span>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {selectedModelModal.featureHighlights.map((feat, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-white rounded-xl overflow-hidden border border-slate-200 shadow-xs hover:border-purple-300 transition-all flex flex-col group"
-                    >
-                      {feat.image && (
-                        <div className="w-full h-44 bg-slate-900/5 overflow-hidden flex items-center justify-center relative">
-                          <img
-                            src={feat.image}
-                            alt={feat.title}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            loading="lazy"
-                            referrerPolicy="no-referrer"
-                          />
-                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 backdrop-blur-xs text-[10px] font-extrabold text-white">
-                            Highlight #{idx + 1}
+
+                {/* Right: Spacious Spec Cards & Colors */}
+                <div className="lg:col-span-6 space-y-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 text-sm bg-slate-50 p-5 rounded-2xl border border-slate-200">
+                    <div>
+                      <span className="text-slate-400 uppercase text-[11px] font-bold block">Retail Price</span>
+                      <strong className="text-lg sm:text-xl text-purple-700 font-black">
+                        {formatPKR(selectedModelModal.price)}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 uppercase text-[11px] font-bold block">Wh Capacity</span>
+                      <strong className="text-lg sm:text-xl text-slate-900 font-black">
+                        {selectedModelModal.batteryWh} Wh
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 uppercase text-[11px] font-bold block">Voltage &amp; Ah</span>
+                      <span className="text-slate-900 font-bold text-base">
+                        {selectedModelModal.voltage}V / {selectedModelModal.ampHours}Ah
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 uppercase text-[11px] font-bold block">Official Range</span>
+                      <span className="text-blue-600 font-extrabold text-base">
+                        {selectedModelModal.rangeMin}-{selectedModelModal.rangeMax} km
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 uppercase text-[11px] font-bold block">Motor Power</span>
+                      <span className="text-slate-900 font-bold">{selectedModelModal.motor}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 uppercase text-[11px] font-bold block">Top Speed</span>
+                      <span className="text-slate-900 font-bold text-base">{selectedModelModal.topSpeed}</span>
+                    </div>
+                    <div>
+                      <span className="text-slate-400 uppercase text-[11px] font-bold block">Charge Speed</span>
+                      <span className="text-slate-900 font-bold">{selectedModelModal.chargeTime}</span>
+                    </div>
+                    {selectedModelModal.charger && (
+                      <div>
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Charger Spec</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.charger}</span>
+                      </div>
+                    )}
+                    {selectedModelModal.speedModes && (
+                      <div>
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Speed Modes</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.speedModes} Modes</span>
+                      </div>
+                    )}
+                    {selectedModelModal.weight && (
+                      <div>
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Curb Weight</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.weight}</span>
+                      </div>
+                    )}
+                    {selectedModelModal.loadingCapacity && (
+                      <div>
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Max Payload</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.loadingCapacity}</span>
+                      </div>
+                    )}
+                    {selectedModelModal.brakes && (
+                      <div>
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Brake System</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.brakes}</span>
+                      </div>
+                    )}
+                    {selectedModelModal.security && (
+                      <div className="col-span-2 sm:col-span-3">
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Security</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.security}</span>
+                      </div>
+                    )}
+                    {selectedModelModal.waterResistance && (
+                      <div>
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Water Ingress</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.waterResistance}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedModelModal.colors && selectedModelModal.colors.length > 0 && (
+                    <div>
+                      <span className="text-slate-500 uppercase text-xs font-extrabold tracking-wider block mb-2">
+                        Available Official Colors
+                      </span>
+                      <div className="flex flex-wrap gap-2">
+                        {selectedModelModal.colors.map(col => (
+                          <span key={col} className="px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 text-xs font-bold">
+                            {col}
                           </span>
-                        </div>
-                      )}
-                      <div className="p-3.5 flex-1 flex flex-col justify-between">
-                        <h5 className="font-bold text-slate-900 text-xs sm:text-sm mb-1.5 group-hover:text-purple-700 transition-colors">
-                          {feat.title}
-                        </h5>
-                        <p className="text-[11px] sm:text-xs text-slate-600 leading-relaxed">
-                          {feat.description}
-                        </p>
+                        ))}
                       </div>
                     </div>
-                  ))}
+                  )}
+
+                  <div className="p-4 sm:p-5 bg-purple-50 border border-purple-200 rounded-2xl text-sm text-purple-900 space-y-2">
+                    <strong className="block font-extrabold text-purple-950">Datasheet Summary</strong>
+                    <p className="leading-relaxed text-xs sm:text-sm">{selectedModelModal.note}</p>
+                    {selectedModelModal.source && (
+                      <a
+                        href={selectedModelModal.source}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 font-bold text-purple-700 hover:text-purple-900 underline mt-1 text-xs sm:text-sm"
+                      >
+                        {selectedModelModal.sourceName} Official Link <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
-            )}
 
-            {selectedModelModal.warranty && (
-              <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-900">
-                <span className="font-bold block uppercase text-[10px] text-emerald-800 mb-0.5">Official Warranty</span>
-                <span>{selectedModelModal.warranty}</span>
-              </div>
-            )}
+              {/* Full-Width Key Highlights & Equipment */}
+              {selectedModelModal.keyFeatures && selectedModelModal.keyFeatures.length > 0 && (
+                <div className="pt-2 border-t border-slate-200">
+                  <span className="text-slate-500 uppercase text-xs font-extrabold tracking-wider block mb-3">
+                    Key Highlights &amp; Equipment
+                  </span>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {selectedModelModal.keyFeatures.map((feat, idx) => (
+                      <div key={idx} className="flex items-center gap-2 text-xs sm:text-sm text-slate-700 font-semibold bg-purple-50/60 px-3.5 py-2.5 rounded-xl border border-purple-100">
+                        <span className="text-purple-600 font-black">✓</span> {feat}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
-            <div className="p-4 bg-purple-50 border border-purple-200 rounded-xl text-xs text-purple-900 space-y-2">
-              <strong className="block font-bold">Datasheet Note:</strong>
-              <p>{selectedModelModal.note}</p>
-              {selectedModelModal.source && (
-                <a
-                  href={selectedModelModal.source}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 font-bold text-purple-700 underline mt-1"
-                >
-                  {selectedModelModal.sourceName} Official Link <ExternalLink className="w-3 h-3" />
-                </a>
+              {/* Official Visual Highlights & Engineering Breakdown */}
+              {selectedModelModal.featureHighlights && selectedModelModal.featureHighlights.length > 0 && (
+                <div className="pt-4 border-t border-slate-200">
+                  <div className="flex items-center justify-between mb-4">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-purple-600" />
+                      <h4 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">
+                        Official Visual Highlights &amp; Engineering
+                      </h4>
+                    </div>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-100 text-purple-800">
+                      {selectedModelModal.featureHighlights.length} Official Highlights
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {selectedModelModal.featureHighlights.map((feat, idx) => (
+                      <div
+                        key={idx}
+                        className="bg-white rounded-2xl overflow-hidden border border-slate-200 shadow-xs hover:border-purple-300 transition-all flex flex-col group"
+                      >
+                        {feat.image && (
+                          <div className="w-full h-48 bg-slate-900/5 overflow-hidden flex items-center justify-center relative">
+                            <img
+                              src={feat.image}
+                              alt={feat.title}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              loading="lazy"
+                              referrerPolicy="no-referrer"
+                            />
+                            <span className="absolute bottom-2 left-2 px-2.5 py-0.5 rounded bg-black/75 backdrop-blur-xs text-[10px] font-extrabold text-white">
+                              Highlight #{idx + 1}
+                            </span>
+                          </div>
+                        )}
+                        <div className="p-4 flex-1 flex flex-col justify-between">
+                          <h5 className="font-bold text-slate-900 text-sm mb-1.5 group-hover:text-purple-700 transition-colors">
+                            {feat.title}
+                          </h5>
+                          <p className="text-xs text-slate-600 leading-relaxed">
+                            {feat.description}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
 
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                onClick={closeModelModal}
-                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-xl cursor-pointer"
-              >
-                Close
-              </button>
-              <button
-                onClick={() => {
-                  const id = selectedModelModal.id;
-                  closeModelModal();
-                  if (onSelectModelForTool) onSelectModelForTool(id, 'range');
-                }}
-                className="px-5 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl cursor-pointer"
-              >
-                Launch in Range Estimator
-              </button>
+            {/* Sticky Footer Actions */}
+            <div className="px-6 sm:px-8 py-4 border-t border-slate-200/80 bg-slate-50 flex flex-wrap justify-between items-center gap-3 shrink-0">
+              <span className="text-xs text-slate-500 font-medium hidden sm:inline">
+                Showing verified technical specifications for {getFullName(selectedModelModal)}
+              </span>
+              <div className="flex items-center gap-3 ml-auto">
+                <button
+                  onClick={closeModelModal}
+                  className="px-5 py-2.5 bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs sm:text-sm font-bold rounded-xl cursor-pointer transition-colors"
+                >
+                  Close
+                </button>
+                <button
+                  onClick={() => {
+                    const id = selectedModelModal.id;
+                    closeModelModal();
+                    if (onSelectModelForTool) onSelectModelForTool(id, 'range');
+                  }}
+                  className="px-6 py-2.5 bg-purple-600 hover:bg-purple-700 text-white text-xs sm:text-sm font-bold rounded-xl cursor-pointer transition-colors shadow-xs"
+                >
+                  Launch in Range Estimator
+                </button>
+              </div>
             </div>
           </div>
         </div>

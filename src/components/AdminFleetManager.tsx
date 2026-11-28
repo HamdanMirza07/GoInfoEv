@@ -453,7 +453,7 @@ export const AdminFleetManager: React.FC = () => {
           </div>
           <div className="bg-white/5 rounded-2xl p-3 border border-white/10">
             <div className="text-[11px] text-slate-400 font-bold uppercase">Crown Models</div>
-            <div className="text-2xl font-black text-amber-400 mt-0.5">{brandCounts['Crown'] || 0}</div>
+            <div className="text-2xl font-black text-amber-400 mt-0.5">{(brandCounts['Crown Electric'] || 0) + (brandCounts['Crown'] || 0) + (brandCounts['Crown Electric Mobility'] || 0)}</div>
           </div>
           <div className="bg-white/5 rounded-2xl p-3 border border-white/10">
             <div className="text-[11px] text-slate-400 font-bold uppercase">Metro Models</div>

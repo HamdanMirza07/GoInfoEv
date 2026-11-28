@@ -106,6 +106,94 @@ export function detectChemistry(text: string): 'lfp' | 'nmc' | 'graphene' | 'lea
   return 'graphene';
 }
 
+export const STANDARD_CSV_HEADERS = [
+  'id',
+  'name',
+  'brand',
+  'category',
+  'status',
+  'price_pkr',
+  'price_numeric_pkr',
+  'currency',
+  'description',
+  'motor',
+  'battery',
+  'range',
+  'top_speed',
+  'charging_time',
+  'load_capacity',
+  'weight',
+  'security',
+  'brakes',
+  'colours',
+  'extra_features',
+  'closest_current_model',
+  'product_url',
+  'image_key',
+  'image_file_white_bg_webp',
+  'image_source_url',
+  'notes'
+] as const;
+
+/**
+ * Unwraps broken Vercel/Next.js image optimizer proxy URLs (/_next/image?url=...) into direct working asset URLs.
+ */
+export function unwrapImageUrl(rawUrl?: string, notesFallback?: string): string | undefined {
+  const clean = (u?: string): string | undefined => {
+    if (!u) return undefined;
+    const trimmed = u.split('\n')[0].trim();
+    if (!trimmed) return undefined;
+    if (trimmed.includes('/_next/image?')) {
+      try {
+        const parsed = new URL(trimmed);
+        const inner = parsed.searchParams.get('url');
+        if (inner) {
+          const decoded = decodeURIComponent(inner);
+          if (decoded.startsWith('/')) {
+            return `${parsed.origin}${decoded}`;
+          }
+          if (decoded.startsWith('http')) {
+            return decoded;
+          }
+        }
+      } catch {
+        // Fallback manual decode if malformed URL
+        const m = trimmed.match(/^(https?:\/\/[^/]+)\/_next\/image\?[^#]*?url=([^&]+)/i);
+        if (m) {
+          const decoded = decodeURIComponent(m[2]);
+          if (decoded.startsWith('/')) return `${m[1]}${decoded}`;
+          if (decoded.startsWith('http')) return decoded;
+        }
+      }
+    }
+    return trimmed;
+  };
+
+  const primary = clean(rawUrl);
+  if (primary) return primary;
+
+  if (notesFallback) {
+    const imgMatch = notesFallback.match(/Image:\s*(https?:\/\/\S+)/i);
+    if (imgMatch) {
+      return clean(imgMatch[1]);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Normalizes known brand name variants so catalogs never split the same brand across duplicate filter tabs.
+ */
+export function normalizeBrandName(rawBrand?: string): string {
+  const b = (rawBrand || '').trim();
+  if (!b) return 'Custom EV';
+  const lower = b.toLowerCase();
+  if (lower === 'crown electric mobility' || lower === 'crown' || lower === 'crown electric') {
+    return 'Crown Electric';
+  }
+  return b;
+}
+
 /**
  * Smartly parse any CSV content into EVModel array.
  */
@@ -134,47 +222,71 @@ export function parseEVModelsCSV(
     };
   }
 
-  const rawHeader = rows[0].map(h => h.replace(/^﻿/, '').trim().toLowerCase());
+  const rawHeader = rows[0].map(h => h.replace(/^\uFEFF/, '').trim().toLowerCase());
   const dataRows = rows.slice(1);
 
-  // Check if standard EV schema
+  // Check if standard EV schema (new 26-column format OR legacy standard schema)
   const isStandard =
     rawHeader.includes('brand') ||
-    (rawHeader.includes('model') && rawHeader.includes('price'));
+    rawHeader.includes('price_numeric_pkr') ||
+    rawHeader.includes('image_source_url') ||
+    (rawHeader.includes('model') && rawHeader.includes('price')) ||
+    (rawHeader.includes('name') && (rawHeader.includes('motor') || rawHeader.includes('battery')));
 
   // Detect WebScraper format
   const isScraper =
-    rawHeader.includes('web_scraper_order') ||
-    rawHeader.includes('item_page_link') ||
-    (rawHeader.includes('title') && rawHeader.includes('title2'));
+    !isStandard &&
+    (rawHeader.includes('web_scraper_order') ||
+      rawHeader.includes('item_page_link') ||
+      (rawHeader.includes('title') && rawHeader.includes('title2')));
 
   const parsedModels: EVModel[] = [];
   let detectedBrand = targetBrandOverride || '';
 
+  const findHeaderIndex = (candidates: string[]): number => {
+    for (const c of candidates) {
+      const idx = rawHeader.findIndex(h => h === c);
+      if (idx !== -1) return idx;
+    }
+    return -1;
+  };
+
   if (isStandard) {
-    // STANDARD CSV PARSING - Flexible alias mapping
-    const brandIdx = rawHeader.findIndex(h => h === 'brand' || h === 'brand_name' || h === 'manufacturer' || h === 'company');
-    const modelIdx = rawHeader.findIndex(h => h === 'model' || h === 'model_name' || h === 'product_name' || h === 'product' || h === 'vehicle_name' || h === 'name');
-    const variantIdx = rawHeader.findIndex(h => h === 'variant' || h === 'version' || h === 'trim');
-    const priceIdx = rawHeader.findIndex(h => h === 'price' || h === 'product_price' || h === 'cost' || h === 'price_pkr');
-    const voltIdx = rawHeader.findIndex(h => h === 'voltage' || h === 'volts' || h === 'battery_voltage');
-    const ahIdx = rawHeader.findIndex(h => h === 'amphours' || h === 'ah' || h === 'capacity' || h === 'battery_capacity_ah' || h === 'battery_capacity');
-    const whIdx = rawHeader.findIndex(h => h === 'batterywh' || h === 'wh' || h === 'energy');
-    const chemIdx = rawHeader.findIndex(h => h === 'chemistry' || h === 'battery_chemistry');
-    const bTypeIdx = rawHeader.findIndex(h => h === 'batterytype' || h === 'battery_type' || h === 'battery');
-    const bLabelIdx = rawHeader.findIndex(h => h === 'batterylabel' || h === 'battery_label' || h === 'battery_spec');
-    const motorIdx = rawHeader.findIndex(h => h === 'motor' || h === 'motor_power' || h === 'motor_power_w' || h === 'motor_watts');
-    const rMinIdx = rawHeader.findIndex(h => h === 'rangemin' || h === 'range_min' || h === 'range' || h === 'range_km');
-    const rMaxIdx = rawHeader.findIndex(h => h === 'rangemax' || h === 'range_max');
-    const speedIdx = rawHeader.findIndex(h => h === 'topspeed' || h === 'top_speed' || h === 'speed' || h === 'max_speed' || h === 'top_speed_kmh');
-    const imgIdx = rawHeader.findIndex(h => h === 'image' || h === 'image_url' || h === 'image2' || h === 'image_2' || h === 'photo');
-    const noteIdx = rawHeader.findIndex(h => h === 'note' || h === 'description' || h === 'notes');
-    const featIdx = rawHeader.findIndex(h => h === 'keyfeatures' || h === 'features' || h === 'key_features');
-    const srcIdx = rawHeader.findIndex(h => h === 'source' || h === 'product_url' || h === 'item_page_link' || h === 'link' || h === 'url');
-    const chargerIdx = rawHeader.findIndex(h => h === 'charger');
-    const warrantyIdx = rawHeader.findIndex(h => h === 'warranty' || h === 'battery_warranty_months' || h === 'warranty_months');
-    const brakesIdx = rawHeader.findIndex(h => h === 'brakes');
-    const controllerIdx = rawHeader.findIndex(h => h === 'controller_ah' || h === 'controller');
+    // STANDARD CSV PARSING (Supports exact 26-column schema + legacy schema aliases)
+    const idIdx = findHeaderIndex(['id', 'model_id', 'slug']);
+    const brandIdx = findHeaderIndex(['brand', 'brand_name', 'manufacturer', 'company']);
+    const modelIdx = findHeaderIndex(['model', 'model_name', 'name', 'product_name', 'product', 'vehicle_name']);
+    const variantIdx = findHeaderIndex(['variant', 'version', 'trim']);
+    const categoryIdx = findHeaderIndex(['category', 'vehicle_type', 'body_type', 'class']);
+    const statusIdx = findHeaderIndex(['status', 'availability']);
+    const priceIdx = findHeaderIndex(['price_numeric_pkr', 'price', 'price_pkr', 'product_price', 'cost']);
+    const currencyIdx = findHeaderIndex(['currency']);
+    const voltIdx = findHeaderIndex(['voltage', 'volts', 'battery_voltage']);
+    const ahIdx = findHeaderIndex(['amphours', 'amp_hours', 'ah', 'capacity', 'battery_capacity_ah', 'battery_capacity']);
+    const whIdx = findHeaderIndex(['batterywh', 'wh', 'energy']);
+    const chemIdx = findHeaderIndex(['chemistry', 'battery_chemistry']);
+    const bLabelIdx = findHeaderIndex(['battery', 'batterylabel', 'battery_label', 'battery_spec']);
+    const bTypeIdx = findHeaderIndex(['batterytype', 'battery_type', 'battery']);
+    const motorIdx = findHeaderIndex(['motor', 'motor_power', 'motor_power_w', 'motor_watts']);
+    const rMinIdx = findHeaderIndex(['range', 'rangemin', 'range_min', 'range_km']);
+    const rMaxIdx = findHeaderIndex(['rangemax', 'range_max']);
+    const speedIdx = findHeaderIndex(['top_speed', 'topspeed', 'speed', 'max_speed', 'top_speed_kmh']);
+    const chargeIdx = findHeaderIndex(['charging_time', 'chargetime', 'charge_time', 'charging']);
+    const loadIdx = findHeaderIndex(['load_capacity', 'loadingcapacity', 'loading_capacity', 'payload', 'max_load']);
+    const weightIdx = findHeaderIndex(['weight', 'curb_weight', 'net_weight']);
+    const securityIdx = findHeaderIndex(['security', 'anti_theft', 'lock']);
+    const colorsIdx = findHeaderIndex(['colours', 'colors', 'color_options']);
+    const imgIdx = findHeaderIndex(['image_source_url', 'image', 'image_url', 'image2', 'image_2', 'photo']);
+    const imgKeyIdx = findHeaderIndex(['image_key']);
+    const imgFileIdx = findHeaderIndex(['image_file_white_bg_webp']);
+    const descIdx = findHeaderIndex(['description', 'note', 'desc']);
+    const notesIdx = findHeaderIndex(['notes', 'note', 'description']);
+    const featIdx = findHeaderIndex(['extra_features', 'keyfeatures', 'features', 'key_features']);
+    const closestIdx = findHeaderIndex(['closest_current_model']);
+    const srcIdx = findHeaderIndex(['product_url', 'source', 'item_page_link', 'link', 'url']);
+    const chargerIdx = findHeaderIndex(['charger']);
+    const warrantyIdx = findHeaderIndex(['warranty', 'battery_warranty_months', 'warranty_months']);
+    const brakesIdx = findHeaderIndex(['brakes', 'brake_system']);
     const fBrakeIdx = rawHeader.findIndex(h => h === 'front_brake' || h.includes('front_brake'));
     const rBrakeIdx = rawHeader.findIndex(h => h === 'rear_brake' || h.includes('rear_brake'));
 
@@ -182,21 +294,41 @@ export function parseEVModelsCSV(
       const row = dataRows[i];
       const rawModelVal = modelIdx >= 0 && row[modelIdx] ? row[modelIdx].trim() : '';
       const rawBrandVal = brandIdx >= 0 && row[brandIdx] ? row[brandIdx].trim() : '';
-      const brand = targetBrandOverride || rawBrandVal || 'Custom EV';
+      const brand = targetBrandOverride
+        ? normalizeBrandName(targetBrandOverride)
+        : normalizeBrandName(rawBrandVal || 'Custom EV');
       if (!detectedBrand && brand) detectedBrand = brand;
 
       let modelName = rawModelVal || `Model ${i + 1}`;
+      if (rawBrandVal && modelName.toLowerCase().startsWith(rawBrandVal.toLowerCase())) {
+        modelName = modelName.replace(new RegExp(`^${rawBrandVal}\\s*`, 'i'), '').trim();
+      }
       if (brand && modelName.toLowerCase().startsWith(brand.toLowerCase())) {
         modelName = modelName.replace(new RegExp(`^${brand}\\s*`, 'i'), '').trim();
       }
+      if (brand === 'Crown Electric') {
+        modelName = modelName.replace(/^Crown(?:\s+Electric(?:\s+Mobility)?)?\s*/i, '').trim();
+      }
       if (!modelName) modelName = rawModelVal || `Model ${i + 1}`;
-      if (!detectedBrand && brand) detectedBrand = brand;
 
-      const price = extractPrice(row[priceIdx]) || 200000;
+      let variant = variantIdx >= 0 && row[variantIdx] ? row[variantIdx].trim() : '';
+      const parenMatch = modelName.match(/^(.+?)\s*\(([^)]+)\)\s*$/);
+      if (parenMatch && !variant) {
+        modelName = parenMatch[1].trim();
+        variant = parenMatch[2].trim();
+      }
+
+      const price = extractPrice(priceIdx >= 0 ? row[priceIdx] : undefined) || 200000;
+      const batteryLabelRaw = bLabelIdx >= 0 && row[bLabelIdx] ? row[bLabelIdx].trim() : '';
+      const batteryTypeRaw = bTypeIdx >= 0 && row[bTypeIdx] ? row[bTypeIdx].trim() : '';
+      const notesRaw = notesIdx >= 0 && row[notesIdx] ? row[notesIdx].trim() : '';
+      const descRaw = descIdx >= 0 && row[descIdx] ? row[descIdx].trim() : '';
+      const combinedBatteryText = `${batteryLabelRaw} ${batteryTypeRaw} ${notesRaw} ${descRaw}`;
+
       const rawVolt = voltIdx >= 0 && row[voltIdx] ? String(row[voltIdx]).replace(/[^0-9.]/g, '') : '';
-      const voltage = rawVolt ? parseFloat(rawVolt) || 72 : 72;
+      const voltage = rawVolt ? parseFloat(rawVolt) || extractVoltage(combinedBatteryText) : extractVoltage(combinedBatteryText);
       const rawAh = ahIdx >= 0 && row[ahIdx] ? String(row[ahIdx]).replace(/[^0-9.]/g, '') : '';
-      const ampHours = rawAh ? parseFloat(rawAh) || 30 : 30;
+      const ampHours = rawAh ? parseFloat(rawAh) || extractAh(combinedBatteryText) : extractAh(combinedBatteryText);
       const batteryWh =
         whIdx >= 0 && row[whIdx]
           ? parseFloat(row[whIdx]) || Math.round(voltage * ampHours)
@@ -206,24 +338,32 @@ export function parseEVModelsCSV(
       const chemistry: 'lfp' | 'nmc' | 'graphene' | 'lead-acid' =
         chemVal === 'lfp' || chemVal === 'nmc' || chemVal === 'graphene' || chemVal === 'lead-acid'
           ? (chemVal as any)
-          : detectChemistry(`${row[bTypeIdx] || ''} ${row[bLabelIdx] || ''}`);
+          : detectChemistry(combinedBatteryText);
 
-      const variant = variantIdx >= 0 && row[variantIdx] ? row[variantIdx].trim() : '';
-      const id = `${brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${modelName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}${variant ? `-${variant.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : ''}-${Date.now().toString().slice(-4)}${i}`;
+      const rawId = idIdx >= 0 && row[idIdx] ? row[idIdx].trim() : '';
+      const id =
+        rawId && !/^\d+$/.test(rawId)
+          ? rawId
+          : `${brand.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${modelName.toLowerCase().replace(/[^a-z0-9]+/g, '-')}${variant ? `-${variant.toLowerCase().replace(/[^a-z0-9]+/g, '-')}` : ''}-${Date.now().toString().slice(-4)}${i}`;
 
       const keyFeatures =
         featIdx >= 0 && row[featIdx]
-          ? row[featIdx].split(/[,|;]/).map(s => s.trim()).filter(Boolean)
+          ? row[featIdx].split(/[,|;·•]/).map(s => s.trim()).filter(Boolean)
+          : undefined;
+
+      const colors =
+        colorsIdx >= 0 && row[colorsIdx]
+          ? row[colorsIdx].split(/[,|;]/).map(s => s.trim()).filter(Boolean)
           : undefined;
 
       let parsedRMin = 75;
       let parsedRMax = 95;
-      if (rMinIdx >= 0 && row[rMinIdx]) {
-        const rawRange = row[rMinIdx];
-        const match = rawRange.match(/(\d+)(?:\s*(?:-|–|—|to)\s*(\d+))?/i);
+      const rangeText = rMinIdx >= 0 && row[rMinIdx] ? row[rMinIdx].trim() : '';
+      if (rangeText) {
+        const match = rangeText.match(/(\d+)(?:\s*(?:-|–|—|to)\s*(\d+))?/i);
         if (match) {
           parsedRMin = parseInt(match[1], 10);
-          parsedRMax = match[2] ? parseInt(match[2], 10) : Math.round(parsedRMin * 1.15);
+          parsedRMax = match[2] ? parseInt(match[2], 10) : parsedRMin;
         }
       }
       if (rMaxIdx >= 0 && row[rMaxIdx]) {
@@ -254,31 +394,55 @@ export function parseEVModelsCSV(
         topSpeed = `${topSpeed} km/h`;
       }
 
+      const chargeTime =
+        (chargeIdx >= 0 && row[chargeIdx] && row[chargeIdx].trim()) ||
+        (chemistry === 'lfp' ? '4-5 hrs' : '6-8 hrs');
+
+      const resolvedImage = unwrapImageUrl(imgIdx >= 0 ? row[imgIdx] : undefined, notesRaw);
+
       parsedModels.push({
         id,
         brand,
         model: modelName,
         variant: variant || undefined,
+        category: (categoryIdx >= 0 && row[categoryIdx]) ? row[categoryIdx].trim() : 'Electric Scooter',
+        status: (statusIdx >= 0 && row[statusIdx]) ? row[statusIdx].trim() : undefined,
         price,
+        currency: (currencyIdx >= 0 && row[currencyIdx]) ? row[currencyIdx].trim() : 'PKR',
         voltage,
         ampHours,
         batteryWh,
-        batteryLabel: (bLabelIdx >= 0 && row[bLabelIdx]) || `${voltage}V ${ampHours}Ah`,
-        batteryType: (bTypeIdx >= 0 && row[bTypeIdx]) || (chemistry === 'lfp' ? 'Lithium Iron Phosphate' : chemistry === 'nmc' ? 'Lithium NMC' : 'Nano Carbon Graphene'),
+        batteryLabel: batteryLabelRaw || `${voltage}V ${ampHours}Ah`,
+        batteryType:
+          batteryTypeRaw ||
+          (chemistry === 'lfp'
+            ? 'Lithium Iron Phosphate (LFP)'
+            : chemistry === 'nmc'
+            ? 'Lithium NMC'
+            : 'Nano Carbon Graphene'),
         chemistry,
         motor,
         rangeMin: parsedRMin,
         rangeMax: parsedRMax,
+        rangeText: rangeText || undefined,
         topSpeed,
-        chargeTime: '4-6 hours',
+        chargeTime,
         charger,
-        warranty,
+        weight: (weightIdx >= 0 && row[weightIdx]) ? row[weightIdx].trim() : undefined,
+        loadingCapacity: (loadIdx >= 0 && row[loadIdx]) ? row[loadIdx].trim() : undefined,
+        security: (securityIdx >= 0 && row[securityIdx]) ? row[securityIdx].trim() : undefined,
         brakes,
-        image: (imgIdx >= 0 && row[imgIdx]) || undefined,
+        colors,
+        warranty,
+        image: resolvedImage,
+        imageKey: (imgKeyIdx >= 0 && row[imgKeyIdx]) ? row[imgKeyIdx].trim() : undefined,
+        imageFileWhiteBgWebp: (imgFileIdx >= 0 && row[imgFileIdx]) ? row[imgFileIdx].trim() : undefined,
+        closestCurrentModel: (closestIdx >= 0 && row[closestIdx]) ? row[closestIdx].trim() : undefined,
         keyFeatures,
-        source: (srcIdx >= 0 && row[srcIdx]) || 'Admin CSV Import',
+        source: (srcIdx >= 0 && row[srcIdx]) ? row[srcIdx].trim() : 'Admin CSV Import',
         sourceName: `${brand} Official`,
-        note: (noteIdx >= 0 && row[noteIdx]) || `Imported via Admin Dashboard`
+        note: descRaw || notesRaw || `Imported via Admin Dashboard`,
+        notes: notesRaw || undefined
       });
     }
   } else {
@@ -516,30 +680,6 @@ export function parseEVModelsCSV(
  * Generates CSV string for exporting current models.
  */
 export function exportModelsToCSV(models: EVModel[]): string {
-  const headers = [
-    'brand',
-    'model',
-    'variant',
-    'category',
-    'price',
-    'voltage',
-    'ampHours',
-    'batteryWh',
-    'batteryLabel',
-    'batteryType',
-    'chemistry',
-    'motor',
-    'rangeMin',
-    'rangeMax',
-    'topSpeed',
-    'chargeTime',
-    'image',
-    'keyFeatures',
-    'source',
-    'sourceName',
-    'note'
-  ];
-
   const escapeCSV = (val: any) => {
     if (val === undefined || val === null) return '';
     const str = String(val);
@@ -549,38 +689,89 @@ export function exportModelsToCSV(models: EVModel[]): string {
     return str;
   };
 
-  const rows = models.map(m => [
-    m.brand,
-    m.model,
-    m.variant || '',
-    m.category || 'bike',
-    m.price ?? '',
-    m.voltage,
-    m.ampHours,
-    m.batteryWh,
-    m.batteryLabel,
-    m.batteryType,
-    m.chemistry,
-    m.motor,
-    m.rangeMin,
-    m.rangeMax,
-    m.topSpeed,
-    m.chargeTime,
-    m.image || '',
-    m.keyFeatures ? m.keyFeatures.join(' | ') : '',
-    m.source,
-    m.sourceName,
-    m.note
-  ]);
+  const rows = models.map((m, idx) => {
+    const modelBase = m.model || `Model ${idx + 1}`;
+    const fullName = modelBase.toLowerCase().startsWith((m.brand || '').toLowerCase())
+      ? modelBase
+      : `${m.brand || 'EV'} ${modelBase}`.trim();
+    const displayName =
+      m.variant && !fullName.toLowerCase().includes(m.variant.toLowerCase())
+        ? `${fullName} (${m.variant})`
+        : fullName;
 
-  return [headers.join(','), ...rows.map(r => r.map(escapeCSV).join(','))].join('\n');
+    const currency = m.currency || 'PKR';
+    const priceNumeric = m.price !== null && m.price !== undefined ? m.price : '';
+    const priceFormatted =
+      m.price !== null && m.price !== undefined
+        ? `${currency} ${Number(m.price).toLocaleString('en-US')}`
+        : '';
+
+    const batteryStr =
+      m.batteryLabel || `${m.voltage}V ${m.ampHours}Ah ${(m.chemistry || 'lfp').toUpperCase()}`;
+    const rangeStr =
+      m.rangeText ||
+      (m.rangeMin === m.rangeMax ? `${m.rangeMin} km` : `${m.rangeMin}-${m.rangeMax} km`);
+
+    const imgSlug = modelBase.toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const compiledNotes =
+      m.notes ||
+      [
+        m.note,
+        m.motor ? `Motor ${m.motor}` : '',
+        batteryStr ? `Battery ${batteryStr}` : '',
+        rangeStr ? `Range ${rangeStr}` : '',
+        m.topSpeed ? `Top speed ${m.topSpeed}` : '',
+        m.chargeTime ? `Charging ${m.chargeTime}` : '',
+        m.loadingCapacity ? `Load ${m.loadingCapacity}` : '',
+        m.weight ? `Weight ${m.weight}` : '',
+        m.security || '',
+        m.brakes ? `Brakes ${m.brakes}` : '',
+        Array.isArray(m.colors) && m.colors.length ? `Colours: ${m.colors.join(', ')}` : ''
+      ]
+        .filter(Boolean)
+        .join('; ');
+
+    return [
+      m.id || String(idx + 1),
+      displayName,
+      m.brand || '',
+      m.category || 'Electric Scooter',
+      m.status || 'active',
+      priceFormatted,
+      priceNumeric,
+      currency,
+      m.note || '',
+      m.motor || '',
+      batteryStr,
+      rangeStr,
+      m.topSpeed || '',
+      m.chargeTime || '',
+      m.loadingCapacity !== undefined ? String(m.loadingCapacity) : '',
+      m.weight !== undefined ? String(m.weight) : '',
+      m.security || '',
+      m.brakes || '',
+      Array.isArray(m.colors) ? m.colors.join(', ') : '',
+      Array.isArray(m.keyFeatures) ? m.keyFeatures.join(' · ') : '',
+      m.closestCurrentModel || '',
+      m.source || '',
+      m.imageKey || imgSlug,
+      m.imageFileWhiteBgWebp || (imgSlug ? `${imgSlug}.webp` : ''),
+      m.image || '',
+      compiledNotes
+    ];
+  });
+
+  return [
+    STANDARD_CSV_HEADERS.join(','),
+    ...rows.map(r => r.map(escapeCSV).join(','))
+  ].join('\n');
 }
 
 /**
- * Returns a ready-to-fill sample CSV template.
+ * Returns a ready-to-fill sample CSV template in the standard 26-column format.
  */
 export function getSampleCSVTemplate(): string {
-  return `brand,model,variant,category,price,voltage,ampHours,batteryWh,batteryLabel,batteryType,chemistry,motor,rangeMin,rangeMax,topSpeed,chargeTime,image,keyFeatures,source,sourceName,note
-Crown,Flash,Pro,bike,285000,73.6,40,2944,73.6V 40Ah LFP,Lithium Iron Phosphate,lfp,1500-2200W Multi-Mode Motor,100,120,60 km/h,4-5 hours,https://example.com/bike.webp,Keyless NFC | Reverse Drive | Alloy Rim,https://crownelectricmobility.com,Crown Official,Sample Crown model entry
-Metro,Metrix,LFP,scooter,335000,76.8,45,3456,76.8V 45Ah LFP,Lithium Iron Phosphate,lfp,2000-3800W Motor,140,160,65 km/h,4-5 hours,https://example.com/metrix.webp,Matrix LED | Cruise Control | NFC Ignition,https://metroev.pk,Metro Official,Sample Metro model entry`;
+  return `${STANDARD_CSV_HEADERS.join(',')}
+1,Crown Electric Spark Lithium,Crown Electric Mobility,Performance Series,researching,"PKR 195,000",195000,PKR,Electric scooter.,800-1200W Brushless,64V 30Ah Lithium LFP,70-90 km (eco),55-65 km/h,3-4 hrs,150 kg,72 kg,NFC Unlock & Remote Alarm,F-Disc/R-Drum,"Blue, Black, Grey",,,https://crownelectricmobility.com/crown-electric-spark-lithium,sparklithium,sparklithium.webp,https://crownelectricmobility.com/_next/static/media/Spark_Lithium_Image.6a6362c3.webp,"Electric scooter. Motor 800-1200W Brushless; Battery 64V 30Ah Lithium LFP; Range 70-90 km (eco); Top speed 55-65 km/h; Charging 3-4 hrs; Load 150 kg; Weight 72 kg; NFC Unlock & Remote Alarm; Brakes F-Disc/R-Drum; Colours: Blue, Black, Grey."
+2,Crown Electric Champion (Standard),Crown Electric Mobility,Performance Series,researching,"PKR 285,000",285000,PKR,Champion (Standard) variant.,1500-2200W Brushless,73.6V 40Ah (3kW) Lithium LFP,100-120 km (eco),60-70 km/h,4-5 hrs,180 kg,100 kg,NFC Unlock & Remote Alarm,F/R Disc (CBS),"Grey, Red, Black, Blue",,,https://crownelectricmobility.com/crown-electric-champion,champion,champion.webp,https://crownelectricmobility.com/_next/static/media/Onyx-Black.3005aae5.webp,"Motor 1500-2200W Brushless; Battery 73.6V 40Ah (3kW) Lithium LFP; Range 100-120 km (eco); Top speed 60-70 km/h; Charging 4-5 hrs; Load 180 kg; Weight 100 kg; NFC Unlock & Remote Alarm; Brakes F/R Disc (CBS); Colours: Grey, Red, Black, Blue."`;
 }
