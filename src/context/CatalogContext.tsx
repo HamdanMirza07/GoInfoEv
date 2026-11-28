@@ -3,7 +3,39 @@ import { EV_MODELS, EVModel } from '../data/evModels';
 import { exportModelsToCSV, getSampleCSVTemplate } from '../utils/csvParser';
 import { getAdminAuthHeaders } from '../utils/authHeaders';
 
-const STORAGE_KEY = 'pakev_custom_catalog_v3';
+const STORAGE_KEY = 'pakev_custom_catalog_v4';
+
+const STALE_IMAGE_PATTERNS = [
+  'crownelectricmobility.com/_next/image',
+  'yadea.com.pk/wp-content/uploads',
+  'DSC06551.webp',
+  'OKT-Graphene.webp',
+  'okg-para-new.jpg',
+  'OMAX.jpg.webp',
+  'ova-animatecard1.png',
+  'OVEGA.jpg.webp',
+];
+
+function hydrateCatalogImages(list: EVModel[]): EVModel[] {
+  const defaultById = new Map(EV_MODELS.map((m) => [m.id, m]));
+  return list.map((m) => {
+    if (!m || !m.id) return m;
+    const def = defaultById.get(m.id);
+    if (!def) return m;
+    const img = m.image || '';
+    const isBroken = !img || STALE_IMAGE_PATTERNS.some((pat) => img.includes(pat));
+    const hasStaleFeature = Array.isArray(m.featureHighlights) &&
+      m.featureHighlights.some((f) => f.image && STALE_IMAGE_PATTERNS.some((pat) => f.image!.includes(pat)));
+    if (isBroken || hasStaleFeature) {
+      return {
+        ...m,
+        image: isBroken ? def.image : m.image,
+        featureHighlights: hasStaleFeature ? def.featureHighlights : m.featureHighlights,
+      };
+    }
+    return m;
+  });
+}
 
 export interface CatalogContextType {
   models: EVModel[];
@@ -36,7 +68,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          return parsed;
+          return hydrateCatalogImages(parsed);
         }
       }
     } catch (e) {
@@ -55,9 +87,10 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
       if (res.ok) {
         const data = await res.json();
         if (data.models && Array.isArray(data.models) && data.models.length > 0) {
-          setModels(data.models);
+          const hydrated = hydrateCatalogImages(data.models);
+          setModels(hydrated);
           try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data.models));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(hydrated));
           } catch (e) {
             console.warn('Failed to cache models in localStorage:', e);
           }

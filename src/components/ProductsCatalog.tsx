@@ -356,6 +356,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
                     alt={`${getFullName(model)} electric bike specs and price`}
                     className="max-h-full max-w-full object-contain group-hover:scale-105 transition-transform duration-300 filter drop-shadow-xs"
                     loading="lazy"
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                       (e.target as HTMLElement).style.display = 'none';
                       const parent = (e.target as HTMLElement).parentElement;
@@ -610,6 +611,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
                   src={selectedModelModal.image}
                   alt={getFullName(selectedModelModal)}
                   className="max-h-full max-w-full object-contain"
+                  referrerPolicy="no-referrer"
                   onError={(e) => {
                     (e.target as HTMLElement).style.display = 'none';
                   }}
@@ -752,6 +754,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
                             alt={feat.title}
                             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                             loading="lazy"
+                            referrerPolicy="no-referrer"
                           />
                           <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 backdrop-blur-xs text-[10px] font-extrabold text-white">
                             Highlight #{idx + 1}

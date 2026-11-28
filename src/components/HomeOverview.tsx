@@ -9,6 +9,11 @@ import {
   AnimatedSolarPVSvg, 
   AnimatedEVBikeSvg 
 } from './EVSvgIllustrations';
+import modernScootyImg from '../assets/images/ev_modern_scooty_1795876654271.jpg';
+import commuterEbikeImg from '../assets/images/ev_commuter_ebike_1795876654767.jpg';
+import retroScootyImg from '../assets/images/ev_retro_scooter_1795876655207.jpg';
+import sportEbikeImg from '../assets/images/ev_sport_motorcycle_1795876655437.jpg';
+import smartMopedImg from '../assets/images/ev_smart_moped_1795876656472.jpg';
 import { 
   Calculator, 
   Sun, 
@@ -152,32 +157,65 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
     setCurrentPage(1);
   }, [searchTerm, brandFilter, batteryFilter, priceTier, sortBy]);
 
-  // Hero Fleet Image Slider (Animated every 3 seconds, mixed brands)
-  const heroSliderModels = useMemo(() => {
-    const valid = EV_MODELS.filter(m => m.image && m.image.startsWith('http'));
-    const brandsList = ['Crown Electric', 'Vlektra', 'MS Jaguar', 'REVOO', 'OKLA', 'Jolta Electric', 'YJ Future', 'Yadea'];
-    const diverse: EVModel[] = [];
-    for (const b of brandsList) {
-      const found = valid.find(m => m.brand === b);
-      if (found) diverse.push(found);
+  // Curated Hero E-Bike & Electric Scooty Slider (100% local bundled assets — zero broken external links)
+  const heroSlides = useMemo(() => [
+    {
+      id: 'slide-modern-scooty',
+      title: 'Modern Electric Scooty',
+      category: 'Electric Scooty',
+      specs: 'PKR 145,000 – 235,000 • 70–110 km Range',
+      alt: 'Modern white and emerald electric commuter scooty',
+      image: modernScootyImg,
+      targetBrand: 'Crown Electric'
+    },
+    {
+      id: 'slide-commuter-ebike',
+      title: 'Commuter 70cc-Style E-Bike',
+      category: 'Electric Bike',
+      specs: 'PKR 195,000 – 325,000 • 80–120 km Range',
+      alt: 'Midnight navy commuter electric motorcycle bike with hub motor',
+      image: commuterEbikeImg,
+      targetBrand: 'Jolta Electric'
+    },
+    {
+      id: 'slide-retro-scooty',
+      title: 'Retro-Modern City Scooty',
+      category: 'Electric Scooty',
+      specs: 'PKR 185,000 – 260,000 • 80–100 km Range',
+      alt: 'Matte sage retro electric scooty with round LED headlight',
+      image: retroScootyImg,
+      targetBrand: 'Yadea'
+    },
+    {
+      id: 'slide-sport-ebike',
+      title: 'Performance Sport E-Bike',
+      category: 'Electric Motorcycle',
+      specs: 'PKR 295,000 – 450,000 • 120–180 km Range',
+      alt: 'Performance electric street sport motorcycle in deep navy carbon finish',
+      image: sportEbikeImg,
+      targetBrand: 'Vlektra'
+    },
+    {
+      id: 'slide-smart-moped',
+      title: 'Smart Urban Electric Scooty',
+      category: 'Smart Scooty',
+      specs: 'PKR 165,000 – 245,000 • 70–90 km Range',
+      alt: 'Compact smart urban electric scooty with digital display',
+      image: smartMopedImg,
+      targetBrand: 'REVOO'
     }
-    for (const m of valid) {
-      if (diverse.length < 8 && !diverse.includes(m)) {
-        diverse.push(m);
-      }
-    }
-    return diverse;
-  }, []);
+  ], []);
 
   const [sliderIndex, setSliderIndex] = useState(0);
+  const [failedSlideIds, setFailedSlideIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if (heroSliderModels.length === 0) return;
+    if (heroSlides.length === 0) return;
     const interval = setInterval(() => {
-      setSliderIndex(prev => (prev + 1) % heroSliderModels.length);
-    }, 3000); // 3 seconds interval
+      setSliderIndex(prev => (prev + 1) % heroSlides.length);
+    }, 3500);
     return () => clearInterval(interval);
-  }, [heroSliderModels.length]);
+  }, [heroSlides.length]);
 
   const totalFiltered = filteredModels.length;
   const totalPages = Math.max(1, Math.ceil(totalFiltered / itemsPerPage));
@@ -347,138 +385,197 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
     <div className="space-y-12 pb-16">
       
       {/* 1. PREMIUM LIGHT AUTOMOTIVE EV HERO SECTION */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#F5F8F6] p-6 sm:p-12 lg:p-14 border border-slate-200/90 shadow-xs min-h-[480px] sm:min-h-[520px] flex flex-col justify-between">
+      <section className="relative overflow-hidden rounded-3xl bg-[#F5F8F6] p-6 sm:p-10 lg:p-12 border border-slate-200/90 shadow-xs">
         {/* Soft Ambient Glows */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-[#16A36A]/12 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-[#F0B429]/12 blur-3xl pointer-events-none"></div>
+        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-[#16A36A]/10 blur-3xl pointer-events-none"></div>
+        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-[#F0B429]/10 blur-3xl pointer-events-none"></div>
 
-        {/* Animated Fleet Image Slider (Transparent / Cutout Style, 3s Rotation) */}
-        <div className="absolute right-0 top-0 bottom-0 w-full lg:w-[55%] z-0 pointer-events-none overflow-hidden flex items-center justify-end pr-4 sm:pr-12 opacity-80 lg:opacity-100">
-          {heroSliderModels.map((m, idx) => {
-            const isActive = idx === sliderIndex;
-            return (
-              <div
-                key={m.id}
-                className={`absolute inset-0 flex items-center justify-end transition-all duration-1000 transform ${
-                  isActive 
-                    ? 'opacity-100 scale-100 translate-x-0' 
-                    : 'opacity-0 scale-95 translate-x-6 pointer-events-none'
-                }`}
+        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
+          {/* Left Hero Copy & Stats */}
+          <div className="lg:col-span-6 space-y-5 text-left">
+            {/* Clean Metadata Kicker */}
+            <div className="inline-flex items-center gap-2 text-xs font-bold text-[#071B2B]">
+              <span>2026 Collection</span>
+              <span className="text-slate-300" aria-hidden="true">·</span>
+              <span className="text-[#16A36A]">{totalModelsCount}+ Verified EV Bikes &amp; Scooties</span>
+            </div>
+
+            {/* Big Headline in Deep Navy & Electric Green */}
+            <h1 className="text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.06] text-[#071B2B] text-balance">
+              The Future <br />
+              <span className="text-[#16A36A]">
+                Drives Now.
+              </span>
+            </h1>
+
+            {/* Subtitle Description */}
+            <p className="text-slate-600 text-sm sm:text-base max-w-xl leading-relaxed">
+              Precision EV calculators, real-world range analytics, and verified electric bike &amp; scooty specs built for Pakistan and global EV riders. Zero emissions. Infinite savings.
+            </p>
+
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-3.5 pt-1">
+              <button 
+                onClick={() => {
+                  if (fleetSectionRef.current) {
+                    fleetSectionRef.current.scrollIntoView({ behavior: 'smooth' });
+                  } else {
+                    onNavigate('products');
+                  }
+                }}
+                className="px-7 py-3.5 rounded-full bg-[#16A36A] hover:bg-[#138a59] text-white font-bold text-sm sm:text-base shadow-lg shadow-[#16A36A]/20 transition-all transform hover:-translate-y-0.5 flex items-center gap-2.5 cursor-pointer whitespace-nowrap shrink-0"
               >
-                <div className="relative w-full h-full flex items-center justify-center p-4">
-                  {/* Glowing backdrop */}
-                  <div className="absolute w-48 h-48 sm:w-80 sm:h-80 rounded-full bg-[#16A36A]/10 blur-3xl pointer-events-none"></div>
-                  
-                  {m.image && !m.image.includes('.jpg') ? (
-                    <img
-                      src={m.image}
-                      alt={`${getFullName(m)} electric bike & scooter specs`}
-                      className="max-h-[200px] sm:max-h-[400px] w-auto object-contain drop-shadow-2xl transition-transform duration-700 hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex items-center justify-center w-48 h-48 sm:w-64 sm:h-64 text-[#16A36A]">
-                      <AnimatedEVBikeSvg className="w-full h-full" />
-                    </div>
-                  )}
+                <span>Explore Models</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
 
-                  {/* Floating Model Badge - Hide on very small screens to avoid clutter */}
-                  <div className="absolute bottom-6 right-2 sm:right-10 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-3 py-2 shadow-lg flex items-center gap-3 pointer-events-auto scale-75 sm:scale-100">
-                    <div className="w-8 h-8 rounded-xl bg-[#16A36A]/10 text-[#16A36A] flex items-center justify-center font-black">
-                      ⚡
-                    </div>
-                    <div>
-                      <div className="text-[10px] sm:text-xs font-black text-[#071B2B]">{getFullName(m)}</div>
-                      <div className="text-[9px] sm:text-[10px] font-bold text-[#16A36A]">
-                        {m.price ? formatPKR(m.price) : 'Official Fleet Model'} • {m.rangeMax ? `${m.rangeMax} km Range` : ''}
+              <button 
+                onClick={() => onNavigate('comparison')}
+                className="px-7 py-3.5 rounded-full bg-white hover:bg-slate-50 text-[#071B2B] border border-slate-200 shadow-xs hover:border-[#16A36A]/40 text-sm sm:text-base font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Zap className="w-4 h-4 text-[#16A36A]" />
+                <span>Compare Bikes</span>
+              </button>
+            </div>
+
+            {/* Bottom Floating Stats Cards Row in Pure White */}
+            <div className="pt-4 grid grid-cols-3 gap-3 sm:gap-4 max-w-xl">
+              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
+                <div className="text-2xl sm:text-3xl font-black text-[#071B2B] tracking-tight tabular-nums flex items-baseline gap-1">
+                  <span>{maxRangeModel?.rangeMax || 180}</span>
+                  <span className="text-xs sm:text-sm font-bold text-[#16A36A]">km</span>
+                </div>
+                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
+                  Max Range
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
+                <div className="text-2xl sm:text-3xl font-black text-[#071B2B] tracking-tight tabular-nums flex items-baseline gap-1">
+                  <span>4.2</span>
+                  <span className="text-xs sm:text-sm font-bold text-[#16A36A]">s</span>
+                </div>
+                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
+                  0-50 km/h
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
+                <div className="text-2xl sm:text-3xl font-black text-[#071B2B] tracking-tight tabular-nums flex items-baseline gap-1">
+                  <span>90</span>
+                  <span className="text-xs sm:text-sm font-bold text-[#16A36A]">kph</span>
+                </div>
+                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
+                  Top Speed
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Animated E-Bike & Electric Scooty Slider Showcase */}
+          <div className="lg:col-span-6 relative">
+            <div className="relative h-[290px] sm:h-[380px] lg:h-[420px] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-white via-[#F5F8F6] to-emerald-50/50 border border-slate-200/80 shadow-xs">
+              {heroSlides.map((slide, idx) => {
+                const isActive = idx === sliderIndex;
+                const isBroken = Boolean(failedSlideIds[slide.id]);
+
+                return (
+                  <div
+                    key={slide.id}
+                    className={`absolute inset-0 flex items-center justify-center p-4 sm:p-6 transition-all duration-700 ease-out ${
+                      isActive
+                        ? 'opacity-100 scale-100 translate-x-0'
+                        : 'opacity-0 scale-95 translate-x-6 pointer-events-none'
+                    }`}
+                  >
+                    {/* Subtle backdrop glow */}
+                    <div className="absolute w-56 h-56 sm:w-72 sm:h-72 rounded-full bg-[#16A36A]/10 blur-3xl pointer-events-none"></div>
+
+                    {!isBroken && slide.image ? (
+                      <img
+                        src={slide.image}
+                        alt={slide.alt}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedSlideIds((prev) => ({ ...prev, [slide.id]: true }))
+                        }
+                        className="relative z-10 w-full h-full max-h-[220px] sm:max-h-[300px] lg:max-h-[330px] object-contain mix-blend-multiply drop-shadow-xl transition-transform duration-500"
+                      />
+                    ) : (
+                      <div className="relative z-10 flex items-center justify-center w-48 h-48 sm:w-64 sm:h-64 text-[#16A36A]">
+                        <AnimatedEVBikeSvg className="w-full h-full" />
+                      </div>
+                    )}
+
+                    {/* Floating Model Info Card */}
+                    <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-20 flex items-center justify-between gap-3 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-3.5 py-2.5 shadow-sm">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBrandFilter(slide.targetBrand);
+                          if (fleetSectionRef.current) {
+                            fleetSectionRef.current.scrollIntoView({ behavior: 'smooth' });
+                          }
+                        }}
+                        className="flex items-center gap-3 text-left min-w-0 cursor-pointer group"
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-[#071B2B] text-[#16A36A] flex items-center justify-center shrink-0">
+                          <Zap className="w-4 h-4 fill-[#F0B429] text-[#F0B429]" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-xs sm:text-sm font-black text-[#071B2B] truncate group-hover:text-[#16A36A] transition-colors">
+                            {slide.title}
+                          </div>
+                          <div className="text-[10px] sm:text-xs font-semibold text-slate-600 truncate">
+                            <span className="text-[#16A36A] font-bold">{slide.category}</span>
+                            <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+                            <span>{slide.specs}</span>
+                          </div>
+                        </div>
+                      </button>
+
+                      {/* Prev / Dots / Next Controls */}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSliderIndex((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)
+                          }
+                          aria-label="Previous vehicle slide"
+                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#071B2B] transition-colors cursor-pointer"
+                        >
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        </button>
+                        <div className="hidden sm:flex items-center gap-1 px-1">
+                          {heroSlides.map((dotSlide, dotIdx) => (
+                            <button
+                              key={dotSlide.id}
+                              type="button"
+                              onClick={() => setSliderIndex(dotIdx)}
+                              aria-label={`View ${dotSlide.title}`}
+                              className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                dotIdx === sliderIndex
+                                  ? 'w-5 bg-[#16A36A]'
+                                  : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSliderIndex((prev) => (prev + 1) % heroSlides.length)
+                          }
+                          aria-label="Next vehicle slide"
+                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#071B2B] transition-colors cursor-pointer"
+                        >
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        </button>
                       </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="relative z-10 max-w-2xl space-y-5 text-left bg-white/60 sm:bg-transparent p-4 sm:p-0 rounded-2xl backdrop-blur-sm sm:backdrop-blur-none">
-          {/* Status Pill Tag */}
-          <div className="inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/90 border border-slate-200 shadow-xs text-xs font-bold text-[#071B2B]">
-            <span className="flex h-2 w-2 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#16A36A] opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#16A36A]"></span>
-            </span>
-            <span>2026 COLLECTION — NOW AVAILABLE</span>
-            <span className="text-slate-300">|</span>
-            <span className="text-[#16A36A]">157+ Verified Models</span>
-          </div>
-
-          {/* Big Headline in Deep Navy & Electric Green */}
-          <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.05] text-[#071B2B]">
-            The Future <br />
-            <span className="text-[#16A36A]">
-              Drives Now.
-            </span>
-          </h1>
-
-          {/* Subtitle Description */}
-          <p className="text-[#071B2B] sm:text-slate-600 text-sm sm:text-base max-w-xl leading-relaxed font-medium sm:font-normal">
-            Precision EV calculators, real-world range analytics, and verified electric two-wheeler specs built for Pakistan and global EV riders. Zero emissions. Infinite savings.
-          </p>
-
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-3.5 pt-2">
-            <button 
-              onClick={() => {
-                if (fleetSectionRef.current) {
-                  fleetSectionRef.current.scrollIntoView({ behavior: 'smooth' });
-                } else {
-                  onNavigate('products');
-                }
-              }}
-              className="px-7 py-3.5 rounded-full bg-[#16A36A] hover:bg-[#138a59] text-white font-bold text-sm sm:text-base shadow-lg shadow-[#16A36A]/20 transition-all transform hover:-translate-y-0.5 flex items-center gap-2.5 cursor-pointer"
-            >
-              <span>Explore Models</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-
-            <button 
-              onClick={() => onNavigate('comparison')}
-              className="px-7 py-3.5 rounded-full bg-white hover:bg-slate-50 text-[#071B2B] border border-slate-200 shadow-xs hover:border-[#16A36A]/40 text-sm sm:text-base font-semibold transition-all flex items-center gap-2 cursor-pointer"
-            >
-              <Zap className="w-4 h-4 text-[#16A36A]" />
-              <span>Compare Bikes</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Bottom Floating Stats Cards Row in Pure White */}
-        <div className="relative z-10 pt-8 sm:pt-12 grid grid-cols-3 gap-3 sm:gap-4 max-w-xl">
-          <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
-            <div className="text-2xl sm:text-4xl font-black text-[#071B2B] tracking-tight flex items-baseline gap-1">
-              <span>{maxRangeModel?.rangeMax || 180}</span>
-              <span className="text-xs sm:text-sm font-bold text-[#16A36A]">km</span>
-            </div>
-            <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
-              MAX RANGE
-            </div>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
-            <div className="text-2xl sm:text-4xl font-black text-[#071B2B] tracking-tight flex items-baseline gap-1">
-              <span>4.2</span>
-              <span className="text-xs sm:text-sm font-bold text-[#16A36A]">s</span>
-            </div>
-            <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
-              0-50 KM/H
-            </div>
-          </div>
-
-          <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
-            <div className="text-2xl sm:text-4xl font-black text-[#071B2B] tracking-tight flex items-baseline gap-1">
-              <span>90</span>
-              <span className="text-xs sm:text-sm font-bold text-[#16A36A]">kph</span>
-            </div>
-            <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
-              TOP SPEED
+                );
+              })}
             </div>
           </div>
         </div>
@@ -830,6 +927,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                           alt={getFullName(ev)}
                           className="max-h-full max-w-full object-contain mix-blend-multiply filter drop-shadow-xs group-hover:scale-105 transition-transform duration-300"
                           loading="lazy"
+                          referrerPolicy="no-referrer"
                           onError={(e) => {
                             e.currentTarget.style.display = 'none';
                             const parent = e.currentTarget.parentElement;

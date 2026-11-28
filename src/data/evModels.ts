@@ -70,7 +70,7 @@ export const EV_MODELS: EVModel[] = [
     brakes: "Front Disc Brake",
     security: "Smart NFC Unlock & Remote Alarm",
     colors: ["Grey", "Black", "Blue", "Red"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FRizz_image.c8ede65f.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/Rizz_image.c8ede65f.webp",
     warranty: "Battery 3 yrs / Motor 2 yrs",
     keyFeatures: ["600-800W Multi-Mode Motor", "51.2V 20Ah Lithium LFP Battery", "50-70 km Eco Range", "Smart NFC Unlock & Remote Alarm", "Smart LED Headlight & Front Wire Basket", "3 Speed Modes"],
     source: "https://crownelectricmobility.com/crown-electric-rizz",
@@ -100,7 +100,7 @@ export const EV_MODELS: EVModel[] = [
     loadingCapacity: "150 kg",
     brakes: "F-Disc / R-Drum Brakes",
     colors: ["Blue", "Black", "Grey"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FSpark_Lithium_Image.6a6362c3.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/Spark_Lithium_Image.6a6362c3.webp",
     warranty: "Battery 3 yrs / Motor 2 yrs",
     keyFeatures: ["800-1200W Multi-Mode Motor", "64V 30Ah Lithium LFP Battery (1,920 Wh)", "50-70 km Eco Range", "55-65 km/h Top Speed", "Front Disc & Rear Drum Brakes", "Handlebar & Display Riding Controls"],
     source: "https://crownelectricmobility.com/crown-electric-spark-lithium",
@@ -160,7 +160,7 @@ export const EV_MODELS: EVModel[] = [
     loadingCapacity: "150 kg",
     brakes: "F/R (Disc) Brakes",
     colors: ["Charcoal Grey", "Black", "White"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFirefly_Image.af106438.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/Firefly_Image.af106438.webp",
     warranty: "Battery 3 yrs / Motor 2 yrs",
     keyFeatures: ["1200-1800W Brushless Motor", "73.6V 30Ah (2.2 kW) Lithium LFP Battery", "70-90 km Eco Range", "Rapid 3 to 4 Hours Fast Charge", "Front & Rear Disc Brakes", "All-Round Heavy Protection Crash Guards"],
     source: "https://crownelectricmobility.com/crown-electric-firefly",
@@ -191,7 +191,7 @@ export const EV_MODELS: EVModel[] = [
     brakes: "F/R CBS Dual Disc",
     security: "NFC Unlock + Anti-Theft Alarm",
     colors: ["White", "Grey", "Red", "Blue", "Black"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFlash_Image.7b1b9b21.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/Flash_Image.7b1b9b21.webp",
     warranty: "Battery 4 yrs/48k km | Motor 3 yrs",
     keyFeatures: ["1500-2200W Brushless Motor", "73.6V 40Ah (3kW) Lithium LFP Battery", "100-120 km Eco Range", "F/R CBS Dual Disc Brakes", "Handlebar & Digital Riding Controls", "USB Mobile Charger & Cruise Control"],
     source: "https://crownelectricmobility.com/crown-electric-flash",
@@ -280,7 +280,7 @@ export const EV_MODELS: EVModel[] = [
     weight: "105 kg",
     loadingCapacity: "200 kg",
     brakes: "F/R CBS Dual Disc",
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FKnightrider_Image.1c5bc8be.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/Knightrider_Image.1c5bc8be.webp",
     warranty: "Battery 4 yrs/48k km | Motor 3 yrs",
     keyFeatures: ["1500-2200W Brushless Electric Motorcycle", "73.6V 40Ah (3kW) Lithium LFP Battery", "100-120 km Eco Range", "F/R CBS Dual Disc Brakes", "Bright Headlight & Handlebar Riding Controls", "Rugged 200 kg Load Capacity"],
     source: "https://crownelectricmobility.com/crown-electric-knight-rider",
@@ -343,7 +343,7 @@ export const EV_MODELS: EVModel[] = [
     security: "NFC Unlock & Smart HUD",
     regenBraking: true,
     colors: ["White", "Grey", "Red", "Blue", "Black"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature1.72ae7ccf.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/Feature1.72ae7ccf.webp",
     warranty: "Battery 4 yrs/48k km | Motor 3 yrs",
     keyFeatures: [
       "Power Meets Style - Bold front design with modern LED lighting",
@@ -357,32 +357,32 @@ export const EV_MODELS: EVModel[] = [
       {
         title: "Power Meets Style",
         description: "The Crown Electric Raftaar's bold front design blends muscular aesthetics with modern LED lighting, making every ride stand out with confidence and class.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature1.72ae7ccf.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature1.72ae7ccf.webp"
       },
       {
         title: "Combined Braking System",
         description: "The Crown Electric Raftaar's braking system delivers unmatched control and reliability. With its advanced design, you can stop smoothly and confidently in any situation, ensuring a safe and enjoyable ride every time.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature2.dbd84389.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature2.dbd84389.webp"
       },
       {
         title: "Metal Safety Frame",
         description: "Crown Electric Raftaar is equipped with a high grade metal safety frame which gives you extra confidence in avoiding minor dents and protects the build quality of body parts.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature3.e9ac253a.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature3.e9ac253a.webp"
       },
       {
         title: "High Quality Display",
         description: "Crown Electric Raftaar's high quality display gives you clear view of the HUD for quick glance of the vitals in your electric scooter such as speed, range, battery health and NFC information.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature4.2f314a27.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature4.2f314a27.webp"
       },
       {
         title: "Bold Rear Design with LED Lights",
         description: "The rear of the Crown Electric Raftaar is crafted to impress. Its bold silhouette and powerful frame make a strong visual statement, while the high-visibility rear LED tail light enhances nighttime safety. Whether you're riding or parked, the back end of the Crown Electric Raftaar is unmistakably modern and confident.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature5.43414f0e.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature5.43414f0e.webp"
       },
       {
         title: "Striking Front Look with Square LED Lights",
         description: "Make a powerful first impression with the Crown Electric Raftaar's aggressive front profile. The standout feature? Its uniquely square-shaped dual LED headlights, designed to maximize road visibility while giving the bike a futuristic, distinctive edge. Combined with sharp body lines and sporty orange detailing, the front look is both functional and head-turning.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature6.07743b43.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature6.07743b43.webp"
       }
     ],
     source: "https://crownelectricmobility.com/crown-electric-raftaar",
@@ -415,7 +415,7 @@ export const EV_MODELS: EVModel[] = [
     security: "NFC Unlock & Smart HUD",
     regenBraking: true,
     colors: ["White", "Grey", "Red", "Blue", "Black"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FRaftaarPro_Image.81535ba8.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/RaftaarPro_Image.81535ba8.webp",
     warranty: "Battery 4 yrs/48k km | Motor 3 yrs",
     keyFeatures: [
       "Power Meets Style - 3000-4000W Brushless Highway Powertrain",
@@ -430,32 +430,32 @@ export const EV_MODELS: EVModel[] = [
       {
         title: "Power Meets Style",
         description: "The Crown Electric Raftaar's bold front design blends muscular aesthetics with modern LED lighting, making every ride stand out with confidence and class.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature1.72ae7ccf.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature1.72ae7ccf.webp"
       },
       {
         title: "Combined Braking System",
         description: "The Crown Electric Raftaar's braking system delivers unmatched control and reliability. With its advanced design, you can stop smoothly and confidently in any situation, ensuring a safe and enjoyable ride every time.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature2.dbd84389.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature2.dbd84389.webp"
       },
       {
         title: "Metal Safety Frame",
         description: "Crown Electric Raftaar is equipped with a high grade metal safety frame which gives you extra confidence in avoiding minor dents and protects the build quality of body parts.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature3.e9ac253a.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature3.e9ac253a.webp"
       },
       {
         title: "High Quality Display",
         description: "Crown Electric Raftaar's high quality display gives you clear view of the HUD for quick glance of the vitals in your electric scooter such as speed, range, battery health and NFC information.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature4.2f314a27.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature4.2f314a27.webp"
       },
       {
         title: "Bold Rear Design with LED Lights",
         description: "The rear of the Crown Electric Raftaar is crafted to impress. Its bold silhouette and powerful frame make a strong visual statement, while the high-visibility rear LED tail light enhances nighttime safety. Whether you're riding or parked, the back end of the Crown Electric Raftaar is unmistakably modern and confident.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature5.43414f0e.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature5.43414f0e.webp"
       },
       {
         title: "Striking Front Look with Square LED Lights",
         description: "Make a powerful first impression with the Crown Electric Raftaar's aggressive front profile. The standout feature? Its uniquely square-shaped dual LED headlights, designed to maximize road visibility while giving the bike a futuristic, distinctive edge. Combined with sharp body lines and sporty orange detailing, the front look is both functional and head-turning.",
-        image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FFeature6.07743b43.webp&w=2048&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo"
+        image: "https://crownelectricmobility.com/_next/static/media/Feature6.07743b43.webp"
       }
     ],
     source: "https://crownelectricmobility.com/crown-electric-raftaar-pro",
@@ -487,7 +487,7 @@ export const EV_MODELS: EVModel[] = [
     brakes: "F: Disc / R: Drum Brakes",
     security: "Smart NFC Unlock",
     colors: ["Pink", "Grey", "Red", "Black"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FEzee_lithium_Image.fbe3f85d.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/Ezee_lithium_Image.fbe3f85d.webp",
     warranty: "Battery 4 yrs/48k km | Motor 3 yrs/36k km | Body 1 yr",
     keyFeatures: ["Ergonomic Seating with Adjustable Armrests", "Smart NFC Keyless Access", "Dedicated Reverse Mode", "Rear Lockable Storage Box", "73.6V 30Ah (2.2 kW) Lithium LFP Battery", "Front Disc & Rear Drum Brakes"],
     source: "https://crownelectricmobility.com/crown-electric-ezee",
@@ -518,7 +518,7 @@ export const EV_MODELS: EVModel[] = [
     brakes: "F: Drum / R: CBM Brakes",
     security: "Remote Alarm System",
     colors: ["White", "Red", "Grey", "Blue", "Black"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FEzeeXl.c95630e2.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/EzeeXl.c95630e2.webp",
     warranty: "Battery 4 yrs/48k km | Motor 3 yrs/36k km | Body 1 yr",
     keyFeatures: ["Integrated Front Storage Basket with Secure Lid", "Spacious Rear Carrier with Metal Guard", "Under-Seat Storage Compartment", "Integrated Parking Handbrake with Ergonomic Grip", "73.6V 40Ah (3kW) Lithium LFP Battery", "Advanced Suspension & Alloy Wheels"],
     source: "https://crownelectricmobility.com/crown-electric-ezee-xl",
@@ -549,7 +549,7 @@ export const EV_MODELS: EVModel[] = [
     brakes: "F: Drum / R: CBM (Hand Lever + Foot Brake)",
     security: "Remote Alarm System",
     colors: ["White", "Red", "Grey", "Blue", "Black"],
-    image: "https://crownelectricmobility.com/_next/image?url=%2F_next%2Fstatic%2Fmedia%2FRickMini.5036c06b.webp&w=3840&q=75&dpl=dpl_GtwuvEyF5BZosrUaWRbwEDWUcnLo",
+    image: "https://crownelectricmobility.com/_next/static/media/RickMini.5036c06b.webp",
     warranty: "Battery 4 yrs/48k km | Motor 3 yrs/36k km | Body 1 yr",
     keyFeatures: ["Panoramic Windscreen with Wiper", "73.6V 40Ah (3kW) Lithium LFP Battery", "800-1000W Brushless Motor", "F: Drum / R: CBM Hand Lever & Foot Brake", "Smart Digital Instrument Cluster", "Circular LED Headlamp with DRL Halo", "200 kg Payload Capacity"],
     source: "https://crownelectricmobility.com/crown-electric-rick-e-mini",
@@ -581,7 +581,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "60V Smart Charger",
     speedModes: 3,
     brakes: "Front & Rear Disc Brakes, 12\" Alloy Wheels",
-    image: "https://yadea.com.pk/wp-content/uploads/2025/02/Yadea_Scooter_4-rem.png",
+    image: "https://yadea.com.pk/api/files/cmw4pqyyj0009kneatlsgnj3k",
     warranty: "24 Months / 20,000 km (Battery)",
     keyFeatures: [
       "1200W Rated / 2400W Peak High Efficiency Motor",
@@ -616,7 +616,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Smart Charger",
     speedModes: 3,
     brakes: "Front & Rear Disc Brakes with TCS Anti-Skid",
-    image: "https://yadea.com.pk/wp-content/uploads/2025/07/300x300.png",
+    image: "https://yadea.com.pk/api/files/cmw4qy9410005knt6fa3bt8ie",
     warranty: "24 Months / 20,000 km (Battery)",
     keyFeatures: [
       "TTFAR 2000W Peak Power Motor",
@@ -651,7 +651,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "60V Smart Charger",
     speedModes: 3,
     brakes: "Front Disc & Rear Drum Brakes",
-    image: "https://yadea.com.pk/wp-content/uploads/2025/07/e.bg-removebg-preview-1.png",
+    image: "/assets/ev/yadea-gt30.jpg",
     warranty: "24 Months / 20,000 km (Battery)",
     keyFeatures: [
       "1000W TTFAR High Efficiency Motor",
@@ -686,7 +686,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Fast Charger",
     speedModes: 3,
     brakes: "Front Disc & Rear Drum Brakes",
-    image: "https://yadea.com.pk/wp-content/uploads/2025/06/admin-ajax__1_-removebg-preview.png",
+    image: "https://yadea.com.pk/api/files/cmw4qy9bk000dknt641sk4rem",
     warranty: "24 Months / 20,000 km (Battery)",
     keyFeatures: [
       "GTR 5.0 High Efficiency Motor",
@@ -721,7 +721,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Fast Charger",
     speedModes: 3,
     brakes: "Front Disc & Rear Drum Brakes",
-    image: "https://yadea.com.pk/wp-content/uploads/2024/02/Red-3-scaled-removebg-preview.png",
+    image: "https://yadea.com.pk/api/files/cmw52fvsw0001kn36teectviv",
     warranty: "24 Months / 20,000 km (Battery)",
     keyFeatures: [
       "1200W Rated / 2100W Peak TTFAR Motor",
@@ -757,7 +757,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "60V Fast Charger",
     speedModes: 3,
     brakes: "Front Disc Brake, 10\" Tubeless High-Grip Tires",
-    image: "https://yadea.com.pk/wp-content/uploads/2026/05/2-2.png",
+    image: "https://yadea.com.pk/api/files/cmw4pqyyj0009kneatlsgnj3k",
     warranty: "4 Years / 50,000 km Battery Warranty",
     keyFeatures: [
       "2200W Peak Power TTFAR Motor",
@@ -793,7 +793,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Fast Charger",
     speedModes: 3,
     brakes: "Front Disc & Rear Drum Brakes",
-    image: "https://yadea.com.pk/wp-content/uploads/2026/09/RUIBIN-L-电光艳红-左180-1-1024x640.png",
+    image: "https://yadea.com.pk/api/files/cmw4qy97h0009knt6jre6x1n3",
     warranty: "4 Years / 50,000 km Battery Warranty",
     keyFeatures: [
       "2000W GTR 5.0 / TTFAR High Efficiency Motor",
@@ -828,7 +828,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Fast Charger",
     speedModes: 3,
     brakes: "Front & Rear Disc Brakes, 12\" Alloy Wheels",
-    image: "https://yadea.com.pk/wp-content/uploads/2025/07/e.bg-removebg-preview.png",
+    image: "/assets/ev/yadea-g5.jpg",
     warranty: "24 Months / 20,000 km (Battery)",
     keyFeatures: [
       "1200W Rated / 2400W Peak High Efficiency Motor",
@@ -864,7 +864,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Fast Charger",
     speedModes: 3,
     brakes: "Front Disc & Rear Drum Brakes, 10\" Tubeless Tires",
-    image: "https://yadea.com.pk/wp-content/uploads/2026/01/1-2.png",
+    image: "https://yadea.com.pk/api/files/cmw52fvsw0001kn36teectviv",
     warranty: "4 Years / 50,000 km Battery Warranty",
     keyFeatures: [
       "2700W Peak Power TTFAR Motor",
@@ -899,7 +899,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Fast Charger",
     speedModes: 3,
     brakes: "Front & Rear Hydraulic Disc Brakes",
-    image: "https://yadea.com.pk/wp-content/uploads/2024/10/yadeaEpoc-1024x1024.png",
+    image: "/assets/ev/yadea-epoc-h.jpg",
     warranty: "24 Months / 20,000 km (Battery)",
     keyFeatures: [
       "2000W Rated / 3200W Peak High-Torque Motor",
@@ -935,7 +935,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Fast Charger",
     speedModes: 3,
     brakes: "Front & Rear Disc Brakes, 14\" Tubeless Tires",
-    image: "https://yadea.com.pk/wp-content/uploads/2026/05/black.png",
+    image: "https://yadea.com.pk/api/files/cmw4qy99c000bknt63ky0kwfp",
     warranty: "4 Years / 50,000 km Battery Warranty",
     keyFeatures: [
       "3200W Peak Power TTFAR Motor",
@@ -971,7 +971,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Smart Charger",
     speedModes: 3,
     brakes: "Dual Hydraulic Disc Brakes",
-    image: "https://yadea.com.pk/wp-content/uploads/2026/09/GT70-左180-繁星黑-1024x668.png",
+    image: "https://yadea.com.pk/api/files/cmw4wos530001kn2piiclnqvv",
     warranty: "4 Years Battery Warranty",
     keyFeatures: [
       "2000W TTFAR High Efficiency Motor",
@@ -1007,7 +1007,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "Dual 72V Fast Charger",
     speedModes: 3,
     brakes: "Dual Disc Brakes with CBS, 17\" Tubeless Tires",
-    image: "https://yadea.com.pk/wp-content/uploads/2026/05/2-3.png",
+    image: "https://yadea.com.pk/api/files/cmw4qy92h0003knt64693idl3",
     warranty: "24 Months / 20,000 km (Battery)",
     keyFeatures: [
       "11 kW Mid-Mounted High-Power Motor (100 km/h Top Speed)",
@@ -1042,6 +1042,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 60,
     topSpeed: "35-40 km/h",
     chargeTime: "5-6 hours",
+    image: "/assets/ev/evee-sonic.jpg",
     source: "https://evee.pk",
     sourceName: "Evee Official",
     note: "Evee Sonic compact city e-bike with graphene cell array."
@@ -1062,6 +1063,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 65,
     topSpeed: "40-45 km/h",
     chargeTime: "5-6 hours",
+    image: "/assets/ev/evee-nisa.jpg",
     source: "https://evee.pk/product/evee-nisa/",
     sourceName: "Evee Official",
     note: "Evee Nisa designed for comfortable lightweight urban commuting."
@@ -1082,6 +1084,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 75,
     topSpeed: "50 km/h",
     chargeTime: "6 hours",
+    image: "https://evee.pk/wp-content/uploads/2024/12/Untitled-37-jpeg.webp",
     source: "https://evee.pk/product/evee-c1/",
     sourceName: "Evee Official",
     note: "Evee C1 classic design with high torque 1200W motor."
@@ -1103,6 +1106,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 90,
     topSpeed: "45-50 km/h",
     chargeTime: "7 hours",
+    image: "https://evee.pk/wp-content/uploads/2024/02/Untitled-3-3-jpeg.webp",
     source: "https://evee.pk/product/evee-gen-z/",
     sourceName: "Evee Official",
     note: "GEN-Z official page lists Graphene variant."
@@ -1124,6 +1128,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 90,
     topSpeed: "45-50 km/h",
     chargeTime: "5 hours",
+    image: "https://evee.pk/wp-content/uploads/2024/02/Untitled-3-3-jpeg.webp",
     source: "https://evee.pk/product/evee-gen-z/",
     sourceName: "Evee Official",
     note: "GEN-Z Lithium variant from official Evee page."
@@ -1145,6 +1150,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 90,
     topSpeed: "50-55 km/h",
     chargeTime: "7 hours",
+    image: "https://evee.pk/wp-content/uploads/2024/12/Untitled-37-jpeg.webp",
     source: "https://evee.pk/product/evee-s1/",
     sourceName: "Evee Official",
     note: "S1 official page lists Graphene variant."
@@ -1166,6 +1172,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 90,
     topSpeed: "50-55 km/h",
     chargeTime: "5 hours",
+    image: "https://evee.pk/wp-content/uploads/2024/12/Untitled-37-jpeg.webp",
     source: "https://evee.pk/product/evee-s1/",
     sourceName: "Evee Official",
     note: "S1 Lithium variant from official Evee page."
@@ -1186,6 +1193,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 100,
     topSpeed: "60-65 km/h",
     chargeTime: "5-6 hours",
+    image: "/assets/ev/evee-s1-pro.jpg",
     source: "https://evee.pk/product/evee-s1-pro/",
     sourceName: "Evee Official",
     note: "S1 Pro official page lists 72V 38Ah Graphene battery."
@@ -1207,6 +1215,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 110,
     topSpeed: "65-70 km/h",
     chargeTime: "5 hours",
+    image: "https://evee.pk/wp-content/uploads/2025/06/Untitled-2-4-jpeg.webp",
     source: "https://evee.pk/product/evee-s1-air/",
     sourceName: "Evee Official",
     note: "S1 Air official page lists Graphene and Lithium battery variants."
@@ -1228,6 +1237,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 110,
     topSpeed: "65-70 km/h",
     chargeTime: "4-5 hours",
+    image: "https://evee.pk/wp-content/uploads/2025/06/Untitled-2-4-jpeg.webp",
     source: "https://evee.pk/product/evee-s1-air/",
     sourceName: "Evee Official",
     note: "S1 Air Lithium variant from official Evee page."
@@ -2289,6 +2299,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 50,
     topSpeed: "35-40 km/h",
     chargeTime: "5 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2025/01/yjfuture-imags1x.png",
     source: "https://yjfuture.pk",
     sourceName: "YJ Future Official",
     note: "YJ Future Indus ultra-affordable daily student transport."
@@ -2309,6 +2320,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 50,
     topSpeed: "35-40 km/h",
     chargeTime: "5 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2025/01/yjfuture-imagszz.png",
     source: "https://yjfuture.pk/product/zippy/",
     sourceName: "YJ Future Official",
     note: "YJ Future Zippy with Chilwee non-flammable graphene battery."
@@ -2329,6 +2341,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 55,
     topSpeed: "35-40 km/h",
     chargeTime: "5 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2025/01/yjfuture-imagszz.png",
     source: "https://yjfuture.pk",
     sourceName: "YJ Future Official",
     note: "YJ Future Zippy E1 front disc commuter."
@@ -2349,6 +2362,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 75,
     topSpeed: "45 km/h",
     chargeTime: "5-6 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2026/07/yj-s7.png",
     source: "https://yjfuture.pk",
     sourceName: "YJ Future Official",
     note: "YJ Future S7 stylish city runner."
@@ -2370,6 +2384,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 90,
     topSpeed: "45-50 km/h",
     chargeTime: "6 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2026/07/twister.png",
     source: "https://yjfuture.pk/product/twister/",
     sourceName: "YJ Future Official",
     note: "YJ Future Twister with 60V 32Ah Graphene pack."
@@ -2391,6 +2406,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 100,
     topSpeed: "50-55 km/h",
     chargeTime: "4 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2026/07/twister.png",
     source: "https://yjfuture.pk",
     sourceName: "YJ Future Official",
     note: "YJ Future Twister Lithium edition."
@@ -2411,6 +2427,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 80,
     topSpeed: "50-55 km/h",
     chargeTime: "5-6 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2025/01/DSC_9449-scaled.webp",
     source: "https://yjfuture.pk/product/azadi/",
     sourceName: "YJ Future Official",
     note: "YJ Future Azadi standard version."
@@ -2431,6 +2448,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 90,
     topSpeed: "50-55 km/h",
     chargeTime: "5-6 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2025/01/azadi-pro-red.png",
     source: "https://yjfuture.pk/product/azadi-pro/",
     sourceName: "YJ Future Official",
     note: "YJ Future Azadi Pro with 60V 32Ah battery."
@@ -2451,6 +2469,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 90,
     topSpeed: "50-55 km/h",
     chargeTime: "6 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2026/10/C1-red.webp",
     source: "https://yjfuture.pk",
     sourceName: "YJ Future Official",
     note: "YJ Future Galaxy 72V system."
@@ -2471,6 +2490,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 105,
     topSpeed: "60 km/h",
     chargeTime: "6 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2026/06/cruise-z1-picture-02-scaled.png",
     source: "https://yjfuture.pk/product/cruise/",
     sourceName: "YJ Future Official",
     note: "YJ Future Cruise with high torque 1200W motor."
@@ -2491,6 +2511,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 100,
     topSpeed: "55-60 km/h",
     chargeTime: "6 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2025/03/eco.png",
     source: "https://yjfuture.pk",
     sourceName: "YJ Future Official",
     note: "YJ Future ECO family tourer."
@@ -2511,6 +2532,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 110,
     topSpeed: "55-60 km/h",
     chargeTime: "5-6 hours",
+    image: "https://i0.wp.com/yjfuture.pk/wp-content/uploads/2026/07/cruise-z9.png",
     source: "https://yjfuture.pk",
     sourceName: "YJ Future Official",
     note: "YJ Future flagship Cruise Z9 with 72V 36Ah battery and 1500W motor."
@@ -2575,7 +2597,7 @@ export const EV_MODELS: EVModel[] = [
     speedModes: 3,
     brakes: "Front Disc / Rear Drum Brakes",
     warranty: "24 Months Warranty",
-    image: "https://okla.com.pk/wp-content/uploads/2025/06/DSC06551.webp",
+    image: "https://okla.com.pk/wp-content/uploads/2026/11/Orbit.webp",
     keyFeatures: [
       "1000W High Efficiency Hub Motor",
       "72V 20Ah Battery Pack (1,440 Wh)",
@@ -2678,7 +2700,7 @@ export const EV_MODELS: EVModel[] = [
     speedModes: 3,
     brakes: "Front Disc / Rear Drum Brakes",
     warranty: "24 Months Warranty",
-    image: "https://okla.com.pk/wp-content/uploads/2025/05/OKT-Graphene.webp",
+    image: "https://okla.com.pk/wp-content/uploads/2025/12/White.png",
     keyFeatures: [
       "1200W High Efficiency Motor (45 km/h)",
       "70V 32Ah Graphene Battery (2,240 Wh)",
@@ -2780,7 +2802,7 @@ export const EV_MODELS: EVModel[] = [
     speedModes: 3,
     brakes: "Dual Disc Brakes",
     warranty: "24 Months Warranty",
-    image: "https://okla.com.pk/wp-content/uploads/2024/10/okg-para-new.jpg",
+    image: "https://okla.com.pk/wp-content/uploads/2025/12/Black-1.webp",
     keyFeatures: [
       "4000W High-Performance Motor (80 km/h)",
       "74V 28Ah Lithium Battery (3 Hours Fast Charge)",
@@ -2814,7 +2836,7 @@ export const EV_MODELS: EVModel[] = [
     speedModes: 3,
     brakes: "Dual Disc Brakes with ABS",
     warranty: "24 Months Warranty",
-    image: "https://okla.com.pk/wp-content/uploads/2026/10/OMAX.jpg.webp",
+    image: "https://okla.com.pk/wp-content/uploads/2024/10/Red-1.webp",
     keyFeatures: [
       "3000W High-Torque Electric Motor (85 km/h Top Speed)",
       "72V 40Ah Lithium Battery Pack (2,880 Wh)",
@@ -2848,7 +2870,7 @@ export const EV_MODELS: EVModel[] = [
     speedModes: 3,
     brakes: "Dual Disc Brakes",
     warranty: "24 Months Warranty",
-    image: "https://okla.com.pk/wp-content/uploads/2024/12/ova-animatecard1.png",
+    image: "https://okla.com.pk/wp-content/uploads/2025/01/Black-1.webp",
     keyFeatures: [
       "3000W High-Torque Motor (80 km/h Top Speed)",
       "72V 40Ah Long-Life Lithium Battery (2,880 Wh)",
@@ -2882,7 +2904,7 @@ export const EV_MODELS: EVModel[] = [
     speedModes: 4,
     brakes: "Dual Front Disc & Rear Disc Brakes",
     warranty: "36 Months Warranty",
-    image: "https://okla.com.pk/wp-content/uploads/2026/10/OVEGA.jpg.webp",
+    image: "https://okla.com.pk/wp-content/uploads/2024/10/Ovega-red-2.jpg",
     keyFeatures: [
       "7000W Peak Mid-Drive Motor (120 km/h Top Speed)",
       "Ultra-Capacity 72V 80Ah Lithium Battery (5,760 Wh)",
@@ -3930,6 +3952,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 100,
     topSpeed: "65 km/h",
     chargeTime: "4-5 hours",
+    image: "https://www.zhongfaev.com/assets/bikes/125BikeFull.png",
     source: "https://zhongfaev.com",
     sourceName: "Zhong Fa Official",
     note: "Zhong Fa EV urban performance commuter."
@@ -3951,6 +3974,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 130,
     topSpeed: "90-95 km/h",
     chargeTime: "4-5 hours",
+    image: "https://www.zhongfaev.com/assets/bikes/Z6-RED.png",
     source: "https://zhongfaev.com",
     sourceName: "Zhong Fa Official",
     note: "Zhong Fa G8 Standard sports heavy bike replica."
@@ -3972,6 +3996,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 160,
     topSpeed: "100 km/h",
     chargeTime: "4-6 hours",
+    image: "https://www.zhongfaev.com/assets/bikes/ztron.png",
     source: "https://zhongfaev.com",
     sourceName: "Zhong Fa Official",
     note: "Zhong Fa G8-3000 flagship heavy electric motorcycle with 72V 90Ah LFP battery."
@@ -3996,6 +4021,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 65,
     topSpeed: "40-45 km/h",
     chargeTime: "6-7 hours",
+    image: "https://unitedmotorcycle.com.pk/media/2025/05/classy-purple.webp",
     source: "https://www.unitedmotorcycle.com.pk/electrical.php",
     sourceName: "United Official",
     note: "Classy features optimized 65km range constraints."
@@ -4016,6 +4042,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 100,
     topSpeed: "55-60 km/h",
     chargeTime: "4-5 hours",
+    image: "https://unitedmotorcycle.com.pk/media/2025/05/smart-purple.webp",
     source: "https://www.unitedmotorcycle.com.pk/electrical.php",
     sourceName: "United Official",
     note: "United electrical page lists battery and range."
@@ -4036,6 +4063,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 75,
     topSpeed: "80 km/h",
     chargeTime: "4-5 hours",
+    image: "https://unitedmotorcycle.com.pk/media/2025/05/United-Revolt_2025.webp",
     source: "https://www.unitedmotorcycle.com.pk/electrical.php",
     sourceName: "United Official",
     note: "United Revolt series is optimized for active daily commute cycles."
@@ -4061,7 +4089,7 @@ export const EV_MODELS: EVModel[] = [
     charger: "72V Smart Charger",
     loadingCapacity: "150 kg",
     brakes: "Front Disc / Rear Drum",
-    image: "/assets/aistudio/Bullet-1024x683_fa90dce1.webp",
+    image: "https://unitedmotorcycle.com.pk/media/2025/05/United-Bullet_2025.webp",
     keyFeatures: [
       "2000W High Torque BLDC Motor",
       "72V 30Ah Lithium Battery Pack (2,160 Wh)",
@@ -4091,6 +4119,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 110,
     topSpeed: "50-55 km/h",
     chargeTime: "4-5 hours",
+    image: "https://unitedmotorcycle.com.pk/media/2025/05/sharp-red.png",
     source: "https://www.unitedmotorcycle.com.pk/electrical.php",
     sourceName: "United Official",
     note: "United Sharp lists a durable Lithium battery array."
@@ -4115,6 +4144,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 120,
     topSpeed: "65 km/h",
     chargeTime: "4 hours",
+    image: "https://hispeedmotorcycle.com/wp-content/uploads/2025/11/hi-speed-sr70cc-new-2026-png-1-1024x683.png",
     source: "https://hispeedmotorcycle.com",
     sourceName: "Hi-Speed Official",
     note: "Hi-Speed SR-EV electric motorcycle with 120 km range."
@@ -4135,6 +4165,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 110,
     topSpeed: "70 km/h",
     chargeTime: "3.5-4.5 hours",
+    image: "https://hispeedmotorcycle.com/wp-content/uploads/2025/11/new100cc-scaled.png",
     source: "https://hispeedmotorcycle.com",
     sourceName: "Hi-Speed Official",
     note: "Alpha SR 100 EV electric variant with digital cluster."
@@ -4155,6 +4186,7 @@ export const EV_MODELS: EVModel[] = [
     rangeMax: 130,
     topSpeed: "80 km/h",
     chargeTime: "4 hours",
+    image: "https://hispeedmotorcycle.com/wp-content/uploads/2025/11/infinity-scaled.png",
     source: "https://hispeedmotorcycle.com",
     sourceName: "Hi-Speed Official",
     note: "Infinity EV café racer electric motorcycle."

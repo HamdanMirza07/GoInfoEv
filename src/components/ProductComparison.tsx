@@ -529,6 +529,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
                       src={m.image}
                       alt={getFullName(m)}
                       className="max-h-full max-w-full object-contain filter drop-shadow-xs"
+                      referrerPolicy="no-referrer"
                       onError={(e) => {
                         e.currentTarget.style.display = 'none';
                         const parent = e.currentTarget.parentElement;
@@ -1351,7 +1352,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
                     <div className="flex items-center gap-3">
                       <div className="w-12 h-12 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center p-1 shrink-0 border border-slate-200">
                         {m.image ? (
-                          <img src={m.image} alt={getFullName(m)} className="max-h-full max-w-full object-contain" />
+                          <img src={m.image} alt={getFullName(m)} className="max-h-full max-w-full object-contain" referrerPolicy="no-referrer" />
                         ) : (
                           <Bike className="w-6 h-6 text-[#16A36A]" />
                         )}

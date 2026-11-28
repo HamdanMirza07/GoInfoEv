@@ -451,6 +451,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
                                 alt={getFullName(model)}
                                 className="max-w-full max-h-full object-contain mix-blend-multiply"
                                 loading="lazy"
+                                referrerPolicy="no-referrer"
                               />
                             ) : (
                               <AnimatedEVBikeSvg className="w-8 h-6 text-[#16A36A]" />
