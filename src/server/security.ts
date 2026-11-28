@@ -429,25 +429,16 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && email.length <= 254;
 }
 
-export function validateSafeImageUpload(dataUrl: string): {
+export function validateSafeImageBuffer(
+  buffer: Buffer,
+  expectedSubType?: string
+): {
   valid: boolean;
   ext?: string;
-  buffer?: Buffer;
   error?: string;
 } {
-  // Only allow safe raster formats (SVG blocked to prevent stored XSS)
-  const matches = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
-  if (!matches) {
-    return {
-      valid: false,
-      error: "Only PNG, JPG, WEBP, and GIF images are allowed.",
-    };
-  }
-
-  const subType = matches[1].toLowerCase();
-  const buffer = Buffer.from(matches[2], "base64");
   const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
-  if (buffer.length === 0 || buffer.length > MAX_BYTES) {
+  if (!buffer || buffer.length === 0 || buffer.length > MAX_BYTES) {
     return {
       valid: false,
       error: "Image size must be under 5 MB.",
@@ -474,17 +465,58 @@ export function validateSafeImageUpload(dataUrl: string): {
     buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
     buffer.subarray(8, 12).toString("ascii") === "WEBP";
 
-  if (subType === "png" && !isPng) {
-    return { valid: false, error: "Invalid PNG file signature." };
+  let detectedExt: string | null = null;
+  if (isPng) detectedExt = "png";
+  else if (isJpg) detectedExt = "jpg";
+  else if (isGif) detectedExt = "gif";
+  else if (isWebp) detectedExt = "webp";
+
+  if (!detectedExt) {
+    return {
+      valid: false,
+      error: "Unsupported or invalid image file signature (only PNG, JPG, WEBP, GIF allowed).",
+    };
   }
-  if ((subType === "jpg" || subType === "jpeg") && !isJpg) {
-    return { valid: false, error: "Invalid JPEG file signature." };
+
+  if (expectedSubType) {
+    const sub = expectedSubType.toLowerCase();
+    if (sub === "png" && !isPng) {
+      return { valid: false, error: "Invalid PNG file signature." };
+    }
+    if ((sub === "jpg" || sub === "jpeg") && !isJpg) {
+      return { valid: false, error: "Invalid JPEG file signature." };
+    }
+    if (sub === "gif" && !isGif) {
+      return { valid: false, error: "Invalid GIF file signature." };
+    }
+    if (sub === "webp" && !isWebp) {
+      return { valid: false, error: "Invalid WEBP file signature." };
+    }
   }
-  if (subType === "gif" && !isGif) {
-    return { valid: false, error: "Invalid GIF file signature." };
+
+  return { valid: true, ext: detectedExt };
+}
+
+export function validateSafeImageUpload(dataUrl: string): {
+  valid: boolean;
+  ext?: string;
+  buffer?: Buffer;
+  error?: string;
+} {
+  // Only allow safe raster formats (SVG blocked to prevent stored XSS)
+  const matches = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/i);
+  if (!matches) {
+    return {
+      valid: false,
+      error: "Only PNG, JPG, WEBP, and GIF images are allowed.",
+    };
   }
-  if (subType === "webp" && !isWebp) {
-    return { valid: false, error: "Invalid WEBP file signature." };
+
+  const subType = matches[1].toLowerCase();
+  const buffer = Buffer.from(matches[2], "base64");
+  const check = validateSafeImageBuffer(buffer, subType);
+  if (!check.valid || !check.ext) {
+    return { valid: false, error: check.error };
   }
 
   const ext = subType === "jpeg" ? "jpg" : subType;

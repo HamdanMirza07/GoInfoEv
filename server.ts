@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import multer from "multer";
 import path from "path";
 import fs from "fs";
 import nodemailer from "nodemailer";
@@ -34,12 +35,32 @@ import {
   signAuthToken,
   updateAdminPasscode,
   updateAdminRecoveryEmail,
+  validateSafeImageBuffer,
   validateSafeImageUpload,
   verifyAdminPasscode,
   verifyAdminResetOtp,
   verifyAuthToken,
   verifyPassword,
 } from "./src/server/security";
+import {
+  extractModelsFromExternalPayload,
+  findCatalogIndexBySlug,
+  generateInboundSyncApiKey,
+  getSavedSourceCredentials,
+  getSyncConfigPublicStatus,
+  mergeCatalogCompanyWise,
+  mirrorImageToLocalUploads,
+  normalizeBrandMatchKey,
+  normalizeExternalEVRecord,
+  normalizeProductSyncItem,
+  recordSyncHistory,
+  revokeInboundSyncApiKey,
+  safeFetchExternal,
+  sanitizeSlug,
+  saveExternalSourceConfig,
+  upsertProductsBySlug,
+  verifyInboundSyncApiKey,
+} from "./src/server/fleetSync";
 
 function getRequestOrigin(req: express.Request): string {
   if (process.env.APP_URL && process.env.APP_URL.trim()) {
@@ -1672,6 +1693,459 @@ Timestamp: ${new Date().toLocaleString()}`,
     }
     res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
   });
+
+  // ==========================================
+  // PLATFORM SYNC & INBOUND API KEY ENDPOINTS
+  // ==========================================
+  const syncLimiter = createRateLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 30,
+    keyPrefix: "fleet-sync",
+    message: "Too many sync requests. Please wait a few minutes.",
+  });
+
+  const requireSyncApiKey = (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction
+  ) => {
+    const headerKey =
+      (req.headers["x-api-key"] as string | undefined) ||
+      (typeof req.headers.authorization === "string" &&
+      req.headers.authorization.toLowerCase().startsWith("bearer ")
+        ? req.headers.authorization.slice(7).trim()
+        : "");
+
+    if (!verifyInboundSyncApiKey(headerKey)) {
+      return res.status(401).json({
+        error: "Invalid or missing Sync API Key. Pass it via 'x-api-key' or 'Authorization: Bearer <key>'.",
+      });
+    }
+    next();
+  };
+
+  // Admin: Get saved sync config & API key status (masked)
+  app.get("/api/admin/sync/config", requireAdminAuth, (req, res) => {
+    const origin = getRequestOrigin(req);
+    const status = getSyncConfigPublicStatus();
+    res.json({
+      success: true,
+      ...status,
+      apiBaseUrl: `${origin}/api`,
+      productsSyncEndpoint: `${origin}/api/products/sync`,
+      productImageEndpointTemplate: `${origin}/api/products/:slug/image`,
+      inboundEndpoint: `${origin}/api/v1/fleet/sync`,
+      inboundReadEndpoint: `${origin}/api/v1/fleet/models`,
+    });
+  });
+
+  // Admin: Save source platform URL / optional auth token
+  app.post("/api/admin/sync/config", requireAdminAuth, (req, res) => {
+    try {
+      const { sourceUrl, sourceToken, clearToken } = req.body || {};
+      const status = saveExternalSourceConfig({ sourceUrl, sourceToken, clearToken: Boolean(clearToken) });
+      res.json({ success: true, ...status });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || "Failed to save sync configuration." });
+    }
+  });
+
+  // Admin: Generate a new Inbound API Key (plaintext returned once)
+  app.post("/api/admin/sync/api-key/generate", requireAdminAuth, (req, res) => {
+    try {
+      const created = generateInboundSyncApiKey();
+      const origin = getRequestOrigin(req);
+      res.json({
+        success: true,
+        apiKey: created.apiKey,
+        apiKeyMasked: created.masked,
+        apiKeyCreatedAt: created.createdAt,
+        apiBaseUrl: `${origin}/api`,
+        productsSyncEndpoint: `${origin}/api/products/sync`,
+        productImageEndpointTemplate: `${origin}/api/products/:slug/image`,
+        inboundEndpoint: `${origin}/api/v1/fleet/sync`,
+      });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || "Failed to generate API key." });
+    }
+  });
+
+  // Admin: Revoke generated Inbound API Key
+  app.post("/api/admin/sync/api-key/revoke", requireAdminAuth, (req, res) => {
+    try {
+      revokeInboundSyncApiKey();
+      res.json({ success: true, ...getSyncConfigPublicStatus() });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || "Failed to revoke API key." });
+    }
+  });
+
+  // Admin: 1-Click Company-Wise Pull Sync from User's External Platform
+  app.post("/api/admin/sync/pull", requireAdminAuth, syncLimiter, async (req, res) => {
+    try {
+      const saved = getSavedSourceCredentials();
+      const rawUrlInput = sanitizeText(req.body?.sourceUrl || saved.sourceUrl, 1000);
+      const tokenInput = sanitizeText(req.body?.sourceToken || saved.sourceToken, 1000);
+      const company = sanitizeText(req.body?.company || "all", 80) || "all";
+      const mode: "replace" | "append" = req.body?.mode === "append" ? "append" : "replace";
+      const mirrorImages = req.body?.mirrorImages !== false;
+      const autoPublish = req.body?.autoPublish !== false;
+
+      if (!rawUrlInput) {
+        return res.status(400).json({
+          error: "Please enter your Source Platform API / JSON URL first.",
+        });
+      }
+
+      // Persist URL/token if provided in this sync request
+      saveExternalSourceConfig({
+        sourceUrl: rawUrlInput,
+        ...(typeof req.body?.sourceToken === "string" && req.body.sourceToken.trim()
+          ? { sourceToken: req.body.sourceToken }
+          : {}),
+      });
+
+      // Substitute {company} or {brand} placeholder if configured in endpoint URL
+      let targetUrl = rawUrlInput;
+      if (/\{(company|brand)\}/i.test(targetUrl)) {
+        const replacement = company.toLowerCase() === "all" ? "" : encodeURIComponent(company);
+        targetUrl = targetUrl.replace(/\{(company|brand)\}/gi, replacement);
+      }
+
+      const fetchHeaders: Record<string, string> = {
+        Accept: "application/json, text/csv;q=0.9, */*;q=0.8",
+      };
+      if (tokenInput) {
+        fetchHeaders["Authorization"] = tokenInput.toLowerCase().startsWith("bearer ")
+          ? tokenInput
+          : `Bearer ${tokenInput}`;
+        fetchHeaders["x-api-key"] = tokenInput;
+      }
+
+      const { buffer } = await safeFetchExternal(targetUrl, {
+        headers: fetchHeaders,
+        timeoutMs: 18000,
+        maxBytes: 15 * 1024 * 1024,
+      });
+
+      const payloadText = buffer.toString("utf-8");
+      const extracted = extractModelsFromExternalPayload(payloadText, company);
+
+      if (extracted.length === 0) {
+        return res.status(404).json({
+          error:
+            company.toLowerCase() === "all"
+              ? "External platform returned 0 valid EV models. Check JSON/CSV structure."
+              : `No EV models matched company "${company}" in the external platform response.`,
+        });
+      }
+
+      const limitedExtracted = extracted.slice(0, 500);
+      let mirroredImagesCount = 0;
+      const imageCache = new Map<string, string>();
+      const finalModels: EVModel[] = [];
+
+      for (const m of limitedExtracted) {
+        if (mirrorImages && m.image) {
+          const mirrored = await mirrorImageToLocalUploads(
+            m.image,
+            `${m.brand}-${m.model}`,
+            publicUploadsDir,
+            imageCache
+          );
+          if (mirrored.mirrored) mirroredImagesCount += 1;
+          finalModels.push({ ...m, image: mirrored.url || m.image });
+        } else {
+          finalModels.push(m);
+        }
+      }
+
+      if (autoPublish) {
+        liveCatalog = mergeCatalogCompanyWise(
+          liveCatalog,
+          finalModels,
+          mode,
+          company.toLowerCase() === "all" ? undefined : company
+        );
+        fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+        recordSyncHistory(
+          `Pulled ${finalModels.length} ${company === "all" ? "all-brand" : company} models (${mirroredImagesCount} images mirrored)`
+        );
+      }
+
+      return res.json({
+        success: true,
+        published: autoPublish,
+        company,
+        mode,
+        count: finalModels.length,
+        mirroredImagesCount,
+        totalCatalogCount: liveCatalog.length,
+        models: finalModels,
+      });
+    } catch (err: any) {
+      console.error("[FleetSync] Pull sync error:", err);
+      return res.status(400).json({
+        error: err?.message || "Failed to sync data from external platform.",
+      });
+    }
+  });
+
+  // Inbound API (External Platform -> This Website via x-api-key)
+  app.get("/api/v1/fleet/models", requireSyncApiKey, (req, res) => {
+    const brandParam = sanitizeText(req.query.brand || req.query.company, 80);
+    if (!brandParam || brandParam.toLowerCase() === "all") {
+      return res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
+    }
+    const targetKey = normalizeBrandMatchKey(brandParam);
+    const filtered = liveCatalog.filter((m) => normalizeBrandMatchKey(m.brand) === targetKey);
+    return res.json({ success: true, brand: brandParam, count: filtered.length, models: filtered });
+  });
+
+  app.post("/api/v1/fleet/sync", requireSyncApiKey, syncLimiter, async (req, res) => {
+    try {
+      const body = req.body;
+      const rawArray: unknown[] = Array.isArray(body)
+        ? body
+        : Array.isArray(body?.models)
+        ? body.models
+        : Array.isArray(body?.data)
+        ? body.data
+        : Array.isArray(body?.products)
+        ? body.products
+        : [];
+
+      if (rawArray.length === 0) {
+        return res.status(400).json({
+          error: "Payload must include a non-empty 'models' (or 'data'/'products') array.",
+        });
+      }
+
+      if (rawArray.length > 500) {
+        return res.status(400).json({
+          error: "Maximum 500 EV models per sync request. Sync company-by-company for large fleets.",
+        });
+      }
+
+      const targetCompany = sanitizeText(body?.brand || body?.company, 80) || undefined;
+      const mode: "replace" | "append" = body?.mode === "append" ? "append" : "replace";
+      const mirrorImages = body?.mirrorImages !== false;
+
+      const normalized = rawArray
+        .map((item, idx) => normalizeExternalEVRecord(item, idx, targetCompany))
+        .filter((m): m is EVModel => Boolean(m));
+
+      if (normalized.length === 0) {
+        return res.status(400).json({ error: "No valid EV model records found in payload." });
+      }
+
+      let mirroredImagesCount = 0;
+      const imageCache = new Map<string, string>();
+      const finalModels: EVModel[] = [];
+
+      for (const m of normalized) {
+        if (mirrorImages && m.image) {
+          const mirrored = await mirrorImageToLocalUploads(
+            m.image,
+            `${m.brand}-${m.model}`,
+            publicUploadsDir,
+            imageCache
+          );
+          if (mirrored.mirrored) mirroredImagesCount += 1;
+          finalModels.push({ ...m, image: mirrored.url || m.image });
+        } else {
+          finalModels.push(m);
+        }
+      }
+
+      liveCatalog = mergeCatalogCompanyWise(liveCatalog, finalModels, mode, targetCompany);
+      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+
+      const summaryBrand = targetCompany || finalModels[0]?.brand || "Mixed";
+      recordSyncHistory(
+        `Inbound API sync: ${finalModels.length} ${summaryBrand} models (${mirroredImagesCount} images saved)`
+      );
+
+      return res.json({
+        success: true,
+        brand: summaryBrand,
+        mode,
+        count: finalModels.length,
+        mirroredImagesCount,
+        totalCatalogCount: liveCatalog.length,
+      });
+    } catch (err: any) {
+      console.error("[FleetSync] Inbound API push error:", err);
+      return res.status(500).json({
+        error: err?.message || "Failed to process inbound fleet sync.",
+      });
+    }
+  });
+
+  // ==========================================
+  // GOINFOEV PRODUCT SYNC & IMAGE UPLOAD API
+  // Base URL: /api
+  // 1) POST /api/products/sync
+  // 2) POST /api/products/:slug/image
+  // ==========================================
+  const productImageUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: 5 * 1024 * 1024, // 5 MB max
+      files: 1,
+    },
+  });
+
+  app.post("/api/products/sync", requireSyncApiKey, syncLimiter, async (req, res) => {
+    try {
+      const body = req.body;
+      const items: unknown[] | null = Array.isArray(body)
+        ? body
+        : Array.isArray(body?.products)
+        ? body.products
+        : Array.isArray(body?.models)
+        ? body.models
+        : null;
+
+      if (!items || items.length === 0) {
+        return res.status(400).json({
+          error: "Request body must be a non-empty JSON array of product objects.",
+        });
+      }
+
+      if (items.length > 500) {
+        return res.status(400).json({
+          error: "Maximum 500 products allowed per sync request.",
+        });
+      }
+
+      const validItems: Array<{ slug: string; model: EVModel }> = [];
+      const errors: Array<{ index: number; slug: string; error: string }> = [];
+
+      for (let i = 0; i < items.length; i += 1) {
+        const normalized = normalizeProductSyncItem(items[i]);
+        if (normalized.ok === false) {
+          errors.push({ index: i, slug: normalized.slug, error: normalized.error });
+        } else {
+          validItems.push({ slug: normalized.slug, model: normalized.model });
+        }
+      }
+
+      if (validItems.length === 0) {
+        return res.status(400).json({
+          error: errors[0]?.error || "No valid product objects found (each item requires 'slug' and 'name').",
+          errors,
+        });
+      }
+
+      const { nextCatalog, results, createdCount, updatedCount } = upsertProductsBySlug(
+        liveCatalog,
+        validItems
+      );
+      liveCatalog = nextCatalog;
+      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+
+      recordSyncHistory(
+        `Product Sync API: ${createdCount} created, ${updatedCount} updated`
+      );
+
+      return res.json({
+        success: true,
+        created: createdCount,
+        updated: updatedCount,
+        totalCatalogCount: liveCatalog.length,
+        results,
+        ...(errors.length > 0 ? { errors } : {}),
+      });
+    } catch (err: any) {
+      console.error("[ProductSync] Sync error:", err);
+      return res.status(500).json({
+        error: err?.message || "Failed to process product sync.",
+      });
+    }
+  });
+
+  app.post(
+    "/api/products/:slug/image",
+    requireSyncApiKey,
+    syncLimiter,
+    (req, res, next) => {
+      productImageUpload.fields([
+        { name: "image", maxCount: 1 },
+        { name: "file", maxCount: 1 },
+      ])(req, res, (err: any) => {
+        if (err) {
+          return res.status(400).json({
+            error: err?.message || "Invalid multipart image upload.",
+          });
+        }
+        next();
+      });
+    },
+    (req, res) => {
+      try {
+        const cleanSlug = sanitizeSlug(req.params.slug);
+        if (!cleanSlug) {
+          return res.status(400).json({ error: "Invalid product slug." });
+        }
+
+        const existingIdx = findCatalogIndexBySlug(liveCatalog, cleanSlug);
+        if (existingIdx === -1) {
+          return res.status(404).json({
+            error: `Product with slug '${cleanSlug}' not found. Sync the product first via POST /api/products/sync.`,
+          });
+        }
+
+        const filesObj = (req.files || {}) as Record<string, Express.Multer.File[]>;
+        const uploadedFile = filesObj.image?.[0] || filesObj.file?.[0];
+        if (!uploadedFile || !uploadedFile.buffer) {
+          return res.status(400).json({
+            error: "Multipart form field 'image' (transparent PNG / WEBP / JPG) is required.",
+          });
+        }
+
+        const check = validateSafeImageBuffer(uploadedFile.buffer);
+        if (!check.valid || !check.ext) {
+          return res.status(400).json({
+            error: check.error || "Invalid image file. Only valid PNG, WEBP, JPG, or GIF allowed.",
+          });
+        }
+
+        const resolvedUploadsDir = path.resolve(publicUploadsDir);
+        const safePrefix = cleanSlug.replace(/[^a-z0-9_-]/g, "_").slice(0, 60) || "ev-product";
+        const filename = `${safePrefix}-${Date.now()}.${check.ext}`;
+        const destPath = path.resolve(resolvedUploadsDir, filename);
+        if (!destPath.startsWith(resolvedUploadsDir + path.sep)) {
+          return res.status(400).json({ error: "Invalid upload destination path." });
+        }
+
+        fs.writeFileSync(destPath, uploadedFile.buffer);
+        const publicUrl = `/uploads/${filename}`;
+        const origin = getRequestOrigin(req);
+
+        liveCatalog[existingIdx] = {
+          ...liveCatalog[existingIdx],
+          slug: cleanSlug,
+          image: publicUrl,
+        };
+        fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+
+        return res.json({
+          success: true,
+          slug: cleanSlug,
+          status: "updated",
+          format: check.ext,
+          imageUrl: publicUrl,
+          fullImageUrl: `${origin}${publicUrl}`,
+        });
+      } catch (err: any) {
+        console.error("[ProductSync] Image upload error:", err);
+        return res.status(500).json({
+          error: err?.message || "Failed to upload product image.",
+        });
+      }
+    }
+  );
 
   // Serve static data.json if requested specifically
   app.get("/data.json", (req, res) => {

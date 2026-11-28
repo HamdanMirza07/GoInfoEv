@@ -6,6 +6,7 @@ export interface EVFeatureHighlight {
 
 export interface EVModel {
   id: string;
+  slug?: string;
   brand: string;
   model: string;
   variant?: string;
@@ -41,6 +42,7 @@ export interface EVModel {
   closestCurrentModel?: string;
   warranty?: string;
   keyFeatures?: string[];
+  extraFeatures?: string;
   featureHighlights?: EVFeatureHighlight[];
   source: string;
   sourceName: string;

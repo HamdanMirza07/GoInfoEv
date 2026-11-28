@@ -34,6 +34,7 @@ import { EditProductModal } from './EditProductModal';
 import { SmartCSVConverterModal } from './SmartCSVConverterModal';
 import { convertArbitraryCSVToEVModels } from '../utils/csvConverter';
 import { processFleetZipFile } from '../utils/zipFleetImporter';
+import { AdminPlatformSync } from './AdminPlatformSync';
 
 export const AdminFleetManager: React.FC = () => {
   const {
@@ -612,6 +613,25 @@ export const AdminFleetManager: React.FC = () => {
           </button>
         </div>
       )}
+
+      {/* PLATFORM SYNC & COMPANY-WISE API CONNECTOR */}
+      <AdminPlatformSync
+        availableBrands={allAvailableUploadBrands}
+        onStageModels={(syncedModels, detectedBrand) => {
+          setStagedModels(syncedModels);
+          setParseResult({
+            success: true,
+            models: syncedModels,
+            detectedBrand,
+            totalRows: syncedModels.length,
+            isScraperFormat: false,
+          });
+          setStatusMessage({
+            type: 'success',
+            text: `Loaded ${syncedModels.length} synced models into Step 2 review table.`,
+          });
+        }}
+      />
 
       {/* SECTION 1: UPLOAD CSV FLEET */}
       <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
