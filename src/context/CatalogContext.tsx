@@ -53,6 +53,7 @@ export interface CatalogContextType {
   uploadImageFile: (file: File) => Promise<{ success: boolean; url?: string; error?: string }>;
   deleteModel: (id: string) => Promise<boolean>;
   deleteBrand: (brandName: string) => Promise<boolean>;
+  deleteAllBrands: () => Promise<boolean>;
   resetToDefault: () => Promise<boolean>;
   exportToCSV: () => void;
   downloadTemplate: () => void;
@@ -65,9 +66,9 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
   const [models, setModels] = useState<EVModel[]>(() => {
     try {
       const cached = localStorage.getItem(STORAGE_KEY);
-      if (cached) {
+      if (cached !== null) {
         const parsed = JSON.parse(cached);
-        if (Array.isArray(parsed) && parsed.length > 0) {
+        if (Array.isArray(parsed)) {
           return hydrateCatalogImages(parsed);
         }
       }
@@ -86,7 +87,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
       const res = await fetch('/api/catalog/models');
       if (res.ok) {
         const data = await res.json();
-        if (data.models && Array.isArray(data.models) && data.models.length > 0) {
+        if (data && Array.isArray(data.models)) {
           const hydrated = hydrateCatalogImages(data.models);
           setModels(hydrated);
           try {
@@ -284,7 +285,11 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
   // Delete entire brand fleet
   const deleteBrand = async (brandName: string): Promise<boolean> => {
     const cleanBrand = String(brandName || '').toLowerCase().trim();
-    const updated = (models || []).filter(m => (m?.brand || '').toLowerCase().trim() !== cleanBrand);
+    const cleanNorm = normalizeBrandName(cleanBrand).toLowerCase().trim();
+    const updated = (models || []).filter(m => {
+      const b = (m?.brand || '').toLowerCase().trim();
+      return b !== cleanBrand && normalizeBrandName(b).toLowerCase().trim() !== cleanNorm;
+    });
     
     // Immediate state & local storage update
     setModels(updated);
@@ -306,6 +311,31 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     } catch (err) {
       console.warn('Backend DELETE brand route failed, falling back to full save:', err);
       await persistModels(updated);
+    }
+    return true;
+  };
+
+  // Delete ALL brand fleets / clear catalog
+  const deleteAllBrands = async (): Promise<boolean> => {
+    setModels([]);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+    } catch (e) {
+      console.warn('Failed to clear localStorage:', e);
+    }
+
+    try {
+      const res = await fetch('/api/catalog/clear', {
+        method: 'DELETE',
+        headers: getAdminAuthHeaders(),
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        await persistModels([]);
+      }
+    } catch (err) {
+      console.warn('Backend clear route failed, falling back to full save:', err);
+      await persistModels([]);
     }
     return true;
   };
@@ -384,6 +414,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
         uploadImageFile,
         deleteModel,
         deleteBrand,
+        deleteAllBrands,
         resetToDefault,
         exportToCSV,
         downloadTemplate
@@ -409,6 +440,7 @@ export const useCatalog = (): CatalogContextType => {
       uploadImageFile: async () => ({ success: false, error: 'Context not found' }),
       deleteModel: async () => false,
       deleteBrand: async () => false,
+      deleteAllBrands: async () => false,
       resetToDefault: async () => false,
       exportToCSV: () => {},
       downloadTemplate: () => {}

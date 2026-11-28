@@ -45,6 +45,7 @@ export const AdminFleetManager: React.FC = () => {
     importModels,
     deleteModel,
     deleteBrand,
+    deleteAllBrands,
     resetToDefault,
     exportToCSV,
     downloadTemplate
@@ -132,7 +133,7 @@ export const AdminFleetManager: React.FC = () => {
   // In-app Delete Confirmation Modal state (never use window.confirm in iframe)
   const [deleteConfirmation, setDeleteConfirmation] = useState<{
     isOpen: boolean;
-    type: 'model' | 'brand';
+    type: 'model' | 'brand' | 'all';
     id?: string;
     name: string;
     brand?: string;
@@ -166,6 +167,16 @@ export const AdminFleetManager: React.FC = () => {
     });
   };
 
+  // Open confirmation to delete ALL fleets
+  const requestDeleteAll = () => {
+    setDeleteConfirmation({
+      isOpen: true,
+      type: 'all',
+      name: 'All Brand Fleets',
+      count: totalCount
+    });
+  };
+
   // Execute the confirmed deletion
   const executeConfirmedDelete = async () => {
     if (!deleteConfirmation.isOpen) return;
@@ -188,6 +199,13 @@ export const AdminFleetManager: React.FC = () => {
         setStatusMessage({
           type: 'success',
           text: `🗑️ All ${count} models of brand fleet "${brandToDelete}" have been deleted.`
+        });
+      } else if (deleteConfirmation.type === 'all') {
+        await deleteAllBrands();
+        setSelectedBrandFilter('all');
+        setStatusMessage({
+          type: 'success',
+          text: `🗑️ All brand fleets and vehicle models have been deleted permanently.`
         });
       }
     } catch (err: any) {
@@ -1366,17 +1384,28 @@ export const AdminFleetManager: React.FC = () => {
               </button>
             </div>
 
-            {/* Search Filter for Brands */}
-            <div className="p-4 bg-slate-50 border-b border-slate-200">
-              <div className="relative">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Search brand to delete (e.g. Crown, Metro, United, Yadea)..."
-                  value={brandManagerSearch}
-                  onChange={(e) => setBrandManagerSearch(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500"
-                />
+            {/* Search Filter for Brands & Delete All */}
+            <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="relative flex-1">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search brand to delete (e.g. Crown, Metro, United, Yadea)..."
+                    value={brandManagerSearch}
+                    onChange={(e) => setBrandManagerSearch(e.target.value)}
+                    className="w-full pl-9 pr-3 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={requestDeleteAll}
+                  className="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer shrink-0"
+                  title="Delete all brands and models from catalog"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>Delete All Fleets</span>
+                </button>
               </div>
             </div>
 
@@ -1441,13 +1470,26 @@ export const AdminFleetManager: React.FC = () => {
               <span className="text-xs text-slate-500 font-semibold">
                 {brands.length} brand fleets currently active in catalog
               </span>
-              <button
-                type="button"
-                onClick={() => setShowBrandManagerModal(false)}
-                className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                Done
-              </button>
+              <div className="flex items-center gap-2.5">
+                {brands.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={requestDeleteAll}
+                    className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                    title="Delete all manufacturer fleets and models permanently"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    <span>Delete All</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowBrandManagerModal(false)}
+                  className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1481,11 +1523,15 @@ export const AdminFleetManager: React.FC = () => {
               <h3 className="text-lg font-black text-slate-900">
                 {deleteConfirmation.type === 'model'
                   ? 'Delete Vehicle Product?'
+                  : deleteConfirmation.type === 'all'
+                  ? 'Delete All Fleets & Models?'
                   : `Delete Entire ${deleteConfirmation.name} Fleet?`}
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
                 {deleteConfirmation.type === 'model'
                   ? `Are you sure you want to permanently remove this vehicle from the live catalog?`
+                  : deleteConfirmation.type === 'all'
+                  ? `Are you sure you want to delete ALL brand fleets and vehicle models (${deleteConfirmation.count || 0} total models)? This will wipe the catalog and deleted items will never return.`
                   : `Are you sure you want to delete ALL ${deleteConfirmation.count || 0} models belonging to brand "${deleteConfirmation.name}"? This action will remove all their vehicles from the live website.`}
               </p>
             </div>
@@ -1503,8 +1549,14 @@ export const AdminFleetManager: React.FC = () => {
             ) : (
               <div className="bg-rose-50/80 p-3.5 rounded-2xl border border-rose-200 text-xs flex items-center justify-between text-left">
                 <div>
-                  <div className="font-black text-rose-950">{deleteConfirmation.name} Fleet</div>
-                  <div className="text-[11px] text-rose-700">All company models will be deleted</div>
+                  <div className="font-black text-rose-950">
+                    {deleteConfirmation.type === 'all' ? 'All Brand Fleets' : `${deleteConfirmation.name} Fleet`}
+                  </div>
+                  <div className="text-[11px] text-rose-700">
+                    {deleteConfirmation.type === 'all'
+                      ? 'Every manufacturer and vehicle model will be permanently deleted'
+                      : 'All company models will be deleted permanently'}
+                  </div>
                 </div>
                 <span className="px-2.5 py-1 bg-rose-200 text-rose-900 font-black rounded-lg text-xs">
                   {deleteConfirmation.count || 0} models

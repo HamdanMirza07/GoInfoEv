@@ -38,7 +38,16 @@ import {
 
 // In-memory state for serverless warm instances on Vercel
 const memorySubscriptions: any[] = [];
-let memoryCatalog: EVModel[] = [...EV_MODELS];
+let memoryCatalog: EVModel[] = (() => {
+  try {
+    const catalogFile = path.join(process.cwd(), 'custom_catalog.json');
+    if (fs.existsSync(catalogFile)) {
+      const parsed = JSON.parse(fs.readFileSync(catalogFile, 'utf-8'));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [...EV_MODELS];
+})();
 let customAdminPassHash: string | null = null;
 let recoveryEmail = process.env.ADMIN_RECOVERY_EMAIL || 'Hamdan7394@gmail.com';
 
@@ -196,8 +205,77 @@ export default async function handler(req: any, res: any) {
   }
 
   // 2. Catalog Read & Manage
-  if (url === '/api/catalog' && req.method === 'GET') {
-    return res.status(200).json({ count: memoryCatalog.length, models: memoryCatalog });
+  if ((url === '/api/catalog/models' || url === '/api/catalog') && req.method === 'GET') {
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+  }
+
+  if (url === '/api/catalog/clear' && req.method === 'DELETE') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    memoryCatalog = [];
+    try {
+      const catalogFile = path.join(process.cwd(), 'custom_catalog.json');
+      fs.writeFileSync(catalogFile, JSON.stringify([], null, 2), 'utf-8');
+    } catch {}
+    return res.status(200).json({ success: true, count: 0, models: [] });
+  }
+
+  if (url.startsWith('/api/catalog/brands/') && req.method === 'DELETE') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const rawBrand = url.replace('/api/catalog/brands/', '').trim();
+    const targetBrand = decodeURIComponent(rawBrand).toLowerCase().trim();
+    memoryCatalog = memoryCatalog.filter(m => {
+      const b = (m?.brand || '').toLowerCase().trim();
+      return b !== targetBrand && normalizeBrandMatchKey(b) !== normalizeBrandMatchKey(targetBrand);
+    });
+    try {
+      const catalogFile = path.join(process.cwd(), 'custom_catalog.json');
+      fs.writeFileSync(catalogFile, JSON.stringify(memoryCatalog, null, 2), 'utf-8');
+    } catch {}
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+  }
+
+  if (url.startsWith('/api/catalog/models/') && req.method === 'DELETE') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const targetId = decodeURIComponent(url.replace('/api/catalog/models/', '').trim());
+    memoryCatalog = memoryCatalog.filter(m => String(m?.id || '').trim() !== targetId);
+    try {
+      const catalogFile = path.join(process.cwd(), 'custom_catalog.json');
+      fs.writeFileSync(catalogFile, JSON.stringify(memoryCatalog, null, 2), 'utf-8');
+    } catch {}
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+  }
+
+  if (url === '/api/admin/catalog/save' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const { models: savedModels } = body || {};
+    if (Array.isArray(savedModels)) {
+      memoryCatalog = savedModels;
+      try {
+        const catalogFile = path.join(process.cwd(), 'custom_catalog.json');
+        fs.writeFileSync(catalogFile, JSON.stringify(memoryCatalog, null, 2), 'utf-8');
+      } catch {}
+    }
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+  }
+
+  if (url === '/api/admin/catalog/reset' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    memoryCatalog = [...EV_MODELS];
+    try {
+      const catalogFile = path.join(process.cwd(), 'custom_catalog.json');
+      fs.writeFileSync(catalogFile, JSON.stringify(memoryCatalog, null, 2), 'utf-8');
+    } catch {}
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
   }
 
   if (url === '/api/catalog/import' && req.method === 'POST') {
@@ -214,6 +292,10 @@ export default async function handler(req: any, res: any) {
       mode === 'append' ? 'append' : 'replace',
       targetBrand
     );
+    try {
+      const catalogFile = path.join(process.cwd(), 'custom_catalog.json');
+      fs.writeFileSync(catalogFile, JSON.stringify(memoryCatalog, null, 2), 'utf-8');
+    } catch {}
     return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
   }
 

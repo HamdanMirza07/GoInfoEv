@@ -1557,10 +1557,12 @@ Timestamp: ${new Date().toLocaleString()}`,
     if (fs.existsSync(catalogFile)) {
       const data = fs.readFileSync(catalogFile, "utf-8");
       const parsed = JSON.parse(data);
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (Array.isArray(parsed)) {
         liveCatalog = parsed;
         console.log(`[Catalog] Loaded ${liveCatalog.length} models from custom_catalog.json`);
       }
+    } else {
+      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
     }
   } catch (err) {
     console.warn("[Catalog] Could not load custom_catalog.json, using default EV_MODELS:", err);
@@ -1634,6 +1636,18 @@ Timestamp: ${new Date().toLocaleString()}`,
     }
 
     res.json({ success: true, removedCount, count: liveCatalog.length, models: liveCatalog });
+  });
+
+  // 1e. Delete ALL brand fleets / Clear catalog (Admin only)
+  app.delete("/api/catalog/clear", requireAdminAuth, (req, res) => {
+    liveCatalog = [];
+    try {
+      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      console.log(`[Catalog] Cleared all models from custom_catalog.json`);
+    } catch (e) {
+      console.error("[Catalog] Failed to write custom_catalog.json:", e);
+    }
+    res.json({ success: true, count: 0, models: [] });
   });
 
   // 1c. Direct Image File Upload API (Admin only, raster formats & magic-byte verified)
