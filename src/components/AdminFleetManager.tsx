@@ -24,7 +24,8 @@ import {
   ChevronLeft,
   ChevronRight,
   SlidersHorizontal,
-  X
+  X,
+  FileArchive
 } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { EVModel, formatPKR } from '../data/evModels';
@@ -32,6 +33,7 @@ import { parseEVModelsCSV, CSVParseResult } from '../utils/csvParser';
 import { EditProductModal } from './EditProductModal';
 import { SmartCSVConverterModal } from './SmartCSVConverterModal';
 import { convertArbitraryCSVToEVModels } from '../utils/csvConverter';
+import { processFleetZipFile } from '../utils/zipFleetImporter';
 
 export const AdminFleetManager: React.FC = () => {
   const {
@@ -60,6 +62,13 @@ export const AdminFleetManager: React.FC = () => {
   const [parseResult, setParseResult] = useState<CSVParseResult | null>(null);
   const [stagedModels, setStagedModels] = useState<EVModel[]>([]);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isExtractingZip, setIsExtractingZip] = useState<boolean>(false);
+  const [zipSummary, setZipSummary] = useState<{
+    csvFileName?: string;
+    totalImages: number;
+    matchedImages: number;
+    uploadedImages: number;
+  } | null>(null);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
   // Edit & Single Product Modal state
@@ -237,27 +246,94 @@ export const AdminFleetManager: React.FC = () => {
     setTimeout(() => setCopiedLink(false), 2500);
   };
 
-  // Process and parse CSV file
+  // Process and parse CSV or ZIP file
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    processCSVFile(file);
+    handleSelectedFile(file);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     const file = e.dataTransfer.files?.[0];
     if (!file) return;
-    if (!file.name.endsWith('.csv')) {
-      setStatusMessage({ type: 'error', text: 'Please upload a valid .csv file.' });
+    const lowerName = file.name.toLowerCase();
+    if (!lowerName.endsWith('.csv') && !lowerName.endsWith('.zip')) {
+      setStatusMessage({ type: 'error', text: 'Please upload a valid .csv or .zip file.' });
       return;
     }
-    processCSVFile(file);
+    handleSelectedFile(file);
+  };
+
+  const handleSelectedFile = (file: File) => {
+    const lowerName = file.name.toLowerCase();
+    if (lowerName.endsWith('.zip')) {
+      void processZipFile(file);
+    } else if (lowerName.endsWith('.csv')) {
+      processCSVFile(file);
+    } else {
+      setStatusMessage({ type: 'error', text: 'Unsupported file type. Please upload a .csv or .zip file.' });
+    }
+  };
+
+  const processZipFile = async (file: File) => {
+    setSelectedFile(file);
+    setStatusMessage(null);
+    setZipSummary(null);
+    setIsExtractingZip(true);
+
+    try {
+      const brandParam =
+        targetBrandOverride === 'auto'
+          ? undefined
+          : targetBrandOverride === 'custom'
+          ? customBrandName
+          : targetBrandOverride;
+
+      const res = await processFleetZipFile(file, brandParam);
+      if (!res.success) {
+        setParseResult(null);
+        setStagedModels([]);
+        setStatusMessage({
+          type: 'error',
+          text: res.error || 'Failed to process ZIP archive.'
+        });
+        return;
+      }
+
+      setCsvRawText(res.csvText);
+      setStagedModels(res.models);
+      setParseResult({
+        success: true,
+        models: res.models,
+        detectedBrand: res.detectedBrand,
+        totalRows: res.models.length,
+        isScraperFormat: false
+      });
+      setZipSummary({
+        csvFileName: res.csvFileName,
+        totalImages: res.totalImagesInZip,
+        matchedImages: res.matchedImagesCount,
+        uploadedImages: res.uploadedImagesCount
+      });
+      setStatusMessage({
+        type: 'success',
+        text: `📦 Extracted "${res.csvFileName || 'fleet.csv'}" (${res.models.length} models) & matched ${res.matchedImagesCount}/${res.models.length} product images from ${res.totalImagesInZip} images inside ZIP!`
+      });
+    } catch (err: any) {
+      setStatusMessage({
+        type: 'error',
+        text: `Error extracting ZIP file: ${err?.message || 'Unexpected error'}`
+      });
+    } finally {
+      setIsExtractingZip(false);
+    }
   };
 
   const processCSVFile = (file: File) => {
     setSelectedFile(file);
     setStatusMessage(null);
+    setZipSummary(null);
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = event.target?.result as string;
@@ -325,21 +401,69 @@ export const AdminFleetManager: React.FC = () => {
     }
   };
 
+  // Helper to re-apply brand override without discarding ZIP-uploaded images
+  const reapplyBrandOverride = (brandVal: string, customBrandVal = customBrandName) => {
+    if (!csvRawText || !csvRawText.trim()) return;
+    try {
+      const brandParam =
+        brandVal === 'auto'
+          ? undefined
+          : brandVal === 'custom'
+          ? customBrandVal
+          : brandVal;
+
+      const isZipUpload = Boolean(selectedFile?.name.toLowerCase().endsWith('.zip'));
+      const prevByIndex = stagedModels;
+
+      const result = parseEVModelsCSV(csvRawText, brandParam);
+      let nextModels: EVModel[] = [];
+      let nextDetectedBrand = result.detectedBrand;
+
+      const isQualityParse = Boolean(
+        result.success &&
+        result.models &&
+        result.models.length > 0 &&
+        result.models.some(m => m && typeof m.model === 'string' && !m.model.startsWith('Model '))
+      );
+
+      if (isQualityParse) {
+        nextModels = result.models;
+      } else {
+        const smartResult = convertArbitraryCSVToEVModels(csvRawText, {}, { defaultBrand: brandParam });
+        if (smartResult.success && smartResult.models && smartResult.models.length > 0) {
+          nextModels = smartResult.models;
+          nextDetectedBrand = smartResult.models[0]?.brand || brandParam;
+        }
+      }
+
+      if (nextModels.length > 0) {
+        if (isZipUpload && prevByIndex.length === nextModels.length) {
+          nextModels = nextModels.map((m, idx) => {
+            const prevImg = prevByIndex[idx]?.image;
+            if (prevImg && (prevImg.startsWith('/uploads/') || prevImg.startsWith('data:image/'))) {
+              return { ...m, image: prevImg };
+            }
+            return m;
+          });
+        }
+        setParseResult({
+          success: true,
+          models: nextModels,
+          detectedBrand: nextDetectedBrand,
+          totalRows: nextModels.length,
+          isScraperFormat: result.isScraperFormat
+        });
+        setStagedModels(nextModels);
+      }
+    } catch (err: any) {
+      console.error('Error re-parsing on brand change:', err);
+    }
+  };
+
   // Re-parse when brand override changes
   const handleBrandChange = (brand: string) => {
     setTargetBrandOverride(brand);
-    if (csvRawText && csvRawText.trim()) {
-      try {
-        const brandParam = brand === 'auto' ? undefined : (brand === 'custom' ? customBrandName : brand);
-        const result = parseEVModelsCSV(csvRawText, brandParam);
-        setParseResult(result);
-        if (result.success && result.models) {
-          setStagedModels(result.models);
-        }
-      } catch (err: any) {
-        console.error('Error re-parsing on brand change:', err);
-      }
-    }
+    reapplyBrandOverride(brand, customBrandName);
   };
 
   // Remove single row from staged preview
@@ -369,6 +493,7 @@ export const AdminFleetManager: React.FC = () => {
         setParseResult(null);
         setSelectedFile(null);
         setCsvRawText('');
+        setZipSummary(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
       }
     } catch (err: any) {
@@ -494,10 +619,10 @@ export const AdminFleetManager: React.FC = () => {
           <div>
             <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
               <UploadCloud className="w-5 h-5 text-blue-600" />
-              <span>Step 1: Upload Products via CSV</span>
+              <span>Step 1: Upload Products via CSV or ZIP</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Drag and drop any scraped or formatted CSV file (Crown, Jinpeng, Metro, Yadea, etc.)
+              Drag and drop a CSV file or a ZIP archive containing your CSV + product images (Crown, Jinpeng, Metro, Yadea, etc.)
             </p>
           </div>
 
@@ -604,8 +729,9 @@ export const AdminFleetManager: React.FC = () => {
                 placeholder="Enter Brand Name (e.g. Road Prince)"
                 value={customBrandName}
                 onChange={(e) => {
-                  setCustomBrandName(e.target.value);
-                  if (csvRawText) executeParse(csvRawText);
+                  const val = e.target.value;
+                  setCustomBrandName(val);
+                  if (csvRawText) reapplyBrandOverride('custom', val);
                 }}
                 className="mt-2 w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800"
               />
@@ -662,44 +788,68 @@ export const AdminFleetManager: React.FC = () => {
           onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
           className={`border-2 border-dashed rounded-3xl p-8 sm:p-12 text-center transition-all cursor-pointer ${
-            selectedFile
+            isExtractingZip
+              ? 'border-blue-400 bg-blue-50/40'
+              : selectedFile
               ? 'border-emerald-400 bg-emerald-50/30'
               : 'border-slate-300 hover:border-blue-500 bg-slate-50 hover:bg-blue-50/20'
           }`}
-          onClick={() => fileInputRef.current?.click()}
+          onClick={() => !isExtractingZip && fileInputRef.current?.click()}
         >
           <input
             ref={fileInputRef}
             type="file"
-            accept=".csv"
+            accept=".csv,.zip"
             onChange={handleFileChange}
             className="hidden"
           />
 
           <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-white shadow-md flex items-center justify-center text-blue-600">
-            {selectedFile ? (
-              <FileSpreadsheet className="w-8 h-8 text-emerald-600 animate-bounce" />
+            {isExtractingZip ? (
+              <RefreshCw className="w-8 h-8 text-blue-600 animate-spin" />
+            ) : selectedFile ? (
+              selectedFile.name.toLowerCase().endsWith('.zip') ? (
+                <FileArchive className="w-8 h-8 text-emerald-600 animate-bounce" />
+              ) : (
+                <FileSpreadsheet className="w-8 h-8 text-emerald-600 animate-bounce" />
+              )
             ) : (
               <UploadCloud className="w-8 h-8" />
             )}
           </div>
 
-          {selectedFile ? (
+          {isExtractingZip ? (
+            <div>
+              <div className="text-sm font-black text-blue-900">
+                Extracting ZIP archive &amp; uploading product images...
+              </div>
+              <div className="text-xs text-blue-600 mt-1">
+                Matching CSV rows with bundled images automatically
+              </div>
+            </div>
+          ) : selectedFile ? (
             <div>
               <div className="text-sm font-black text-slate-900">
                 {selectedFile.name}
               </div>
               <div className="text-xs text-slate-500 mt-1">
-                {(selectedFile.size / 1024).toFixed(1)} KB &bull; Click to choose another file
+                {(selectedFile.size / 1024).toFixed(1)} KB &bull; Click to choose another .csv or .zip file
               </div>
+              {zipSummary && (
+                <div className="mt-2 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                  <span>CSV: {zipSummary.csvFileName}</span>
+                  <span>&bull;</span>
+                  <span>{zipSummary.matchedImages} images matched ({zipSummary.totalImages} in ZIP)</span>
+                </div>
+              )}
             </div>
           ) : (
             <div>
               <div className="text-sm font-bold text-slate-800">
-                Click to browse or drop your CSV file here
+                Click to browse or drop your CSV or ZIP file here
               </div>
               <div className="text-xs text-slate-500 mt-1">
-                Supports official scraped files (e.g. Crown, Jinpeng, Metro, Yadea) and standard CSVs
+                Upload a standalone <strong>.csv</strong> or a <strong>.zip</strong> archive containing 1 CSV file + product images (.webp, .png, .jpg)
               </div>
             </div>
           )}
@@ -763,6 +913,7 @@ export const AdminFleetManager: React.FC = () => {
                   setParseResult(null);
                   setSelectedFile(null);
                   setCsvRawText('');
+                  setZipSummary(null);
                 }}
                 className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
               >

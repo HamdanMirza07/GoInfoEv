@@ -16,7 +16,8 @@ import {
   Layers, 
   ExternalLink,
   ChevronDown,
-  Info
+  Info,
+  FileArchive
 } from 'lucide-react';
 import { EVModel, formatPKR } from '../data/evModels';
 import { useCatalog } from '../context/CatalogContext';
@@ -28,6 +29,7 @@ import {
   TargetFieldDef
 } from '../utils/csvConverter';
 import { parseCSVToRows } from '../utils/csvParser';
+import { processFleetZipFile } from '../utils/zipFleetImporter';
 
 interface SmartCSVConverterModalProps {
   isOpen: boolean;
@@ -58,8 +60,10 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
 
   // Results
   const [convertedModels, setConvertedModels] = useState<EVModel[]>([]);
+  const [zipImageUrlsByIndex, setZipImageUrlsByIndex] = useState<Record<number, string>>({});
   const [standardCSVResult, setStandardCSVResult] = useState<string>('');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [isExtractingZip, setIsExtractingZip] = useState<boolean>(false);
   const [copiedCSV, setCopiedCSV] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
@@ -80,8 +84,23 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
 
   if (!isOpen) return null;
 
+  const applyZipImages = (modelsList: EVModel[], imageMap: Record<number, string> = zipImageUrlsByIndex): EVModel[] => {
+    if (!imageMap || Object.keys(imageMap).length === 0) return modelsList;
+    return modelsList.map((m, idx) => {
+      const zipImg = imageMap[idx];
+      if (zipImg) {
+        return { ...m, image: zipImg };
+      }
+      return m;
+    });
+  };
+
   // Process raw CSV string
-  const processCSVContent = (content: string, customMappings?: Partial<ColumnMappingConfig>) => {
+  const processCSVContent = (
+    content: string,
+    customMappings?: Partial<ColumnMappingConfig>,
+    imageMapOverride?: Record<number, string>
+  ) => {
     if (!content.trim()) return;
 
     try {
@@ -106,7 +125,7 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
 
       if (result.success) {
         setMappings(result.mappings);
-        setConvertedModels(result.models);
+        setConvertedModels(applyZipImages(result.models, imageMapOverride));
         setStandardCSVResult(result.standardCSV);
         setActiveStep('mapping');
         setStatusMessage({
@@ -127,18 +146,71 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
     }
   };
 
-  // Handle file input
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleSelectedUploadFile = async (file: File) => {
     setSelectedFileName(file.name);
+    const lowerName = file.name.toLowerCase();
+
+    if (lowerName.endsWith('.zip')) {
+      setIsExtractingZip(true);
+      setStatusMessage(null);
+      try {
+        const brandToUse = defaultBrand === 'auto' ? undefined : (defaultBrand === 'custom' ? customBrand : defaultBrand);
+        const zipRes = await processFleetZipFile(file, brandToUse);
+        if (!zipRes.success) {
+          setStatusMessage({
+            type: 'error',
+            text: zipRes.error || 'Could not extract CSV from ZIP file.'
+          });
+          return;
+        }
+
+        const imgMap: Record<number, string> = {};
+        zipRes.models.forEach((m, idx) => {
+          if (m.image && (m.image.startsWith('/uploads/') || m.image.startsWith('data:image/'))) {
+            imgMap[idx] = m.image;
+          }
+        });
+        setZipImageUrlsByIndex(imgMap);
+        setRawCSVText(zipRes.csvText);
+        processCSVContent(zipRes.csvText, undefined, imgMap);
+        setStatusMessage({
+          type: 'success',
+          text: `📦 Extracted "${zipRes.csvFileName || 'fleet.csv'}" (${zipRes.models.length} products) & matched ${zipRes.matchedImagesCount}/${zipRes.models.length} images from ZIP!`
+        });
+      } catch (err: any) {
+        setStatusMessage({
+          type: 'error',
+          text: `Error reading ZIP archive: ${err?.message || 'Unexpected error'}`
+        });
+      } finally {
+        setIsExtractingZip(false);
+      }
+      return;
+    }
+
+    setZipImageUrlsByIndex({});
     const reader = new FileReader();
     reader.onload = (event) => {
       const text = event.target?.result as string;
       setRawCSVText(text);
-      processCSVContent(text);
+      processCSVContent(text, undefined, {});
     };
     reader.readAsText(file);
+  };
+
+  // Handle file input
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    void handleSelectedUploadFile(file);
+  };
+
+  // Handle drag and drop
+  const handleFileDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    void handleSelectedUploadFile(file);
   };
 
   // Re-run conversion when user updates a column mapping
@@ -155,7 +227,7 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
         defaultBrand: brandToUse
       });
       if (res.success) {
-        setConvertedModels(res.models);
+        setConvertedModels(applyZipImages(res.models));
         setStandardCSVResult(res.standardCSV);
       }
     }
@@ -359,31 +431,43 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
             <div className="space-y-6 animate-fadeIn">
               {/* Drag & Drop Upload Zone */}
               <div
-                onClick={() => fileInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={handleFileDrop}
+                onClick={() => !isExtractingZip && fileInputRef.current?.click()}
                 className="border-2 border-dashed border-slate-300 hover:border-blue-500 bg-slate-50/70 hover:bg-blue-50/20 rounded-3xl p-8 sm:p-10 text-center transition-all cursor-pointer"
               >
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".csv,.txt,.tsv"
+                  accept=".csv,.zip,.txt,.tsv"
                   onChange={handleFileUpload}
                   className="hidden"
                 />
 
                 <div className="w-16 h-16 mx-auto mb-3 rounded-2xl bg-white shadow-md flex items-center justify-center text-blue-600">
-                  <FileSpreadsheet className="w-8 h-8" />
+                  {isExtractingZip ? (
+                    <RefreshCw className="w-8 h-8 animate-spin" />
+                  ) : selectedFileName.toLowerCase().endsWith('.zip') ? (
+                    <FileArchive className="w-8 h-8 text-emerald-600" />
+                  ) : (
+                    <FileSpreadsheet className="w-8 h-8" />
+                  )}
                 </div>
 
                 <div className="text-base font-black text-slate-900">
-                  {selectedFileName ? selectedFileName : 'Drop ANY non-standard or scraped CSV file here'}
+                  {isExtractingZip
+                    ? 'Extracting ZIP & matching images...'
+                    : selectedFileName
+                    ? selectedFileName
+                    : 'Drop ANY CSV or ZIP (CSV + Images) file here'}
                 </div>
                 <p className="text-xs text-slate-500 mt-1 max-w-lg mx-auto">
-                  Works with all files: scraped datasets, e-commerce exports, custom Excel sheets, or vendor lists with any column headers.
+                  Works with standalone CSVs or ZIP archives containing a CSV file + product images (.webp, .png, .jpg).
                 </p>
 
                 <div className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs shadow-xs hover:bg-blue-500 transition-colors">
                   <UploadCloud className="w-4 h-4" />
-                  <span>Choose File from Computer</span>
+                  <span>Choose CSV or ZIP File</span>
                 </div>
               </div>
 
@@ -457,7 +541,7 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
                       if (rawCSVText) {
                         const b = e.target.value === 'auto' ? undefined : (e.target.value === 'custom' ? customBrand : e.target.value);
                         const res = convertArbitraryCSVToEVModels(rawCSVText, mappings, { defaultBrand: b });
-                        if (res.success) setConvertedModels(res.models);
+                        if (res.success) setConvertedModels(applyZipImages(res.models));
                       }
                     }}
                     className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
@@ -482,7 +566,7 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
                         setCustomBrand(e.target.value);
                         if (rawCSVText) {
                           const res = convertArbitraryCSVToEVModels(rawCSVText, mappings, { defaultBrand: e.target.value });
-                          if (res.success) setConvertedModels(res.models);
+                          if (res.success) setConvertedModels(applyZipImages(res.models));
                         }
                       }}
                       className="mt-2 w-full px-3 py-1.5 bg-white border border-slate-300 rounded-xl text-xs font-bold text-slate-800"
