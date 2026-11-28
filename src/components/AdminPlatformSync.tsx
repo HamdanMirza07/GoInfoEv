@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { EVModel } from '../data/evModels';
-import { getAdminAuthHeaders } from '../utils/authHeaders';
+import { getAdminAuthHeaders, setAdminToken } from '../utils/authHeaders';
 
 interface AdminPlatformSyncProps {
   availableBrands: string[];
@@ -85,15 +85,39 @@ export const AdminPlatformSync: React.FC<AdminPlatformSyncProps> = ({
   const [lastSyncInfo, setLastSyncInfo] = useState<{ at?: string; summary?: string } | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error' | 'info'; text: string } | null>(null);
 
+  const refreshAdminSessionToken = async (): Promise<boolean> => {
+    try {
+      const sRes = await fetch('/api/admin/session', { credentials: 'include' });
+      const sData = await sRes.json().catch(() => null);
+      if (sRes.ok && sData?.authenticated && sData?.token) {
+        setAdminToken(sData.token);
+        return true;
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  };
+
   const fetchSyncStatus = async () => {
     setIsLoadingConfig(true);
     try {
-      const res = await fetch('/api/admin/sync/config', {
+      let res = await fetch('/api/admin/sync/config', {
         headers: getAdminAuthHeaders(),
         credentials: 'include',
       });
+      if (res.status === 401) {
+        const refreshed = await refreshAdminSessionToken();
+        if (refreshed) {
+          res = await fetch('/api/admin/sync/config', {
+            headers: getAdminAuthHeaders(),
+            credentials: 'include',
+          });
+        }
+      }
       if (!res.ok) return;
       const data: SyncStatusResponse = await res.json();
+      if (typeof data?.hasApiKey !== 'boolean') return;
       setSourceUrl(data.sourceUrl || '');
       setHasSavedToken(Boolean(data.hasSourceToken));
       setHasApiKey(Boolean(data.hasApiKey));
@@ -236,18 +260,31 @@ export const AdminPlatformSync: React.FC<AdminPlatformSyncProps> = ({
     setIsGeneratingKey(true);
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/sync/api-key/generate', {
+      let res = await fetch('/api/admin/sync/api-key/generate', {
         method: 'POST',
         headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
         credentials: 'include',
       });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback({ type: 'error', text: data?.error || 'Failed to generate API key.' });
+      if (res.status === 401) {
+        const refreshed = await refreshAdminSessionToken();
+        if (refreshed) {
+          res = await fetch('/api/admin/sync/api-key/generate', {
+            method: 'POST',
+            headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
+            credentials: 'include',
+          });
+        }
+      }
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.apiKey) {
+        setFeedback({
+          type: 'error',
+          text: data?.error || 'Could not generate API key. Please make sure the latest backend deployment is active or re-login to Admin.',
+        });
         return;
       }
       setNewlyGeneratedKey(data.apiKey);
-      setApiKeyMasked(data.apiKeyMasked);
+      setApiKeyMasked(data.apiKeyMasked || `${String(data.apiKey).slice(0, 12)}...${String(data.apiKey).slice(-4)}`);
       setHasApiKey(true);
       setApiKeySource('generated');
       if (data.apiBaseUrl) setApiBaseUrl(data.apiBaseUrl);
@@ -255,7 +292,7 @@ export const AdminPlatformSync: React.FC<AdminPlatformSyncProps> = ({
       if (data.productImageEndpointTemplate) setProductImageEndpoint(data.productImageEndpointTemplate);
       setFeedback({
         type: 'success',
-        text: 'New Inbound Sync API Key generated! Copy and save it in your other platform now (shown only once).',
+        text: 'New Sync API Key generated! Copy and save it below now (shown once for security).',
       });
     } catch (err: any) {
       setFeedback({ type: 'error', text: err?.message || 'Error generating API key.' });
@@ -635,9 +672,14 @@ export const AdminPlatformSync: React.FC<AdminPlatformSyncProps> = ({
               <p className="text-xs text-slate-500">
                 Use this key inside your other platform to push EV models and images company-wise straight to this website.
               </p>
-              {hasApiKey && (
+              {hasApiKey && (apiKeyMasked || newlyGeneratedKey) && (
                 <div className="text-xs font-mono text-slate-700 pt-1">
-                  Active Key: <span className="font-bold">{apiKeyMasked}</span>
+                  Active Key: <span className="font-bold">{newlyGeneratedKey || apiKeyMasked}</span>
+                </div>
+              )}
+              {hasApiKey && !newlyGeneratedKey && apiKeyMasked && (
+                <div className="text-[11px] text-amber-700 pt-0.5">
+                  Full key is hidden after reload for security. Click <strong>Regenerate API Key</strong> if you need a new copyable key.
                 </div>
               )}
             </div>

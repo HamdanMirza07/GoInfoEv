@@ -301,8 +301,15 @@ export function requireAdminAuth(
   res: express.Response,
   next: express.NextFunction
 ) {
-  const token = extractAuthToken(req, ADMIN_COOKIE_NAME);
-  const verified = verifyAuthToken(token);
+  const bearerHeader = req.headers.authorization;
+  let verified = null;
+  if (typeof bearerHeader === "string" && bearerHeader.toLowerCase().startsWith("bearer ")) {
+    verified = verifyAuthToken(bearerHeader.slice(7).trim());
+  }
+  if (!verified) {
+    const cookies = parseCookieHeader(req.headers.cookie);
+    verified = verifyAuthToken(cookies[ADMIN_COOKIE_NAME] || null);
+  }
   if (!verified || verified.role !== "admin") {
     return res.status(401).json({
       error: "Admin authentication required. Please sign in to the Admin Portal.",

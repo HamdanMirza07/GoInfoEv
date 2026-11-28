@@ -1,7 +1,44 @@
 import crypto from 'crypto';
+import fs from 'fs';
+import multer from 'multer';
+import path from 'path';
+import { EV_MODELS, EVModel } from '../src/data/evModels';
+import {
+  ADMIN_COOKIE_NAME,
+  hasStoredAdminPasscode,
+  requireAdminAuth,
+  sanitizeText,
+  setAuthCookie,
+  signAuthToken,
+  updateAdminPasscode,
+  updateAdminRecoveryEmail,
+  validateSafeImageBuffer,
+  validateSafeImageUpload,
+  verifyAdminPasscode,
+  verifyAuthToken,
+} from '../src/server/security';
+import {
+  extractModelsFromExternalPayload,
+  findCatalogIndexBySlug,
+  generateInboundSyncApiKey,
+  getSavedSourceCredentials,
+  getSyncConfigPublicStatus,
+  mergeCatalogCompanyWise,
+  normalizeBrandMatchKey,
+  normalizeExternalEVRecord,
+  normalizeProductSyncItem,
+  recordSyncHistory,
+  revokeInboundSyncApiKey,
+  safeFetchExternal,
+  sanitizeSlug,
+  saveExternalSourceConfig,
+  upsertProductsBySlug,
+  verifyInboundSyncApiKey,
+} from '../src/server/fleetSync';
 
 // In-memory state for serverless warm instances on Vercel
 const memorySubscriptions: any[] = [];
+let memoryCatalog: EVModel[] = [...EV_MODELS];
 let customAdminPassHash: string | null = null;
 let recoveryEmail = process.env.ADMIN_RECOVERY_EMAIL || 'Hamdan7394@gmail.com';
 
@@ -37,6 +74,18 @@ const defaultPaymentConfig = {
   supportWhatsApp: '923007394000',
 };
 
+function getOrigin(req: any): string {
+  if (process.env.APP_URL && process.env.APP_URL.trim()) {
+    return process.env.APP_URL.trim().replace(/\/+$/, '');
+  }
+  const protoHeader = (req.headers?.['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim();
+  const hostHeader =
+    (req.headers?.['x-forwarded-host'] as string | undefined)?.split(',')[0]?.trim() ||
+    req.headers?.host;
+  const protocol = protoHeader || 'https';
+  return hostHeader ? `${protocol}://${hostHeader}` : 'https://goinfoev.com';
+}
+
 function sha256(str: string): string {
   return crypto.createHash('sha256').update(str.trim()).digest('hex');
 }
@@ -49,27 +98,140 @@ function normalizePhone(raw: string): string {
   return digits;
 }
 
+function getBearerOrApiKey(req: any): string {
+  const xApiKey = req.headers?.['x-api-key'];
+  if (typeof xApiKey === 'string' && xApiKey.trim()) return xApiKey.trim();
+  const auth = req.headers?.authorization;
+  if (typeof auth === 'string' && auth.toLowerCase().startsWith('bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return '';
+}
+
+function checkAdminAuthorized(req: any): boolean {
+  let authorized = false;
+  requireAdminAuth(req, {
+    status: () => ({ json: () => {} }),
+  } as any, () => {
+    authorized = true;
+  });
+  return authorized;
+}
+
+async function readJsonBody(req: any): Promise<any> {
+  if (req.body !== undefined && req.body !== null) {
+    if (typeof req.body === 'string') {
+      try {
+        return JSON.parse(req.body);
+      } catch {
+        return {};
+      }
+    }
+    return req.body;
+  }
+  if (req.method === 'GET' || req.method === 'HEAD' || typeof req.on !== 'function') {
+    return {};
+  }
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(Buffer.from(chunk)));
+    req.on('end', () => {
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        resolve({});
+      }
+    });
+    req.on('error', () => resolve({}));
+  });
+}
+
+const multipartUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 5 * 1024 * 1024,
+    files: 1,
+  },
+});
+
+function parseMultipartImage(req: any, res: any): Promise<Express.Multer.File | null> {
+  return new Promise((resolve, reject) => {
+    multipartUpload.fields([
+      { name: 'image', maxCount: 1 },
+      { name: 'file', maxCount: 1 },
+    ])(req, res, (err: any) => {
+      if (err) return reject(err);
+      const filesObj = (req.files || {}) as Record<string, Express.Multer.File[]>;
+      const uploaded = filesObj.image?.[0] || filesObj.file?.[0] || null;
+      resolve(uploaded);
+    });
+  });
+}
+
 export default async function handler(req: any, res: any) {
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).json({ ok: true });
   }
 
   const url = String(req.url || '').split('?')[0];
-  const body = typeof req.body === 'string' ? (() => {
-    try { return JSON.parse(req.body); } catch { return {}; }
-  })() : (req.body || {});
+  const origin = getOrigin(req);
+  const contentType = String(req.headers?.['content-type'] || '').toLowerCase();
+  const isMultipart = contentType.includes('multipart/form-data');
+  const body = isMultipart ? {} : await readJsonBody(req);
+
+  // 0. Health check
+  if (url.endsWith('/api/health')) {
+    return res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() });
+  }
 
   // 1. Payment Config
   if (url.endsWith('/api/payment-config')) {
     return res.status(200).json(defaultPaymentConfig);
   }
 
-  // 2. Phone-Only User Sign-in (Exclusively Phone Number & Password)
+  // 2. Catalog Read & Manage
+  if (url === '/api/catalog' && req.method === 'GET') {
+    return res.status(200).json({ count: memoryCatalog.length, models: memoryCatalog });
+  }
+
+  if (url === '/api/catalog/import' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const { models: imported, mode, targetBrand } = body || {};
+    if (!Array.isArray(imported)) {
+      return res.status(400).json({ error: 'models must be an array' });
+    }
+    memoryCatalog = mergeCatalogCompanyWise(
+      memoryCatalog,
+      imported,
+      mode === 'append' ? 'append' : 'replace',
+      targetBrand
+    );
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+  }
+
+  if (url === '/api/catalog/upload-image' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const { dataUrl } = body || {};
+    if (!dataUrl || typeof dataUrl !== 'string') {
+      return res.status(400).json({ error: 'dataUrl is required' });
+    }
+    const validation = validateSafeImageUpload(dataUrl);
+    if (!validation.valid) {
+      return res.status(400).json({ error: validation.error || 'Invalid image file.' });
+    }
+    return res.status(200).json({ success: true, url: dataUrl });
+  }
+
+  // 3. Phone-Only User Sign-in
   if (url.endsWith('/api/subscriptions/auth') && req.method === 'POST') {
     const rawPhone = String(body.identifier || '').trim();
     const providedName = String(body.name || '').trim();
@@ -100,10 +262,15 @@ export default async function handler(req: any, res: any) {
       existing.passwordHash = passHash;
       existing.updatedAt = new Date().toISOString();
       const { passwordHash: _unused, ...safeUser } = existing;
+      const userToken = signAuthToken({
+        role: 'user',
+        sub: cleanIdentifier,
+        exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+      });
       return res.status(200).json({
         message: 'Signed in successfully',
         isNew: false,
-        token: 'vercel-user-' + cleanIdentifier,
+        token: userToken,
         user: safeUser,
       });
     }
@@ -122,16 +289,21 @@ export default async function handler(req: any, res: any) {
     };
     memorySubscriptions.unshift(newUser);
     const { passwordHash: _unused, ...safeUser } = newUser;
+    const userToken = signAuthToken({
+      role: 'user',
+      sub: cleanIdentifier,
+      exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+    });
 
     return res.status(201).json({
       message: 'Account created successfully',
       isNew: true,
-      token: 'vercel-user-' + cleanIdentifier,
+      token: userToken,
       user: safeUser,
     });
   }
 
-  // 3. Submit Subscription Request
+  // 4. Submit Subscription Request
   if (url.endsWith('/api/subscriptions/request') && req.method === 'POST') {
     const cleanIdentifier = normalizePhone(body.identifier || '');
     const cleanTrxId = String(body.trxId || '').trim();
@@ -140,7 +312,10 @@ export default async function handler(req: any, res: any) {
     const planType = body.plan === 'annual' ? 'annual' : 'monthly';
     const amount = planType === 'annual' ? 2499 : 499;
     const planName = planType === 'annual' ? 'Annual Full Suite Pro' : 'Monthly Unlimited Pro';
-    const safeMethod = body.paymentMethod === 'jazzcash' || body.paymentMethod === 'bank' ? body.paymentMethod : 'easypaisa';
+    const safeMethod =
+      body.paymentMethod === 'jazzcash' || body.paymentMethod === 'bank'
+        ? body.paymentMethod
+        : 'easypaisa';
 
     if (!cleanIdentifier || !cleanTrxId) {
       return res.status(400).json({ error: 'Phone number and Transaction ID are required.' });
@@ -179,14 +354,19 @@ export default async function handler(req: any, res: any) {
     }
 
     const { passwordHash: _unused, ...safeUser } = user;
+    const userToken = signAuthToken({
+      role: 'user',
+      sub: cleanIdentifier,
+      exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+    });
     return res.status(200).json({
       message: 'Subscription request submitted for admin approval',
-      token: 'vercel-user-' + cleanIdentifier,
+      token: userToken,
       user: safeUser,
     });
   }
 
-  // 4. User Status Sync
+  // 5. User Status Sync
   if (url.includes('/api/subscriptions/user/')) {
     const rawId = decodeURIComponent(url.split('/api/subscriptions/user/')[1] || '');
     const cleanIdentifier = normalizePhone(rawId);
@@ -203,53 +383,91 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json(safeUser);
   }
 
-  // 5. Admin Session & Login
+  // 6. Admin Session & Login
   if (url.endsWith('/api/admin/session')) {
-    return res.status(200).json({
-      authenticated: !customAdminPassHash,
-      hasCustomPasscode: Boolean(customAdminPassHash),
-      token: !customAdminPassHash ? 'vercel-admin-token' : undefined,
-    });
+    const passcodeConfigured = Boolean(customAdminPassHash) || hasStoredAdminPasscode();
+    const bearer = getBearerOrApiKey(req);
+    const verified = verifyAuthToken(bearer);
+    if (verified && verified.role === 'admin') {
+      return res.status(200).json({ authenticated: true, passcodeConfigured });
+    }
+    if (!passcodeConfigured) {
+      const maxAgeMs = 12 * 60 * 60 * 1000;
+      const expiresAt = Date.now() + maxAgeMs;
+      const token = signAuthToken({ role: 'admin', sub: 'admin', exp: expiresAt });
+      setAuthCookie(res, req, ADMIN_COOKIE_NAME, token, maxAgeMs);
+      return res.status(200).json({
+        authenticated: true,
+        token,
+        expiresAt,
+        passcodeConfigured: false,
+      });
+    }
+    return res.status(200).json({ authenticated: false, passcodeConfigured: true });
   }
 
   if (url.endsWith('/api/admin/login') && req.method === 'POST') {
     const passcode = String(body.passcode || '').trim();
     const isValid = customAdminPassHash
       ? sha256(passcode) === customAdminPassHash
-      : DEFAULT_PASSCODES.has(passcode);
+      : verifyAdminPasscode(passcode) || DEFAULT_PASSCODES.has(passcode);
     if (!isValid) {
       return res.status(401).json({ error: 'Invalid admin passcode.' });
     }
+    const maxAgeMs = 12 * 60 * 60 * 1000;
+    const expiresAt = Date.now() + maxAgeMs;
+    const token = signAuthToken({ role: 'admin', sub: 'admin', exp: expiresAt });
+    setAuthCookie(res, req, ADMIN_COOKIE_NAME, token, maxAgeMs);
     return res.status(200).json({
       success: true,
-      token: 'vercel-admin-token',
-      hasCustomPasscode: Boolean(customAdminPassHash),
+      token,
+      expiresAt,
+      hasCustomPasscode: Boolean(customAdminPassHash) || hasStoredAdminPasscode(),
     });
   }
 
   if (url.endsWith('/api/admin/change-passcode') && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
     if (body.newPasscode && String(body.newPasscode).trim().length >= 4) {
       customAdminPassHash = sha256(String(body.newPasscode));
+      try {
+        updateAdminPasscode(String(body.newPasscode));
+      } catch {
+        // fallback to in-memory hash on read-only fs
+      }
     }
     if (body.recoveryEmail) {
       recoveryEmail = String(body.recoveryEmail).trim();
+      try {
+        updateAdminRecoveryEmail(recoveryEmail);
+      } catch {
+        // ignore
+      }
     }
     return res.status(200).json({
       success: true,
-      hasCustomPasscode: Boolean(customAdminPassHash),
+      hasCustomPasscode: Boolean(customAdminPassHash) || hasStoredAdminPasscode(),
       message: 'Admin Passcode saved!',
     });
   }
 
   if (url.endsWith('/api/admin/security-settings')) {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
     return res.status(200).json({
       recoveryEmail,
-      smtpConfigured: true,
-      hasCustomPasscode: Boolean(customAdminPassHash),
+      smtpConfigured: false,
+      hasCustomPasscode: Boolean(customAdminPassHash) || hasStoredAdminPasscode(),
     });
   }
 
   if (url.endsWith('/api/admin/subscriptions')) {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
     const safeList = memorySubscriptions.map(({ passwordHash: _u, ...rest }) => rest);
     return res.status(200).json({
       subscriptions: safeList,
@@ -266,5 +484,326 @@ export default async function handler(req: any, res: any) {
     });
   }
 
-  return res.status(200).json({ ok: true });
+  // 7. Admin Sync Configuration & API Key Management
+  if (url === '/api/admin/sync/config' && req.method === 'GET') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const status = getSyncConfigPublicStatus();
+    return res.status(200).json({
+      success: true,
+      ...status,
+      apiBaseUrl: `${origin}/api`,
+      productsSyncEndpoint: `${origin}/api/products/sync`,
+      productImageEndpointTemplate: `${origin}/api/products/:slug/image`,
+      inboundEndpoint: `${origin}/api/v1/fleet/sync`,
+      inboundReadEndpoint: `${origin}/api/v1/fleet/models`,
+    });
+  }
+
+  if (url === '/api/admin/sync/config' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    try {
+      const { sourceUrl, sourceToken, clearToken } = body || {};
+      const status = saveExternalSourceConfig({ sourceUrl, sourceToken, clearToken: Boolean(clearToken) });
+      return res.status(200).json({ success: true, ...status });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Failed to save sync configuration.' });
+    }
+  }
+
+  if (url === '/api/admin/sync/api-key/generate' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const created = generateInboundSyncApiKey();
+    return res.status(200).json({
+      success: true,
+      apiKey: created.apiKey,
+      apiKeyMasked: created.masked,
+      apiKeyCreatedAt: created.createdAt,
+      apiBaseUrl: `${origin}/api`,
+      productsSyncEndpoint: `${origin}/api/products/sync`,
+      productImageEndpointTemplate: `${origin}/api/products/:slug/image`,
+      inboundEndpoint: `${origin}/api/v1/fleet/sync`,
+    });
+  }
+
+  if (url === '/api/admin/sync/api-key/revoke' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    revokeInboundSyncApiKey();
+    return res.status(200).json({ success: true, ...getSyncConfigPublicStatus() });
+  }
+
+  if (url === '/api/admin/sync/pull' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    try {
+      const saved = getSavedSourceCredentials();
+      const rawUrlInput = sanitizeText(body?.sourceUrl || saved.sourceUrl, 1000);
+      const tokenInput = sanitizeText(body?.sourceToken || saved.sourceToken, 1000);
+      const company = sanitizeText(body?.company || 'all', 80) || 'all';
+      const mode: 'replace' | 'append' = body?.mode === 'append' ? 'append' : 'replace';
+      const autoPublish = body?.autoPublish !== false;
+
+      if (!rawUrlInput) {
+        return res.status(400).json({ error: 'Please enter your Source Platform API / JSON URL first.' });
+      }
+
+      saveExternalSourceConfig({
+        sourceUrl: rawUrlInput,
+        ...(typeof body?.sourceToken === 'string' && body.sourceToken.trim()
+          ? { sourceToken: body.sourceToken }
+          : {}),
+      });
+
+      let targetUrl = rawUrlInput;
+      if (/\{(company|brand)\}/i.test(targetUrl)) {
+        const replacement = company.toLowerCase() === 'all' ? '' : encodeURIComponent(company);
+        targetUrl = targetUrl.replace(/\{(company|brand)\}/gi, replacement);
+      }
+
+      const fetchHeaders: Record<string, string> = {
+        Accept: 'application/json, text/csv;q=0.9, */*;q=0.8',
+      };
+      if (tokenInput) {
+        fetchHeaders['Authorization'] = tokenInput.toLowerCase().startsWith('bearer ')
+          ? tokenInput
+          : `Bearer ${tokenInput}`;
+        fetchHeaders['x-api-key'] = tokenInput;
+      }
+
+      const { buffer } = await safeFetchExternal(targetUrl, {
+        headers: fetchHeaders,
+        timeoutMs: 18000,
+        maxBytes: 15 * 1024 * 1024,
+      });
+
+      const extracted = extractModelsFromExternalPayload(buffer.toString('utf-8'), company).slice(0, 500);
+      if (extracted.length === 0) {
+        return res.status(404).json({
+          error:
+            company.toLowerCase() === 'all'
+              ? 'External platform returned 0 valid EV models.'
+              : `No EV models matched company "${company}".`,
+        });
+      }
+
+      if (autoPublish) {
+        memoryCatalog = mergeCatalogCompanyWise(
+          memoryCatalog,
+          extracted,
+          mode,
+          company.toLowerCase() === 'all' ? undefined : company
+        );
+        recordSyncHistory(`Pulled ${extracted.length} ${company} models`);
+      }
+
+      return res.status(200).json({
+        success: true,
+        published: autoPublish,
+        company,
+        mode,
+        count: extracted.length,
+        mirroredImagesCount: 0,
+        totalCatalogCount: memoryCatalog.length,
+        models: extracted,
+      });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Failed to pull from external platform.' });
+    }
+  }
+
+  // 8. GoInfoEV Product Sync API: POST /api/products/sync
+  if (url === '/api/products/sync' && req.method === 'POST') {
+    const apiKey = getBearerOrApiKey(req);
+    if (!verifyInboundSyncApiKey(apiKey)) {
+      return res.status(401).json({
+        error: "Invalid or missing API Key. Pass 'Authorization: Bearer <API_KEY>'.",
+      });
+    }
+
+    const items: unknown[] | null = Array.isArray(body)
+      ? body
+      : Array.isArray(body?.products)
+      ? body.products
+      : Array.isArray(body?.models)
+      ? body.models
+      : null;
+
+    if (!items || items.length === 0) {
+      return res.status(400).json({
+        error: 'Request body must be a non-empty JSON array of product objects.',
+      });
+    }
+    if (items.length > 500) {
+      return res.status(400).json({ error: 'Maximum 500 products allowed per sync request.' });
+    }
+
+    const validItems: Array<{ slug: string; model: EVModel }> = [];
+    const errors: Array<{ index: number; slug: string; error: string }> = [];
+
+    for (let i = 0; i < items.length; i += 1) {
+      const normalized = normalizeProductSyncItem(items[i]);
+      if (normalized.ok === false) {
+        errors.push({ index: i, slug: normalized.slug, error: normalized.error });
+      } else {
+        validItems.push({ slug: normalized.slug, model: normalized.model });
+      }
+    }
+
+    if (validItems.length === 0) {
+      return res.status(400).json({
+        error: errors[0]?.error || "No valid products found (each item requires 'slug' and 'name').",
+        errors,
+      });
+    }
+
+    const { nextCatalog, results, createdCount, updatedCount } = upsertProductsBySlug(
+      memoryCatalog,
+      validItems
+    );
+    memoryCatalog = nextCatalog;
+    recordSyncHistory(`Product Sync API: ${createdCount} created, ${updatedCount} updated`);
+
+    return res.status(200).json({
+      success: true,
+      created: createdCount,
+      updated: updatedCount,
+      totalCatalogCount: memoryCatalog.length,
+      results,
+      ...(errors.length > 0 ? { errors } : {}),
+    });
+  }
+
+  // 9. GoInfoEV Image Upload API: POST /api/products/:slug/image
+  const productImageMatch = url.match(/^\/api\/products\/([^/]+)\/image$/);
+  if (productImageMatch && req.method === 'POST') {
+    const apiKey = getBearerOrApiKey(req);
+    if (!verifyInboundSyncApiKey(apiKey)) {
+      return res.status(401).json({
+        error: "Invalid or missing API Key. Pass 'Authorization: Bearer <API_KEY>'.",
+      });
+    }
+
+    const cleanSlug = sanitizeSlug(decodeURIComponent(productImageMatch[1] || ''));
+    if (!cleanSlug) {
+      return res.status(400).json({ error: 'Invalid product slug.' });
+    }
+
+    const existingIdx = findCatalogIndexBySlug(memoryCatalog, cleanSlug);
+    if (existingIdx === -1) {
+      return res.status(404).json({
+        error: `Product with slug '${cleanSlug}' not found. Sync the product first via POST /api/products/sync.`,
+      });
+    }
+
+    let uploaded: Express.Multer.File | null = null;
+    try {
+      uploaded = await parseMultipartImage(req, res);
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Invalid multipart image upload.' });
+    }
+
+    if (!uploaded || !uploaded.buffer) {
+      return res.status(400).json({
+        error: "Multipart form field 'image' (transparent PNG) is required.",
+      });
+    }
+
+    const check = validateSafeImageBuffer(uploaded.buffer);
+    if (!check.valid || !check.ext) {
+      return res.status(400).json({
+        error: check.error || 'Invalid image file. Only PNG, WEBP, JPG, or GIF allowed.',
+      });
+    }
+
+    let imageUrl = `data:image/${check.ext === 'jpg' ? 'jpeg' : check.ext};base64,${uploaded.buffer.toString('base64')}`;
+    if (!process.env.VERCEL) {
+      try {
+        const publicUploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
+        if (!fs.existsSync(publicUploadsDir)) {
+          fs.mkdirSync(publicUploadsDir, { recursive: true });
+        }
+        const safePrefix = cleanSlug.replace(/[^a-z0-9_-]/g, '_').slice(0, 60) || 'ev-product';
+        const filename = `${safePrefix}-${Date.now()}.${check.ext}`;
+        const destPath = path.resolve(publicUploadsDir, filename);
+        if (destPath.startsWith(publicUploadsDir + path.sep)) {
+          fs.writeFileSync(destPath, uploaded.buffer);
+          imageUrl = `/uploads/${filename}`;
+        }
+      } catch {
+        // keep base64 data URI if local filesystem is unavailable
+      }
+    }
+
+    memoryCatalog[existingIdx] = {
+      ...memoryCatalog[existingIdx],
+      slug: cleanSlug,
+      image: imageUrl,
+    };
+
+    return res.status(200).json({
+      success: true,
+      slug: cleanSlug,
+      status: 'updated',
+      format: check.ext,
+      imageUrl: imageUrl.startsWith('/') ? `${origin}${imageUrl}` : imageUrl,
+    });
+  }
+
+  // 10. Legacy Fleet Sync APIs (/api/v1/fleet/models & /api/v1/fleet/sync)
+  if (url === '/api/v1/fleet/models' && req.method === 'GET') {
+    const apiKey = getBearerOrApiKey(req);
+    if (!verifyInboundSyncApiKey(apiKey)) {
+      return res.status(401).json({ error: 'Invalid or missing Sync API Key.' });
+    }
+    const brandParam = sanitizeText(req.query?.brand || req.query?.company, 80);
+    if (!brandParam || brandParam.toLowerCase() === 'all') {
+      return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+    }
+    const targetKey = normalizeBrandMatchKey(brandParam);
+    const filtered = memoryCatalog.filter((m) => normalizeBrandMatchKey(m.brand) === targetKey);
+    return res.status(200).json({ success: true, brand: brandParam, count: filtered.length, models: filtered });
+  }
+
+  if (url === '/api/v1/fleet/sync' && req.method === 'POST') {
+    const apiKey = getBearerOrApiKey(req);
+    if (!verifyInboundSyncApiKey(apiKey)) {
+      return res.status(401).json({ error: 'Invalid or missing Sync API Key.' });
+    }
+    const rawArray: unknown[] = Array.isArray(body)
+      ? body
+      : Array.isArray(body?.models)
+      ? body.models
+      : Array.isArray(body?.data)
+      ? body.data
+      : Array.isArray(body?.products)
+      ? body.products
+      : [];
+
+    if (rawArray.length === 0 || rawArray.length > 500) {
+      return res.status(400).json({ error: 'Payload must contain 1 to 500 EV model records.' });
+    }
+    const targetCompany = sanitizeText(body?.brand || body?.company, 80) || undefined;
+    const mode: 'replace' | 'append' = body?.mode === 'append' ? 'append' : 'replace';
+    const normalized = rawArray
+      .map((item, idx) => normalizeExternalEVRecord(item, idx, targetCompany))
+      .filter((m): m is EVModel => Boolean(m));
+    memoryCatalog = mergeCatalogCompanyWise(memoryCatalog, normalized, mode, targetCompany);
+    return res.status(200).json({
+      success: true,
+      brand: targetCompany || normalized[0]?.brand || 'Mixed',
+      mode,
+      count: normalized.length,
+      totalCatalogCount: memoryCatalog.length,
+    });
+  }
+
+  return res.status(404).json({ error: 'API endpoint not found.' });
 }

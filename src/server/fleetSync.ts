@@ -13,7 +13,9 @@ import {
   verifyPassword,
 } from "./security";
 
-const SYNC_CONFIG_FILE = path.join(process.cwd(), "sync_config.json");
+const SYNC_CONFIG_FILE = process.env.VERCEL
+  ? path.join("/tmp", "goinfoev_sync_config.json")
+  : path.join(process.cwd(), "sync_config.json");
 
 export interface SyncConfigStore {
   apiKeyHash?: string;
@@ -36,23 +38,31 @@ export interface SyncPublicStatus {
   lastSyncSummary?: string;
 }
 
+let memorySyncConfig: SyncConfigStore | null = null;
+
 function readSyncConfig(): SyncConfigStore {
   try {
     if (fs.existsSync(SYNC_CONFIG_FILE)) {
       const raw = fs.readFileSync(SYNC_CONFIG_FILE, "utf-8");
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        return parsed as SyncConfigStore;
+        memorySyncConfig = parsed as SyncConfigStore;
+        return { ...memorySyncConfig };
       }
     }
   } catch (err) {
     console.warn("[FleetSync] Could not read sync_config.json:", err);
   }
-  return {};
+  return memorySyncConfig ? { ...memorySyncConfig } : {};
 }
 
 function writeSyncConfig(config: SyncConfigStore): void {
-  fs.writeFileSync(SYNC_CONFIG_FILE, JSON.stringify(config, null, 2), { encoding: "utf-8", mode: 0o600 });
+  memorySyncConfig = { ...config };
+  try {
+    fs.writeFileSync(SYNC_CONFIG_FILE, JSON.stringify(config, null, 2), { encoding: "utf-8", mode: 0o600 });
+  } catch (err) {
+    console.warn("[FleetSync] Could not persist sync_config.json to disk (using in-memory cache):", err);
+  }
 }
 
 function maskSecret(secret: string): string {
