@@ -61,7 +61,16 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
 
   const filtered = activeModels.filter(m => {
     // 1. Brand Filter
-    const matchesBrand = brandFilter === 'all' || m.brand === brandFilter;
+    const bfClean = brandFilter.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const mbClean = m.brand.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const matchesBrand = brandFilter === 'all' || 
+      m.brand === brandFilter ||
+      m.brand.toLowerCase() === brandFilter.toLowerCase() ||
+      mbClean === bfClean ||
+      mbClean.includes(bfClean) ||
+      bfClean.includes(mbClean) ||
+      (brandFilter.toLowerCase().startsWith('crown') && m.brand.toLowerCase().startsWith('crown')) ||
+      (brandFilter.toLowerCase().startsWith('metro') && m.brand.toLowerCase().startsWith('metro'));
 
     // 2. Battery Type Filter
     const matchesBattery = batteryTypeFilter === 'all' || 
@@ -180,15 +189,20 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
     }
   }, [requestNonce, initialModelId, initialSearchQuery, initialFilters, activeModels]);
 
+  const isBrandSelected = brandFilter !== 'all';
   const totalFiltered = filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalFiltered / itemsPerPage));
   const validCurrentPage = Math.min(currentPage, totalPages);
-  const startIndex = (validCurrentPage - 1) * itemsPerPage;
-  const endIndex = Math.min(startIndex + itemsPerPage, totalFiltered);
+  const startIndex = isBrandSelected ? 0 : (validCurrentPage - 1) * itemsPerPage;
+  const endIndex = isBrandSelected ? totalFiltered : Math.min(startIndex + itemsPerPage, totalFiltered);
 
   const paginatedModels = useMemo(() => {
+    // When a brand is selected, display all of its products at once without pagination slicing
+    if (isBrandSelected) {
+      return filtered;
+    }
     return filtered.slice(startIndex, endIndex);
-  }, [filtered, startIndex, endIndex]);
+  }, [filtered, startIndex, endIndex, isBrandSelected]);
 
   const goToPage = (pageNumber: number) => {
     const target = Math.max(1, Math.min(pageNumber, totalPages));
@@ -232,13 +246,22 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs text-slate-600 font-bold bg-slate-100 px-3 py-1.5 rounded-lg">
-              Showing {filtered.length > 0 ? startIndex + 1 : 0}–{endIndex} of {filtered.length} Models
-            </span>
-            {totalPages > 1 && (
-              <span className="text-xs text-purple-700 font-bold bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-lg">
-                Page {validCurrentPage} of {totalPages}
+            {isBrandSelected ? (
+              <span className="text-xs text-purple-700 font-extrabold bg-purple-50 border border-purple-200 px-3 py-1.5 rounded-lg flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-purple-600 animate-pulse"></span>
+                Showing all {filtered.length} {brandFilter} models
               </span>
+            ) : (
+              <>
+                <span className="text-xs text-slate-600 font-bold bg-slate-100 px-3 py-1.5 rounded-lg">
+                  Showing {filtered.length > 0 ? startIndex + 1 : 0}–{endIndex} of {filtered.length} Models
+                </span>
+                {totalPages > 1 && (
+                  <span className="text-xs text-purple-700 font-bold bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-lg">
+                    Page {validCurrentPage} of {totalPages}
+                  </span>
+                )}
+              </>
             )}
             {activeFilterCount > 0 && (
               <button
@@ -484,8 +507,8 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
         ))}
       </div>
 
-      {/* Catalog Pagination Controls */}
-      {filtered.length > 0 && (
+      {/* Catalog Pagination Controls - Hidden when brand is selected */}
+      {filtered.length > 0 && !isBrandSelected && (
         <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
           {/* Summary & Per-Page selector */}
           <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3 text-xs text-slate-600">
@@ -584,6 +607,13 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Brand All Products Loaded Notification */}
+      {filtered.length > 0 && isBrandSelected && (
+        <div className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 text-center text-xs font-bold text-slate-600 flex items-center justify-center gap-2">
+          <span>Showing all <strong className="text-slate-900 font-black">{filtered.length}</strong> products of <strong className="text-purple-700 font-black">{brandFilter}</strong></span>
         </div>
       )}
 

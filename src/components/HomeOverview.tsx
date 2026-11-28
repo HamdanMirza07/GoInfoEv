@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
 import { TabType } from './Navbar';
 import { useSubscription } from '../context/SubscriptionContext';
+import { useCatalog } from '../context/CatalogContext';
 import { HOME_FAQS } from '../seo/seoConfig';
 import { 
   AnimatedBatteryCellSvg, 
@@ -52,6 +53,8 @@ interface HomeOverviewProps {
 
 export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelectModelForTool }) => {
   const { isSubscriber, isPending, remainingUses, freeUsesCount, maxFreeUses, openSubscriptionModal } = useSubscription();
+  const { models: activeCatalogModels } = useCatalog();
+  const allModels = activeCatalogModels && activeCatalogModels.length > 0 ? activeCatalogModels : EV_MODELS;
 
   // Filter States
   const [searchTerm, setSearchTerm] = useState('');
@@ -73,8 +76,8 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
 
   // Extract unique brands and chemistries
   const brands = useMemo(() => {
-    return ['all', ...Array.from(new Set(EV_MODELS.map(m => m.brand)))].sort();
-  }, []);
+    return ['all', ...Array.from(new Set(allModels.map(m => m.brand)))].sort();
+  }, [allModels]);
 
   const batteryTypes = useMemo(() => {
     return [
@@ -88,9 +91,18 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
 
   // Filter & Sort models
   const filteredModels = useMemo(() => {
-    return EV_MODELS.filter(m => {
+    const bfClean = brandFilter.toLowerCase().replace(/[^a-z0-9]/g, '');
+    return allModels.filter(m => {
       // Brand match
-      const matchesBrand = brandFilter === 'all' || m.brand === brandFilter;
+      const mbClean = m.brand.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const matchesBrand = brandFilter === 'all' || 
+        m.brand === brandFilter ||
+        m.brand.toLowerCase() === brandFilter.toLowerCase() ||
+        mbClean === bfClean ||
+        mbClean.includes(bfClean) ||
+        bfClean.includes(mbClean) ||
+        (brandFilter.toLowerCase().startsWith('crown') && m.brand.toLowerCase().startsWith('crown')) ||
+        (brandFilter.toLowerCase().startsWith('metro') && m.brand.toLowerCase().startsWith('metro'));
       
       // Battery chemistry match
       const matchesBattery = batteryFilter === 'all' || 
@@ -217,15 +229,19 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
     return () => clearInterval(interval);
   }, [heroSlides.length]);
 
+  const isBrandSelected = brandFilter !== 'all';
   const totalFiltered = filteredModels.length;
   const totalPages = Math.max(1, Math.ceil(totalFiltered / itemsPerPage));
   const validCurrentPage = Math.min(currentPage, totalPages);
-  const startIndex = (validCurrentPage - 1) * itemsPerPage;
-  const endIndex = Math.min(startIndex + itemsPerPage, totalFiltered);
+  const startIndex = isBrandSelected ? 0 : (validCurrentPage - 1) * itemsPerPage;
+  const endIndex = isBrandSelected ? totalFiltered : Math.min(startIndex + itemsPerPage, totalFiltered);
 
   const paginatedModels = useMemo(() => {
+    if (isBrandSelected) {
+      return filteredModels;
+    }
     return filteredModels.slice(startIndex, endIndex);
-  }, [filteredModels, startIndex, endIndex]);
+  }, [filteredModels, startIndex, endIndex, isBrandSelected]);
 
   const goToPage = (pageNumber: number) => {
     const target = Math.max(1, Math.min(pageNumber, totalPages));
@@ -1132,7 +1148,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
         {/* ──────────────────────────────────────────────
             PAGINATION CONTROLS (MOBILE & DESKTOP)
         ─────────────────────────────────────────────── */}
-        {filteredModels.length > 0 && (
+        {filteredModels.length > 0 && !isBrandSelected && (
           <div className="pt-4 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
             
             {/* Left: Summary & Per-Page selector */}
@@ -1242,6 +1258,13 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
               </div>
             )}
 
+          </div>
+        )}
+
+        {/* Brand all products status strip */}
+        {filteredModels.length > 0 && isBrandSelected && (
+          <div className="pt-4 border-t border-slate-100 text-center text-xs font-bold text-slate-600">
+            Showing all {filteredModels.length} models for <strong className="text-slate-900 font-extrabold">{brandFilter}</strong>
           </div>
         )}
 
