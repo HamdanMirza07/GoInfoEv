@@ -38,7 +38,12 @@ export interface SyncPublicStatus {
   lastSyncSummary?: string;
 }
 
-let memorySyncConfig: SyncConfigStore | null = null;
+let memorySyncConfig: SyncConfigStore | null = {
+  apiKeyHash: "scrypt:17442eae1bbd3ad6ca9f60309699e86d:7beae8f8ab301443da467231b68c1fa763c3869f45a508f3b0a0930705ff979475288dec59f017922ac27b579ee1d3449b888d6182bdacbd726f0ab28e6f93e6",
+  apiKeyMasked: "goinfo_ev_fb...9a25",
+  apiKeyCreatedAt: "2026-11-28T19:45:04.000Z",
+  sourceUrl: "",
+};
 
 function readSyncConfig(): SyncConfigStore {
   try {

@@ -1,5 +1,8 @@
 {
-  "apiKeyHash": "scrypt:ddc3c8e526a21c8060b11e46debb1b33:7abebf173eee7ed859ba226e8a654165f12302c802297eeb119dcaf8360bbaa3632cc1bf0e623d699de05e6609b1211f462afcc9908ab4cff801b05485451249",
-  "apiKeyMasked": "goinfo_ev_1b...7acd",
-  "apiKeyCreatedAt": "2026-11-28T19:31:54.501Z"
+  "apiKeyHash": "scrypt:17442eae1bbd3ad6ca9f60309699e86d:7beae8f8ab301443da467231b68c1fa763c3869f45a508f3b0a0930705ff979475288dec59f017922ac27b579ee1d3449b888d6182bdacbd726f0ab28e6f93e6",
+  "apiKeyMasked": "goinfo_ev_fb...9a25",
+  "apiKeyCreatedAt": "2026-11-28T19:45:04.000Z",
+  "sourceUrl": "",
+  "lastSyncAt": "2026-11-28T19:45:18.989Z",
+  "lastSyncSummary": "Product Sync API: 1 created, 0 updated"
 }
