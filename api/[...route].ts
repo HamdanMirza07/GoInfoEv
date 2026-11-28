@@ -49,13 +49,14 @@ const defaultPaymentConfig = {
     title: 'goinfoEV / Hamdan Mirza',
     number: '0300-7394000',
     instructions: 'Send exact amount via EasyPaisa app and copy the TRX ID from SMS or receipt.',
-    enabled: true,
+    enabled: false,
   },
   jazzcash: {
     title: 'goinfoEV / Hamdan Mirza',
     number: '0300-7394000',
-    instructions: 'Send exact amount via JazzCash and paste the TID below.',
+    instructions: 'Scan the QR code in JazzCash app or send to mobile account, then copy the 12-digit TID.',
     enabled: true,
+    qrCodeUrl: '/assets/aistudio/jazzcash_qr.jpeg',
   },
   bank: {
     bankName: 'Meezan Bank Ltd. (Raast Supported)',
@@ -63,7 +64,7 @@ const defaultPaymentConfig = {
     accountNumber: '0102-0109283741',
     iban: 'PK36MEZN0001020109283741',
     instructions: 'Transfer via Raast or IBFT and enter Reference / STAN number.',
-    enabled: true,
+    enabled: false,
   },
   pricing: {
     monthlyPKR: 499,

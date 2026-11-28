@@ -41,6 +41,7 @@ export interface PaymentConfig {
     number: string;
     instructions: string;
     enabled: boolean;
+    qrCodeUrl?: string;
   };
   bank: {
     bankName: string;

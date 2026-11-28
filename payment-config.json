@@ -1,0 +1,29 @@
+{
+  "easypaisa": {
+    "title": "goinfoEV / Hamdan Mirza",
+    "number": "0300-7394000",
+    "instructions": "Disabled",
+    "enabled": false
+  },
+  "jazzcash": {
+    "title": "Hamdan - 1701",
+    "number": "0300-7394000",
+    "instructions": "Send via JazzCash App or *786# mobile account, scan QR code above, then copy the 12-digit TID.",
+    "enabled": true
+  },
+  "bank": {
+    "bankName": "Meezan Bank Ltd.",
+    "title": "goinfoEV Pakistan",
+    "accountNumber": "0102-0109283741",
+    "iban": "PK64MEZN0000123456789012",
+    "instructions": "Disabled",
+    "enabled": false
+  },
+  "pricing": {
+    "monthlyPKR": 499,
+    "annualPKR": 2499,
+    "maxFreeUses": 7
+  },
+  "supportPhone": "0300-7394000",
+  "supportWhatsApp": "0300-7394000"
+}

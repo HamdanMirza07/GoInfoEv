@@ -293,155 +293,49 @@ export const SubscriptionModal: React.FC = () => {
                 </div>
               </div>
 
-              {/* Step 2: Payment Details (Pakistan Methods) */}
+              {/* Step 2: Payment Details (JazzCash Exclusive) */}
               <div>
                 <label className="block text-xs font-black uppercase tracking-wider text-[#071B2B] mb-2">
-                  2. Choose Payment Method (Send PKR {selectedPlan === 'annual' ? (paymentConfig?.pricing?.annualPKR?.toLocaleString() || '2,499') : (paymentConfig?.pricing?.monthlyPKR?.toLocaleString() || '499')})
+                  2. JazzCash Exclusive Payment &amp; QR Scan (Send PKR {selectedPlan === 'annual' ? (paymentConfig?.pricing?.annualPKR?.toLocaleString() || '2,499') : (paymentConfig?.pricing?.monthlyPKR?.toLocaleString() || '499')})
                 </label>
 
-                {/* Method selector pills */}
-                <div className="grid grid-cols-3 gap-2 mb-3">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('easypaisa')}
-                    className={`py-2.5 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer flex flex-col items-center gap-1 ${
-                      paymentMethod === 'easypaisa'
-                        ? 'bg-[#16A36A] text-white border-[#16A36A] shadow-xs'
-                        : 'bg-[#F5F8F6] text-[#071B2B] border-slate-200 hover:bg-emerald-50'
-                    }`}
-                  >
-                    <span className="text-base">🟢</span>
-                    <span>EasyPaisa</span>
-                  </button>
+                {/* Method Details Box + QR Code */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#071B2B] text-white space-y-3 text-xs shadow-inner border border-emerald-500/20">
+                  <div className="flex justify-between items-center pb-2 border-b border-white/10">
+                    <span className="text-slate-300">JazzCash Mobile Number:</span>
+                    <div className="flex items-center gap-1 font-mono font-bold text-rose-400 text-sm">
+                      <span>{paymentConfig?.jazzcash?.number || '0300-7394000'}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(paymentConfig?.jazzcash?.number?.replace(/\D/g, '') || '03007394000', 'jc-no')}
+                        className="p-1 hover:bg-white/10 rounded cursor-pointer"
+                        title="Copy number"
+                      >
+                        {copiedKey === 'jc-no' ? <Check className="w-3.5 h-3.5 text-rose-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-300">Account Title:</span>
+                    <span className="font-bold text-[#F0B429]">Hamdan - 1701</span>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('jazzcash')}
-                    className={`py-2.5 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer flex flex-col items-center gap-1 ${
-                      paymentMethod === 'jazzcash'
-                        ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
-                        : 'bg-[#F5F8F6] text-[#071B2B] border-slate-200 hover:bg-rose-50'
-                    }`}
-                  >
-                    <span className="text-base">🔴</span>
-                    <span>JazzCash</span>
-                  </button>
+                  {/* QR Code Display */}
+                  <div className="bg-white rounded-2xl p-3 text-center space-y-2 mt-2">
+                    <div className="text-[11px] font-black text-slate-800">Scan QR Code via JazzCash App</div>
+                    <div className="w-52 h-52 mx-auto bg-slate-50 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center p-1">
+                      <img
+                        src="/assets/aistudio/jazzcash_qr.jpeg"
+                        alt="JazzCash QR Code"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div className="text-xs font-bold text-slate-700">Hamdan - 1701</div>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('bank')}
-                    className={`py-2.5 px-3 rounded-xl font-bold text-xs border transition-all cursor-pointer flex flex-col items-center gap-1 ${
-                      paymentMethod === 'bank'
-                        ? 'bg-[#071B2B] text-white border-[#071B2B] shadow-xs'
-                        : 'bg-[#F5F8F6] text-[#071B2B] border-slate-200 hover:bg-slate-200'
-                    }`}
-                  >
-                    <Building2 className="w-4 h-4 mt-0.5" />
-                    <span>Meezan Bank</span>
-                  </button>
-                </div>
-
-                {/* Method Details Box */}
-                <div className="p-4 rounded-2xl bg-[#071B2B] text-white space-y-2.5 text-xs shadow-inner border border-emerald-500/20">
-                  {paymentMethod === 'easypaisa' && (
-                    <>
-                      <div className="flex justify-between items-center pb-2 border-b border-white/10">
-                        <span className="text-slate-300">EasyPaisa Account Number:</span>
-                        <div className="flex items-center gap-1 font-mono font-bold text-emerald-400 text-sm">
-                          <span>{paymentConfig?.easypaisa?.number || '0300-7394000'}</span>
-                          <button
-                            onClick={() => handleCopy(paymentConfig?.easypaisa?.number?.replace(/\D/g, '') || '03007394000', 'ep-no')}
-                            className="p-1 hover:bg-white/10 rounded cursor-pointer"
-                            title="Copy number"
-                          >
-                            {copiedKey === 'ep-no' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
-                          </button>
-                        </div>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-300">Account Title:</span>
-                        <span className="font-bold text-white">{paymentConfig?.easypaisa?.title || 'goinfoEV / Hamdan Mirza'}</span>
-                      </div>
-                      {paymentConfig?.easypaisa?.instructions && (
-                        <div className="text-[11px] text-emerald-300/90 pt-1">
-                          {paymentConfig.easypaisa.instructions}
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {paymentMethod === 'jazzcash' && (
-                    <>
-                      <div className="flex justify-between items-center pb-2 border-b border-white/10">
-                        <span className="text-slate-300">JazzCash Mobile Account:</span>
-                        <div className="flex items-center gap-1 font-mono font-bold text-rose-400 text-sm">
-                          <span>{paymentConfig?.jazzcash?.number || '0300-7394000'}</span>
-                          <button
-                            onClick={() => handleCopy(paymentConfig?.jazzcash?.number?.replace(/\D/g, '') || '03007394000', 'jc-no')}
-                            className="p-1 hover:bg-white/10 rounded cursor-pointer"
-                            title="Copy number"
-                          >
-                            {copiedKey === 'jc-no' ? <Check className="w-3.5 h-3.5 text-rose-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
-                          </button>
-                        </div>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-300">Account Title:</span>
-                        <span className="font-bold text-white">{paymentConfig?.jazzcash?.title || 'goinfoEV / Hamdan Mirza'}</span>
-                      </div>
-                      {paymentConfig?.jazzcash?.instructions && (
-                        <div className="text-[11px] text-rose-300/90 pt-1">
-                          {paymentConfig.jazzcash.instructions}
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {paymentMethod === 'bank' && (
-                    <>
-                      <div className="flex justify-between items-center pb-2 border-b border-white/10">
-                        <span className="text-slate-300">Bank Name:</span>
-                        <span className="font-bold text-white">{paymentConfig?.bank?.bankName || 'Meezan Bank Ltd. (Raast Supported)'}</span>
-                      </div>
-                      <div className="flex justify-between items-center pb-2 border-b border-white/10">
-                        <span className="text-slate-300">Account / Raast ID:</span>
-                        <div className="flex items-center gap-1 font-mono font-bold text-emerald-400 text-xs">
-                          <span>{paymentConfig?.bank?.accountNumber || '0102-0109283741'}</span>
-                          <button
-                            onClick={() => handleCopy(paymentConfig?.bank?.accountNumber || '0102-0109283741', 'acc-no')}
-                            className="p-1 hover:bg-white/10 rounded cursor-pointer"
-                            title="Copy Account"
-                          >
-                            {copiedKey === 'acc-no' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
-                          </button>
-                        </div>
-                      </div>
-                      {paymentConfig?.bank?.iban && (
-                        <div className="flex justify-between items-center pb-2 border-b border-white/10">
-                          <span className="text-slate-300">IBAN:</span>
-                          <div className="flex items-center gap-1 font-mono font-bold text-emerald-400 text-xs">
-                            <span>{paymentConfig.bank.iban}</span>
-                            <button
-                              onClick={() => handleCopy(paymentConfig.bank.iban!, 'iban')}
-                              className="p-1 hover:bg-white/10 rounded cursor-pointer"
-                              title="Copy IBAN"
-                            >
-                              {copiedKey === 'iban' ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                      <div className="flex justify-between items-center">
-                        <span className="text-slate-300">Title:</span>
-                        <span className="font-bold text-white">{paymentConfig?.bank?.title || 'goinfoEV Pakistan'}</span>
-                      </div>
-                      {paymentConfig?.bank?.instructions && (
-                        <div className="text-[11px] text-emerald-300/90 pt-1">
-                          {paymentConfig.bank.instructions}
-                        </div>
-                      )}
-                    </>
-                  )}
+                  <div className="text-[11px] text-rose-300/90 pt-1">
+                    Send via JazzCash App or *786# mobile account, scan QR code above, then copy the 12-digit TID.
+                  </div>
 
                   <div className="pt-2 text-[11px] text-[#F0B429] flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 shrink-0" />

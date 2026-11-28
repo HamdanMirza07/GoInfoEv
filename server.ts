@@ -942,6 +942,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       number: string;
       instructions: string;
       enabled: boolean;
+      qrCodeUrl?: string;
     };
     bank: {
       bankName: string;
@@ -969,13 +970,14 @@ Timestamp: ${new Date().toLocaleString()}`,
       title: "goinfoEV / Hamdan Mirza",
       number: "0300-7394000",
       instructions: "Send exact amount via EasyPaisa App or USSD code *786# and paste TRX ID here.",
-      enabled: true
+      enabled: false
     },
     jazzcash: {
       title: "goinfoEV / Hamdan Mirza",
       number: "0300-7394000",
-      instructions: "Send via JazzCash App or *786# mobile account, then copy the 12-digit TID.",
-      enabled: true
+      instructions: "Scan the QR code in JazzCash app or send to mobile account, then copy the 12-digit TID.",
+      enabled: true,
+      qrCodeUrl: "/assets/aistudio/jazzcash_qr.jpeg"
     },
     bank: {
       bankName: "Meezan Bank Ltd. (Raast Supported)",
@@ -983,7 +985,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       accountNumber: "0102-0109283741",
       iban: "PK64MEZN0000123456789012",
       instructions: "Transfer to Meezan Bank or send via Raast ID with instant confirmation.",
-      enabled: true
+      enabled: false
     },
     pricing: {
       monthlyPKR: 499,
