@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Navbar, TabType } from './components/Navbar';
+import { Navbar, TabType, CatalogFilterPreset, GuideTabType } from './components/Navbar';
 import { HomeOverview } from './components/HomeOverview';
 import { ProductsCatalog } from './components/ProductsCatalog';
 import { RangeEstimator } from './components/RangeEstimator';
@@ -87,6 +87,7 @@ export default function App() {
   const [catalogRequest, setCatalogRequest] = useState<{
     modelId?: string;
     searchQuery?: string;
+    filters?: CatalogFilterPreset | null;
     nonce: number;
   } | null>(() =>
     initialRoute.modelId || initialRoute.searchQuery
@@ -97,6 +98,8 @@ export default function App() {
         }
       : null
   );
+  const [guideRequest, setGuideRequest] = useState<{ tab: GuideTabType; nonce: number } | null>(null);
+  const [blogCategoryRequest, setBlogCategoryRequest] = useState<{ category: string; nonce: number } | null>(null);
 
   // Sync tab changes with browser URL
   const handleNavigateWithScroll = (tab: TabType) => {
@@ -140,8 +143,23 @@ export default function App() {
   };
 
   const handleSearchCatalog = (query: string) => {
-    setCatalogRequest({ searchQuery: query, nonce: Date.now() });
+    setCatalogRequest({ searchQuery: query, filters: null, nonce: Date.now() });
     handleNavigateWithScroll('products');
+  };
+
+  const handleSelectCatalogFilter = (filters: CatalogFilterPreset) => {
+    setCatalogRequest({ filters, nonce: Date.now() });
+    handleNavigateWithScroll('products');
+  };
+
+  const handleSelectGuideTab = (guideTab: GuideTabType) => {
+    setGuideRequest({ tab: guideTab, nonce: Date.now() });
+    handleNavigateWithScroll('content');
+  };
+
+  const handleSelectBlogCategory = (category: string) => {
+    setBlogCategoryRequest({ category, nonce: Date.now() });
+    handleNavigateWithScroll('blogs');
   };
 
   // Listen to browser Back/Forward & direct URL changes
@@ -195,6 +213,9 @@ export default function App() {
           setActiveTab={handleNavigateWithScroll}
           onSelectModelFromSearch={handleSelectModelFromSearch}
           onSearchCatalog={handleSearchCatalog}
+          onSelectCatalogFilter={handleSelectCatalogFilter}
+          onSelectGuideTab={handleSelectGuideTab}
+          onSelectBlogCategory={handleSelectBlogCategory}
         />
 
         {/* Main Page Container */}
@@ -215,6 +236,7 @@ export default function App() {
               onSelectModelForTool={handleSelectModelForTool}
               initialModelId={catalogRequest?.modelId}
               initialSearchQuery={catalogRequest?.searchQuery}
+              initialFilters={catalogRequest?.filters}
               requestNonce={catalogRequest?.nonce}
               onModelModalChange={setActiveSeoModel}
             />
@@ -275,11 +297,17 @@ export default function App() {
               onNavigate={handleNavigateWithScroll}
               initialArticleId={activeArticleId}
               onArticleChange={setActiveSeoArticle}
+              initialCategory={blogCategoryRequest?.category}
+              categoryRequestNonce={blogCategoryRequest?.nonce}
             />
           )}
 
           {activeTab === 'content' && (
-            <ContentGuidePage onNavigate={handleNavigateWithScroll} />
+            <ContentGuidePage
+              onNavigate={handleNavigateWithScroll}
+              initialGuideTab={guideRequest?.tab}
+              requestNonce={guideRequest?.nonce}
+            />
           )}
 
           {activeTab === 'admin' && (

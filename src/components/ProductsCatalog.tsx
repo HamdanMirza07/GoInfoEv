@@ -2,13 +2,14 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
 import { useCatalog } from '../context/CatalogContext';
 import { Search, Filter, ExternalLink, Zap, Battery, DollarSign, Gauge, ShieldAlert, FileText, X, RefreshCw, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Bot, Sparkles } from 'lucide-react';
-import { TabType } from './Navbar';
+import { TabType, CatalogFilterPreset } from './Navbar';
 import { AnimatedEVBikeSvg } from './EVSvgIllustrations';
 
 interface ProductsCatalogProps {
   onSelectModelForTool?: (modelId: string, tool: TabType) => void;
   initialModelId?: string;
   initialSearchQuery?: string;
+  initialFilters?: CatalogFilterPreset | null;
   requestNonce?: number;
   onModelModalChange?: (model: EVModel | null) => void;
 }
@@ -24,6 +25,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
   onSelectModelForTool,
   initialModelId,
   initialSearchQuery,
+  initialFilters,
   requestNonce,
   onModelModalChange,
 }) => {
@@ -155,6 +157,16 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
         setSelectedModelModal(target);
         onModelModalChange?.(target);
       }
+    } else if (initialFilters) {
+      setBrandFilter(initialFilters.brand || 'all');
+      setBatteryTypeFilter(initialFilters.batteryType || 'all');
+      setMotorPowerFilter(initialFilters.motorPower || 'all');
+      setRangeFilter(initialFilters.range || 'all');
+      setPriceFilter(initialFilters.price || 'all');
+      setSearchTerm(initialFilters.searchQuery || '');
+      setSelectedModelModal(null);
+      onModelModalChange?.(null);
+      setItemsPerPage(12);
     } else if (typeof initialSearchQuery === 'string') {
       setBrandFilter('all');
       setBatteryTypeFilter('all');
@@ -166,7 +178,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
       setSearchTerm(initialSearchQuery);
       setItemsPerPage(12);
     }
-  }, [requestNonce, initialModelId, initialSearchQuery, activeModels]);
+  }, [requestNonce, initialModelId, initialSearchQuery, initialFilters, activeModels]);
 
   const totalFiltered = filtered.length;
   const totalPages = Math.max(1, Math.ceil(totalFiltered / itemsPerPage));
@@ -277,7 +289,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
                 onChange={(e) => setBrandFilter(e.target.value)}
                 className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:border-purple-600"
               >
-                <option value="all"> All Brands ({EV_MODELS.length})</option>
+                <option value="all"> All Brands ({activeModels.length})</option>
                 {brands.filter(b => b !== 'all').map(b => (
                   <option key={b} value={b}>{b}</option>
                 ))}

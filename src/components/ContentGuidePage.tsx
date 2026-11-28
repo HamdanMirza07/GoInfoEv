@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   FileText, 
   HelpCircle, 
@@ -18,18 +18,30 @@ import {
   Motorbike,
   ShieldAlert
 } from 'lucide-react';
-import { TabType } from './Navbar';
+import { TabType, GuideTabType } from './Navbar';
 import { BATTERY_GUIDES } from '../data/batteryGuidesData';
 import { MAINTENANCE_GUIDES } from '../data/maintenanceGuidesData';
 import { GuideArticleList } from './guides/GuideArticleList';
 
 interface ContentGuidePageProps {
   onNavigate: (tab: TabType) => void;
+  initialGuideTab?: GuideTabType;
+  requestNonce?: number;
 }
 
-export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({ onNavigate }) => {
-  const [activeTab, setActiveTab] = useState<'battery' | 'maintenance' | 'checklist' | 'wiring' | 'policy' | 'glossary' | 'faqs'>('battery');
+export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({
+  onNavigate,
+  initialGuideTab,
+  requestNonce,
+}) => {
+  const [activeTab, setActiveTab] = useState<GuideTabType>(initialGuideTab || 'battery');
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
+
+  useEffect(() => {
+    if (requestNonce && initialGuideTab) {
+      setActiveTab(initialGuideTab);
+    }
+  }, [requestNonce, initialGuideTab]);
 
   const faqs = [
     {

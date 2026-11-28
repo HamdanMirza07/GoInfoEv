@@ -344,19 +344,19 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative ${variant === 'desktop' ? 'w-36 xl:w-48 2xl:w-60' : 'w-full'}`}
+      className={`relative ${variant === 'desktop' ? 'w-44 xl:w-56 2xl:w-64' : 'w-full'}`}
     >
       {/* Search Input */}
       <div
-        className={`flex items-center gap-2 bg-white border transition-all duration-200 rounded-xl px-2.5 ${
-          variant === 'desktop' ? 'h-9' : 'h-9.5'
+        className={`flex items-center gap-2 border transition-all duration-200 rounded-xl px-3 ${
+          variant === 'desktop' ? 'h-10' : 'h-9.5'
         } ${
           isOpen
-            ? 'border-[#16A36A] ring-2 ring-[#16A36A]/15 shadow-sm'
-            : 'border-[#071B2B]/20 hover:border-[#16A36A]/50 shadow-2xs'
+            ? 'bg-white border-[#16A36A] ring-2 ring-[#16A36A]/15 shadow-sm'
+            : 'bg-slate-100/80 hover:bg-white border-slate-200/90 hover:border-slate-300'
         }`}
       >
-        <Search className={`w-3.5 h-3.5 shrink-0 ${isOpen ? 'text-[#16A36A]' : 'text-slate-400'}`} />
+        <Search className={`w-4 h-4 shrink-0 ${isOpen ? 'text-[#16A36A]' : 'text-slate-400'}`} />
         <input
           ref={inputRef}
           type="text"
@@ -372,7 +372,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
           aria-expanded={isOpen}
           role="combobox"
           autoComplete="off"
-          className="w-full bg-transparent text-xs font-semibold text-[#071B2B] placeholder:text-slate-400 placeholder:font-medium outline-none min-w-0"
+          className="w-full bg-transparent text-xs xl:text-[13px] font-medium text-[#071B2B] placeholder:text-slate-400 outline-none min-w-0"
         />
 
         {query ? (
@@ -389,7 +389,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
           </button>
         ) : (
           variant === 'desktop' && (
-            <kbd className="hidden 2xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-bold text-slate-400 bg-[#F5F8F6] border border-slate-200 rounded-md shrink-0">
+            <kbd className="hidden xl:inline-flex items-center px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 bg-white border border-slate-200 rounded-md shrink-0">
               ⌘K
             </kbd>
           )

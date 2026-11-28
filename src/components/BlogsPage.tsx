@@ -61,18 +61,30 @@ interface BlogsPageProps {
   onNavigate: (tab: TabType) => void;
   initialArticleId?: string | null;
   onArticleChange?: (article: BlogPost | null) => void;
+  initialCategory?: string;
+  categoryRequestNonce?: number;
 }
 
 export const BlogsPage: React.FC<BlogsPageProps> = ({
   onNavigate,
   initialArticleId = null,
   onArticleChange,
+  initialCategory,
+  categoryRequestNonce,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || 'All');
   const [activeArticleId, setActiveArticleId] = useState<string | null>(initialArticleId);
   const [copiedLink, setCopiedLink] = useState(false);
   const [readerFontSize, setReaderFontSize] = useState<'normal' | 'large'>('normal');
+
+  useEffect(() => {
+    if (categoryRequestNonce && initialCategory) {
+      setSelectedCategory(initialCategory);
+      setActiveArticleId(null);
+      onArticleChange?.(null);
+    }
+  }, [categoryRequestNonce, initialCategory]);
 
   // Reading language state: 'en' | 'roman' | 'urdu'
   const [selectedLanguage, setSelectedLanguage] = useState<BlogLanguage>(() => {
