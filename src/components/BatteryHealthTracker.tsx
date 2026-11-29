@@ -1,18 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
+import { useCatalog } from '../context/CatalogContext';
 import { ShieldCheck, Flame, Zap, AlertTriangle, TrendingDown, Info, Search } from 'lucide-react';
+import { ReportExportActions } from './ReportExportActions';
+import {
+  BatteryHealthReportData,
+  buildBatteryHealthPdfDoc,
+  buildBatteryHealthShareText,
+} from '../utils/pdfReports';
 
 interface BatteryHealthTrackerProps {
   initialModelId?: string;
 }
 
 export const BatteryHealthTracker: React.FC<BatteryHealthTrackerProps> = ({ initialModelId }) => {
+  const { models: catalogModels } = useCatalog();
+  const availableModels = catalogModels.length > 0 ? catalogModels : EV_MODELS;
+
   const [selectedModel, setSelectedModel] = useState<EVModel>(() => {
     if (initialModelId) {
-      const found = EV_MODELS.find(m => m.id === initialModelId);
+      const found = availableModels.find(m => m.id === initialModelId);
       if (found) return found;
     }
-    return EV_MODELS[0];
+    return availableModels[0];
   });
 
   const [chemistry, setChemistry] = useState<'lfp' | 'nmc' | 'graphene' | 'lead-acid'>(selectedModel.chemistry || 'lfp');
@@ -144,7 +154,20 @@ export const BatteryHealthTracker: React.FC<BatteryHealthTrackerProps> = ({ init
     return index === 0 ? `M ${x}% ${y}%` : `L ${x}% ${y}%`;
   }).join(' ');
 
-  const filteredFleet = EV_MODELS.filter(m => {
+  useEffect(() => {
+    if (initialModelId) {
+      const found = availableModels.find(m => m.id === initialModelId);
+      if (found) {
+        setSelectedModel(found);
+        setChemistry(found.chemistry || 'lfp');
+        setPackCost(found.price || 250000);
+        setNominalAh(found.ampHours || 30);
+        setNominalV(found.voltage || 72);
+      }
+    }
+  }, [initialModelId, availableModels]);
+
+  const filteredFleet = availableModels.filter(m => {
     const q = searchTerm.toLowerCase();
     return !searchTerm || 
       m.brand.toLowerCase().includes(q) || 
@@ -152,6 +175,28 @@ export const BatteryHealthTracker: React.FC<BatteryHealthTrackerProps> = ({ init
       (m.variant && m.variant.toLowerCase().includes(q)) ||
       (m.category && m.category.toLowerCase().includes(q));
   });
+
+  const reportData: BatteryHealthReportData = {
+    model: selectedModel,
+    chemistryKey: chemistry,
+    chemistryName: chemProfile.name,
+    packCost,
+    nominalAh,
+    nominalV,
+    calculatedWh,
+    dailyCycles,
+    dod,
+    targetYears,
+    fastChargePercent,
+    climateTemp,
+    chargingHabit,
+    projectedSoh,
+    totalCyclesAtTarget: activeProjection.cycles,
+    activeAhCapacity,
+    residualValue,
+    limitReachedYear,
+    yearDataPoints,
+  };
 
   return (
     <div className="space-y-8 pb-16">
@@ -161,7 +206,7 @@ export const BatteryHealthTracker: React.FC<BatteryHealthTrackerProps> = ({ init
         <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-[#16A36A]/12 blur-3xl pointer-events-none"></div>
         <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-[#F0B429]/12 blur-3xl pointer-events-none"></div>
 
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-[#071B2B] border border-slate-200 text-xs font-bold mb-3 shadow-xs">
               <ShieldCheck className="w-3.5 h-3.5 text-[#16A36A]" />
@@ -174,6 +219,13 @@ export const BatteryHealthTracker: React.FC<BatteryHealthTrackerProps> = ({ init
               Model calendar aging, thermal heat penalties (Pak summers), Depth of Discharge (DOD), and cycle wear across LFP, NMC, and Graphene batteries.
             </p>
           </div>
+
+          <ReportExportActions
+            reportTitle={`Battery Health Report — ${getFullName(selectedModel)}`}
+            buildPdf={() => buildBatteryHealthPdfDoc(reportData)}
+            getShareText={() => buildBatteryHealthShareText(reportData)}
+            variant="amber"
+          />
         </div>
       </div>
 
@@ -484,6 +536,24 @@ export const BatteryHealthTracker: React.FC<BatteryHealthTrackerProps> = ({ init
             <div className="flex justify-between font-mono text-[10px] text-slate-400 font-bold px-1">
               <span>Y0</span><span>Y2</span><span>Y4</span><span>Y6</span><span>Y8</span><span>Y10</span>
             </div>
+          </div>
+
+          {/* Export / Share Results Card */}
+          <div className="bg-[#F5F8F6] border border-slate-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#071B2B]">
+                Save or Share Analysis
+              </h3>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Download a formatted A4 PDF report with your 10-year SOH curve &amp; schedule.
+              </p>
+            </div>
+            <ReportExportActions
+              reportTitle={`Battery Health Report — ${getFullName(selectedModel)}`}
+              buildPdf={() => buildBatteryHealthPdfDoc(reportData)}
+              getShareText={() => buildBatteryHealthShareText(reportData)}
+              variant="amber"
+            />
           </div>
 
         </div>

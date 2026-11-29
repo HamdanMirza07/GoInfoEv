@@ -173,7 +173,11 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     if (!formData?.id) return;
     setIsDeleting(true);
     try {
-      await deleteModel(formData.id);
+      const ok = await deleteModel(formData.id);
+      if (!ok) {
+        setErrorMsg('Failed to delete product on the server. Please verify your admin session and try again.');
+        return;
+      }
       onClose();
     } catch (err: any) {
       setErrorMsg(err?.message || 'Server error while deleting product.');

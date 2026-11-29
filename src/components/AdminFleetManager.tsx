@@ -184,7 +184,14 @@ export const AdminFleetManager: React.FC = () => {
 
     try {
       if (deleteConfirmation.type === 'model' && deleteConfirmation.id) {
-        await deleteModel(deleteConfirmation.id);
+        const ok = await deleteModel(deleteConfirmation.id);
+        if (!ok) {
+          setStatusMessage({
+            type: 'error',
+            text: `Failed to delete product "${deleteConfirmation.name}" on the server. Please make sure you are signed in and try again.`
+          });
+          return;
+        }
         setStatusMessage({
           type: 'success',
           text: `🗑️ Product "${deleteConfirmation.name}" deleted successfully from catalog.`
@@ -192,7 +199,14 @@ export const AdminFleetManager: React.FC = () => {
       } else if (deleteConfirmation.type === 'brand') {
         const brandToDelete = deleteConfirmation.name;
         const count = deleteConfirmation.count || 0;
-        await deleteBrand(brandToDelete);
+        const ok = await deleteBrand(brandToDelete);
+        if (!ok) {
+          setStatusMessage({
+            type: 'error',
+            text: `Failed to delete brand fleet "${brandToDelete}" on the server. Please try again.`
+          });
+          return;
+        }
         if (selectedBrandFilter.toLowerCase() === brandToDelete.toLowerCase()) {
           setSelectedBrandFilter('all');
         }
@@ -201,7 +215,14 @@ export const AdminFleetManager: React.FC = () => {
           text: `🗑️ All ${count} models of brand fleet "${brandToDelete}" have been deleted.`
         });
       } else if (deleteConfirmation.type === 'all') {
-        await deleteAllBrands();
+        const ok = await deleteAllBrands();
+        if (!ok) {
+          setStatusMessage({
+            type: 'error',
+            text: `Failed to delete all brand fleets on the server. Please make sure you are signed in and try again.`
+          });
+          return;
+        }
         setSelectedBrandFilter('all');
         setStatusMessage({
           type: 'success',
@@ -514,6 +535,11 @@ export const AdminFleetManager: React.FC = () => {
         setCsvRawText('');
         setZipSummary(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
+      } else {
+        setStatusMessage({
+          type: 'error',
+          text: res.error || 'Failed to persist published models to server.'
+        });
       }
     } catch (err: any) {
       setStatusMessage({

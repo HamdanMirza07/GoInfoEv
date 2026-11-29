@@ -192,8 +192,8 @@ async function startServer() {
   app.set("trust proxy", 1);
   app.use(securityHeadersMiddleware);
 
-  app.use(express.json({ limit: "8mb" }));
-  app.use(express.urlencoded({ limit: "8mb", extended: true }));
+  app.use(express.json({ limit: "25mb" }));
+  app.use(express.urlencoded({ limit: "25mb", extended: true }));
 
   const generalApiLimiter = createRateLimiter({
     windowMs: 60 * 1000,
@@ -1570,10 +1570,13 @@ Timestamp: ${new Date().toLocaleString()}`,
 
   // 1. Get all current catalog models
   app.get("/api/catalog/models", (req, res) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
     res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
   });
 
-  // 1b. Update individual catalog model (Admin only)
+  // 1b. Update or upsert individual catalog model (Admin only)
   app.put("/api/catalog/models/:id", requireAdminAuth, (req, res) => {
     const { id } = req.params;
     const updatedData = req.body;
@@ -1582,25 +1585,31 @@ Timestamp: ${new Date().toLocaleString()}`,
     }
 
     const index = liveCatalog.findIndex(m => m.id === id);
+    let savedModel: EVModel;
     if (index === -1) {
-      return res.status(404).json({ error: `Model with id '${id}' not found` });
+      savedModel = {
+        ...updatedData,
+        id,
+      } as EVModel;
+      liveCatalog = [savedModel, ...liveCatalog];
+    } else {
+      savedModel = {
+        ...liveCatalog[index],
+        ...updatedData,
+        id // preserve original id identifier
+      };
+      liveCatalog[index] = savedModel;
     }
-
-    // Merge changes
-    liveCatalog[index] = {
-      ...liveCatalog[index],
-      ...updatedData,
-      id // preserve original id identifier
-    };
 
     try {
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
-      console.log(`[Catalog] Updated product '${id}' (${liveCatalog[index].brand} ${liveCatalog[index].model}) in custom_catalog.json`);
-    } catch (e) {
+      console.log(`[Catalog] ${index === -1 ? "Added" : "Updated"} product '${id}' (${savedModel.brand} ${savedModel.model}) in custom_catalog.json`);
+    } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
+      return res.status(500).json({ error: `Failed to persist catalog to disk: ${e?.message || "Write error"}` });
     }
 
-    res.json({ success: true, model: liveCatalog[index] });
+    res.json({ success: true, model: savedModel, count: liveCatalog.length });
   });
 
   // 1c. Delete individual catalog model (Admin only)
@@ -1613,8 +1622,9 @@ Timestamp: ${new Date().toLocaleString()}`,
     try {
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] Deleted product '${targetId}'. Count: ${prevCount} -> ${liveCatalog.length}`);
-    } catch (e) {
+    } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
+      return res.status(500).json({ error: `Failed to persist catalog deletion: ${e?.message || "Write error"}` });
     }
 
     res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
@@ -1624,15 +1634,20 @@ Timestamp: ${new Date().toLocaleString()}`,
   app.delete("/api/catalog/brands/:brand", requireAdminAuth, (req, res) => {
     const { brand } = req.params;
     const targetBrand = decodeURIComponent(String(brand)).toLowerCase().trim();
+    const targetKey = normalizeBrandMatchKey(targetBrand);
     const prevCount = liveCatalog.length;
-    liveCatalog = liveCatalog.filter(m => (m?.brand || '').toLowerCase().trim() !== targetBrand);
+    liveCatalog = liveCatalog.filter(m => {
+      const b = (m?.brand || '').toLowerCase().trim();
+      return b !== targetBrand && normalizeBrandMatchKey(b) !== targetKey;
+    });
     const removedCount = prevCount - liveCatalog.length;
 
     try {
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] Deleted brand fleet '${brand}' (${removedCount} models removed). Count: ${liveCatalog.length}`);
-    } catch (e) {
+    } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
+      return res.status(500).json({ error: `Failed to persist brand fleet deletion: ${e?.message || "Write error"}` });
     }
 
     res.json({ success: true, removedCount, count: liveCatalog.length, models: liveCatalog });
@@ -1644,8 +1659,9 @@ Timestamp: ${new Date().toLocaleString()}`,
     try {
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] Cleared all models from custom_catalog.json`);
-    } catch (e) {
+    } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
+      return res.status(500).json({ error: `Failed to persist catalog clear: ${e?.message || "Write error"}` });
     }
     res.json({ success: true, count: 0, models: [] });
   });
@@ -1690,8 +1706,9 @@ Timestamp: ${new Date().toLocaleString()}`,
     try {
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] Saved ${liveCatalog.length} models to custom_catalog.json`);
-    } catch (e) {
+    } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
+      return res.status(500).json({ error: `Failed to persist catalog to disk: ${e?.message || "Write error"}` });
     }
     res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
   });
@@ -1704,8 +1721,9 @@ Timestamp: ${new Date().toLocaleString()}`,
         fs.unlinkSync(catalogFile);
       }
       console.log(`[Catalog] Reset to factory baseline (${liveCatalog.length} models)`);
-    } catch (e) {
+    } catch (e: any) {
       console.error("[Catalog] Failed to unlink custom_catalog.json:", e);
+      return res.status(500).json({ error: `Failed to reset catalog: ${e?.message || "Write error"}` });
     }
     res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
   });

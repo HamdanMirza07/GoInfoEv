@@ -267,11 +267,11 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
   };
 
   // Key KPI stats
-  const totalModelsCount = EV_MODELS.length;
-  const totalBrandsCount = brands.length - 1;
+  const totalModelsCount = allModels.length;
+  const totalBrandsCount = Math.max(0, brands.length - 1);
   const maxRangeModel = useMemo(() => {
-    return [...EV_MODELS].sort((a, b) => (b.rangeMax || 0) - (a.rangeMax || 0))[0];
-  }, []);
+    return [...allModels].sort((a, b) => (b.rangeMax || 0) - (a.rangeMax || 0))[0];
+  }, [allModels]);
 
   const toolCards = [
     {

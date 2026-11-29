@@ -2,7 +2,7 @@ import JSZip from 'jszip';
 import { EVModel } from '../data/evModels';
 import { parseEVModelsCSV } from './csvParser';
 import { convertArbitraryCSVToEVModels } from './csvConverter';
-import { getAdminAuthHeaders } from './authHeaders';
+import { getAdminAuthHeaders, setAdminToken } from './authHeaders';
 
 export interface ZipFleetImportResult {
   success: boolean;
@@ -92,15 +92,32 @@ async function uploadZipImageEntry(
   const dataUrl = `data:${mime};base64,${base64}`;
 
   try {
-    const res = await fetch('/api/catalog/upload-image', {
+    const payload = JSON.stringify({
+      dataUrl,
+      filename: getBasename(fileName)
+    });
+
+    let res = await fetch('/api/catalog/upload-image', {
       method: 'POST',
       headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
       credentials: 'include',
-      body: JSON.stringify({
-        dataUrl,
-        filename: getBasename(fileName)
-      })
+      body: payload
     });
+
+    if (res.status === 401) {
+      const sRes = await fetch('/api/admin/session', { credentials: 'include' });
+      const sData = await sRes.json().catch(() => null);
+      if (sRes.ok && sData?.authenticated && sData?.token) {
+        setAdminToken(sData.token);
+        res = await fetch('/api/catalog/upload-image', {
+          method: 'POST',
+          headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
+          credentials: 'include',
+          body: payload
+        });
+      }
+    }
+
     if (res.ok) {
       const data = await res.json();
       if (data?.url) {

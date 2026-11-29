@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
 import { useCatalog } from '../context/CatalogContext';
 import { AnimatedEVBikeSvg } from './EVSvgIllustrations';
+import { RangeVsPriceChart } from './RangeVsPriceChart';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
 import { 
@@ -1165,6 +1166,9 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
             Relative benchmark across selected bikes
           </span>
         </div>
+
+        {/* D3 Side-by-Side Range vs. Price Grouped Bar Chart */}
+        <RangeVsPriceChart items={modelStats} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           

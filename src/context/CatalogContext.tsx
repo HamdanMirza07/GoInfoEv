@@ -1,7 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useMemo, useRef, useCallback } from 'react';
 import { EV_MODELS, EVModel } from '../data/evModels';
 import { exportModelsToCSV, getSampleCSVTemplate, normalizeBrandName } from '../utils/csvParser';
-import { getAdminAuthHeaders } from '../utils/authHeaders';
+import { clearAdminToken, getAdminAuthHeaders, setAdminToken } from '../utils/authHeaders';
 
 const STORAGE_KEY = 'pakev_custom_catalog_v5';
 
@@ -37,10 +37,78 @@ function hydrateCatalogImages(list: EVModel[]): EVModel[] {
   });
 }
 
+function saveCatalogToLocalStorage(list: EVModel[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch (e) {
+    console.warn('Failed to cache models in localStorage:', e);
+  }
+}
+
+async function adminFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const baseHeaders = (init.headers as Record<string, string>) || {};
+  let res = await fetch(url, {
+    ...init,
+    headers: getAdminAuthHeaders(baseHeaders),
+    credentials: 'include',
+  });
+
+  if (res.status === 401) {
+    try {
+      const sessionRes = await fetch('/api/admin/session', {
+        cache: 'no-store',
+        credentials: 'include',
+      });
+      const isJson = sessionRes.headers.get('content-type')?.includes('application/json');
+      if (sessionRes.ok && isJson) {
+        const sessionData = await sessionRes.json().catch(() => null);
+        if (sessionData?.authenticated && sessionData?.token) {
+          setAdminToken(sessionData.token);
+          res = await fetch(url, {
+            ...init,
+            headers: getAdminAuthHeaders(baseHeaders),
+            credentials: 'include',
+          });
+        }
+      }
+    } catch {
+      // ignore session refresh errors and let original 401 propagate
+    }
+
+    if (res.status === 401 && typeof window !== 'undefined') {
+      clearAdminToken();
+      window.dispatchEvent(new Event('goinfoev-admin-unauthorized'));
+    }
+  }
+
+  return res;
+}
+
+async function extractBackendError(res: Response, fallback: string): Promise<string> {
+  try {
+    const contentType = res.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const data = await res.json();
+      if (data?.error && typeof data.error === 'string') {
+        return data.error;
+      }
+    }
+  } catch {
+    // ignore parse failure
+  }
+  if (res.status === 401) {
+    return 'Admin authentication expired or required. Please sign in to the Admin Portal and try again.';
+  }
+  if (res.status === 413) {
+    return 'Catalog payload is too large for the server. Try uploading smaller images or batches.';
+  }
+  return `${fallback} (HTTP ${res.status})`;
+}
+
 export interface CatalogContextType {
   models: EVModel[];
   loading: boolean;
-  refreshCatalog: () => Promise<void>;
+  refreshCatalog: (force?: boolean) => Promise<void>;
   totalCount: number;
   brands: string[];
   brandCounts: Record<string, number>;
@@ -48,7 +116,7 @@ export interface CatalogContextType {
     newModels: EVModel[],
     mode: 'replace' | 'append',
     targetBrand?: string
-  ) => Promise<{ success: boolean; count: number }>;
+  ) => Promise<{ success: boolean; count: number; error?: string }>;
   updateModel: (updatedModel: EVModel) => Promise<{ success: boolean; error?: string }>;
   uploadImageFile: (file: File) => Promise<{ success: boolean; url?: string; error?: string }>;
   deleteModel: (id: string) => Promise<boolean>;
@@ -80,21 +148,53 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   const [loading, setLoading] = useState<boolean>(false);
 
-  // Sync with backend API on mount
-  const refreshCatalog = async () => {
+  // Guard against stale GET responses or background polls overwriting recent/in-flight mutations
+  const mutationInFlightRef = useRef<number>(0);
+  const lastMutationAtRef = useRef<number>(0);
+  const catalogVersionRef = useRef<number>(0);
+  const modelsRef = useRef<EVModel[]>(models);
+  modelsRef.current = models;
+
+  const beginMutation = () => {
+    mutationInFlightRef.current += 1;
+    catalogVersionRef.current += 1;
+    lastMutationAtRef.current = Date.now();
+  };
+
+  const endMutation = () => {
+    mutationInFlightRef.current = Math.max(0, mutationInFlightRef.current - 1);
+    lastMutationAtRef.current = Date.now();
+  };
+
+  // Sync with backend API on mount / polling / explicit refresh
+  const refreshCatalog = useCallback(async (force = false) => {
+    if (!force) {
+      if (mutationInFlightRef.current > 0) return;
+      if (Date.now() - lastMutationAtRef.current < 4000) return;
+    }
+
+    const versionAtStart = catalogVersionRef.current;
     setLoading(true);
     try {
-      const res = await fetch('/api/catalog/models');
+      const res = await fetch('/api/catalog/models', {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+      });
       if (res.ok) {
+        const contentType = res.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) return;
         const data = await res.json();
         if (data && Array.isArray(data.models)) {
+          // Ignore stale GET if a local mutation ran while this fetch was in flight
+          if (!force && (mutationInFlightRef.current > 0 || catalogVersionRef.current !== versionAtStart)) {
+            return;
+          }
           const hydrated = hydrateCatalogImages(data.models);
           setModels(hydrated);
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(hydrated));
-          } catch (e) {
-            console.warn('Failed to cache models in localStorage:', e);
-          }
+          saveCatalogToLocalStorage(hydrated);
         }
       }
     } catch (err) {
@@ -102,32 +202,86 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    refreshCatalog();
   }, []);
 
-  // Save models to both localStorage and backend
-  const persistModels = async (updatedList: EVModel[]): Promise<boolean> => {
+  useEffect(() => {
+    void refreshCatalog(true);
+
+    // Revalidate on window focus
+    const handleFocus = () => {
+      void refreshCatalog(false);
+    };
+    window.addEventListener('focus', handleFocus);
+
+    // Cross-tab storage updates
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) {
+            setModels(hydrateCatalogImages(parsed));
+          }
+        } catch (err) {
+          console.warn('Storage sync parse failed:', err);
+        }
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
+    // Background auto-refresh polling (every 15 seconds) so external sync or admin uploads appear everywhere
+    const pollInterval = setInterval(() => {
+      void refreshCatalog(false);
+    }, 15000);
+
+    return () => {
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('storage', handleStorage);
+      clearInterval(pollInterval);
+    };
+  }, [refreshCatalog]);
+
+  // Save models to both localStorage and backend, strictly verifying persistence
+  const persistModels = async (
+    updatedList: EVModel[],
+    previousList: EVModel[]
+  ): Promise<{ success: boolean; error?: string }> => {
     setModels(updatedList);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
-    } catch (e) {
-      console.warn('Failed to save models to localStorage:', e);
-    }
+    saveCatalogToLocalStorage(updatedList);
 
     try {
-      await fetch('/api/admin/catalog/save', {
+      const res = await adminFetch('/api/admin/catalog/save', {
         method: 'POST',
-        headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
-        credentials: 'include',
-        body: JSON.stringify({ models: updatedList })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ models: updatedList }),
       });
-      return true;
-    } catch (e) {
-      console.warn('Backend save failed, saved in client storage:', e);
-      return true;
+
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok) {
+        if (contentType.includes('application/json')) {
+          const data = await res.json().catch(() => null);
+          if (data && Array.isArray(data.models)) {
+            const hydrated = hydrateCatalogImages(data.models);
+            setModels(hydrated);
+            saveCatalogToLocalStorage(hydrated);
+          }
+        }
+        return { success: true };
+      }
+
+      // If static hosting without backend API (HTML 404), keep localStorage copy
+      if (res.status === 404 && !contentType.includes('application/json')) {
+        return { success: true };
+      }
+
+      const errorMsg = await extractBackendError(res, 'Failed to save catalog to server');
+      setModels(previousList);
+      saveCatalogToLocalStorage(previousList);
+      return { success: false, error: errorMsg };
+    } catch (e: any) {
+      const errorMsg = e?.message || 'Network error while saving catalog to server.';
+      setModels(previousList);
+      saveCatalogToLocalStorage(previousList);
+      return { success: false, error: errorMsg };
     }
   };
 
@@ -136,75 +290,103 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     newModels: EVModel[],
     mode: 'replace' | 'append',
     targetBrand?: string
-  ): Promise<{ success: boolean; count: number }> => {
+  ): Promise<{ success: boolean; count: number; error?: string }> => {
     if (!newModels || newModels.length === 0) {
-      return { success: false, count: 0 };
+      return { success: false, count: 0, error: 'No valid models to import.' };
     }
 
+    const previousList = modelsRef.current || [];
     let updatedList: EVModel[] = [];
 
     if (mode === 'replace') {
       const brandToReplace = normalizeBrandName(targetBrand || newModels[0]?.brand || '').toLowerCase().trim();
       if (brandToReplace && brandToReplace !== 'custom ev') {
         // Filter out all models belonging to this brand (normalized for variants like Crown vs Crown Electric)
-        const remaining = (models || []).filter(
+        const remaining = previousList.filter(
           m => normalizeBrandName(m?.brand || '').toLowerCase().trim() !== brandToReplace
         );
         updatedList = [...remaining, ...newModels];
       } else {
-        updatedList = [...(models || []), ...newModels];
+        updatedList = [...previousList, ...newModels];
       }
     } else {
       // Append mode: update if matching id exists, otherwise append
       const existingIds = new Set(newModels.map(m => m?.id).filter(Boolean));
-      const remaining = (models || []).filter(m => m && !existingIds.has(m.id));
+      const remaining = previousList.filter(m => m && !existingIds.has(m.id));
       updatedList = [...remaining, ...newModels];
     }
 
-    await persistModels(updatedList);
-    return { success: true, count: newModels.length };
+    beginMutation();
+    try {
+      const result = await persistModels(updatedList, previousList);
+      if (!result.success) {
+        return { success: false, count: 0, error: result.error || 'Failed to persist imported models to server.' };
+      }
+      return { success: true, count: newModels.length };
+    } finally {
+      endMutation();
+    }
   };
 
-  // Update individual product model
+  // Update or add individual product model
   const updateModel = async (updatedModel: EVModel): Promise<{ success: boolean; error?: string }> => {
+    const previousList = modelsRef.current || [];
+    beginMutation();
     try {
-      const index = models.findIndex(m => m.id === updatedModel.id);
+      const index = previousList.findIndex(m => m.id === updatedModel.id);
+      const updatedList = [...previousList];
       if (index === -1) {
-        return { success: false, error: 'Product not found in current catalog' };
+        updatedList.unshift({ ...updatedModel });
+      } else {
+        updatedList[index] = { ...updatedModel };
       }
-      const updatedList = [...models];
-      updatedList[index] = { ...updatedModel };
 
       // Update local state and localStorage immediately
       setModels(updatedList);
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedList));
-      } catch (e) {
-        console.warn('Failed to save models to localStorage:', e);
-      }
+      saveCatalogToLocalStorage(updatedList);
 
       // Sync with backend API
       try {
-        const res = await fetch(`/api/catalog/models/${encodeURIComponent(updatedModel.id)}`, {
+        const res = await adminFetch(`/api/catalog/models/${encodeURIComponent(updatedModel.id)}`, {
           method: 'PUT',
-          headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
-          credentials: 'include',
-          body: JSON.stringify(updatedModel)
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedModel),
         });
 
-        if (!res.ok) {
-          // Fallback to full list save
-          await persistModels(updatedList);
+        if (res.ok) {
+          return { success: true };
         }
-      } catch (apiErr) {
-        console.warn('PUT API failed, falling back to full persist:', apiErr);
-        await persistModels(updatedList);
-      }
 
-      return { success: true };
+        const contentType = res.headers.get('content-type') || '';
+        // If static host without backend API, allow local save
+        if (res.status === 404 && !contentType.includes('application/json')) {
+          return { success: true };
+        }
+
+        // Fallback to full catalog save endpoint
+        const fallbackRes = await persistModels(updatedList, previousList);
+        if (fallbackRes.success) {
+          return { success: true };
+        }
+        return {
+          success: false,
+          error: fallbackRes.error || (await extractBackendError(res, 'Failed to save product changes')),
+        };
+      } catch {
+        const fallbackRes = await persistModels(updatedList, previousList);
+        if (fallbackRes.success) {
+          return { success: true };
+        }
+        return {
+          success: false,
+          error: fallbackRes.error || 'Failed to reach server to save product update.',
+        };
+      }
     } catch (err: any) {
       console.error('Update model failed:', err);
       return { success: false, error: err?.message || 'Failed to update model' };
+    } finally {
+      endMutation();
     }
   };
 
@@ -220,14 +402,13 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
         }
 
         try {
-          const res = await fetch('/api/catalog/upload-image', {
+          const res = await adminFetch('/api/catalog/upload-image', {
             method: 'POST',
-            headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
-            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               dataUrl,
-              filename: file.name
-            })
+              filename: file.name,
+            }),
           });
 
           if (res.ok) {
@@ -239,7 +420,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
           }
           // Server returned non-ok or no url, use dataUrl fallback
           resolve({ success: true, url: dataUrl });
-        } catch (err) {
+        } catch {
           // Fallback to dataUrl in offline/local situations
           resolve({ success: true, url: dataUrl });
         }
@@ -256,92 +437,92 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
   // Delete individual model
   const deleteModel = async (id: string): Promise<boolean> => {
     const targetId = String(id).trim();
-    const updated = (models || []).filter(m => String(m?.id || '').trim() !== targetId);
-    
-    // Immediate state & local storage update
+    const previousList = modelsRef.current || [];
+    const updated = previousList.filter(m => String(m?.id || '').trim() !== targetId);
+
+    beginMutation();
     setModels(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Failed to save models to localStorage:', e);
-    }
+    saveCatalogToLocalStorage(updated);
 
     try {
-      const res = await fetch(`/api/catalog/models/${encodeURIComponent(targetId)}`, {
+      const res = await adminFetch(`/api/catalog/models/${encodeURIComponent(targetId)}`, {
         method: 'DELETE',
-        headers: getAdminAuthHeaders(),
-        credentials: 'include',
       });
-      if (!res.ok) {
-        await persistModels(updated);
+      if (res.ok) {
+        return true;
       }
+      const fallback = await persistModels(updated, previousList);
+      return fallback.success;
     } catch (err) {
       console.warn('Backend DELETE route failed, falling back to full save:', err);
-      await persistModels(updated);
+      const fallback = await persistModels(updated, previousList);
+      return fallback.success;
+    } finally {
+      endMutation();
     }
-    return true;
   };
 
   // Delete entire brand fleet
   const deleteBrand = async (brandName: string): Promise<boolean> => {
     const cleanBrand = String(brandName || '').toLowerCase().trim();
     const cleanNorm = normalizeBrandName(cleanBrand).toLowerCase().trim();
-    const updated = (models || []).filter(m => {
+    const previousList = modelsRef.current || [];
+    const updated = previousList.filter(m => {
       const b = (m?.brand || '').toLowerCase().trim();
       return b !== cleanBrand && normalizeBrandName(b).toLowerCase().trim() !== cleanNorm;
     });
-    
-    // Immediate state & local storage update
+
+    beginMutation();
     setModels(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch (e) {
-      console.warn('Failed to save models to localStorage:', e);
-    }
+    saveCatalogToLocalStorage(updated);
 
     try {
-      const res = await fetch(`/api/catalog/brands/${encodeURIComponent(brandName.trim())}`, {
+      const res = await adminFetch(`/api/catalog/brands/${encodeURIComponent(brandName.trim())}`, {
         method: 'DELETE',
-        headers: getAdminAuthHeaders(),
-        credentials: 'include',
       });
-      if (!res.ok) {
-        await persistModels(updated);
+      if (res.ok) {
+        return true;
       }
+      const fallback = await persistModels(updated, previousList);
+      return fallback.success;
     } catch (err) {
       console.warn('Backend DELETE brand route failed, falling back to full save:', err);
-      await persistModels(updated);
+      const fallback = await persistModels(updated, previousList);
+      return fallback.success;
+    } finally {
+      endMutation();
     }
-    return true;
   };
 
   // Delete ALL brand fleets / clear catalog
   const deleteAllBrands = async (): Promise<boolean> => {
+    const previousList = modelsRef.current || [];
+    beginMutation();
     setModels([]);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
-    } catch (e) {
-      console.warn('Failed to clear localStorage:', e);
-    }
+    saveCatalogToLocalStorage([]);
 
     try {
-      const res = await fetch('/api/catalog/clear', {
+      const res = await adminFetch('/api/catalog/clear', {
         method: 'DELETE',
-        headers: getAdminAuthHeaders(),
-        credentials: 'include',
       });
-      if (!res.ok) {
-        await persistModels([]);
+      if (res.ok) {
+        return true;
       }
+      const fallback = await persistModels([], previousList);
+      return fallback.success;
     } catch (err) {
       console.warn('Backend clear route failed, falling back to full save:', err);
-      await persistModels([]);
+      const fallback = await persistModels([], previousList);
+      return fallback.success;
+    } finally {
+      endMutation();
     }
-    return true;
   };
 
   // Reset to default baseline EV_MODELS
   const resetToDefault = async (): Promise<boolean> => {
+    const previousList = modelsRef.current || [];
+    beginMutation();
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (e) {
@@ -349,15 +530,27 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
     setModels(EV_MODELS);
     try {
-      await fetch('/api/admin/catalog/reset', {
+      const res = await adminFetch('/api/admin/catalog/reset', {
         method: 'POST',
-        headers: getAdminAuthHeaders(),
-        credentials: 'include',
       });
+      if (res.ok) {
+        return true;
+      }
+      const contentType = res.headers.get('content-type') || '';
+      if (res.status === 404 && !contentType.includes('application/json')) {
+        return true;
+      }
+      setModels(previousList);
+      saveCatalogToLocalStorage(previousList);
+      return false;
     } catch (e) {
       console.warn('Backend reset failed:', e);
+      setModels(previousList);
+      saveCatalogToLocalStorage(previousList);
+      return false;
+    } finally {
+      endMutation();
     }
-    return true;
   };
 
   // Export current catalog to downloadable CSV

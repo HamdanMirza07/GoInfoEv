@@ -1,19 +1,36 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
+import { useCatalog } from '../context/CatalogContext';
 import { Calculator, Clock, Leaf, DollarSign, ArrowRight } from 'lucide-react';
+import { ReportExportActions } from './ReportExportActions';
+import {
+  SavingsReportData,
+  buildSavingsPdfDoc,
+  buildSavingsShareText,
+} from '../utils/pdfReports';
 
 interface SavingsCalculatorProps {
   initialModelId?: string;
 }
 
 export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({ initialModelId }) => {
+  const { models: catalogModels } = useCatalog();
+  const availableModels = catalogModels.length > 0 ? catalogModels : EV_MODELS;
+
   const [selectedModel, setSelectedModel] = useState<EVModel>(() => {
     if (initialModelId) {
-      const found = EV_MODELS.find(m => m.id === initialModelId);
+      const found = availableModels.find(m => m.id === initialModelId);
       if (found) return found;
     }
-    return EV_MODELS[0];
+    return availableModels[0];
   });
+
+  useEffect(() => {
+    if (initialModelId) {
+      const found = availableModels.find(m => m.id === initialModelId);
+      if (found) setSelectedModel(found);
+    }
+  }, [initialModelId, availableModels]);
 
   const [monthlyKm, setMonthlyKm] = useState(1500);
   const [petrolPrice, setPetrolPrice] = useState(280); // PKR/L
@@ -80,6 +97,36 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({ initialMod
   const co2SavedYearly = monthlyLiters * 12 * 2.31;
   const treesEquivalent = Math.ceil(co2SavedYearly / 21);
 
+  const reportData: SavingsReportData = {
+    model: selectedModel,
+    monthlyKm,
+    petrolPrice,
+    petrolAvg,
+    pMaint,
+    eMaint,
+    elecRate,
+    chargerEff,
+    rangeAccuracy,
+    monthlyLiters,
+    petrolFuelCost,
+    totalPetrolMonthly,
+    unitsToFull,
+    costToFull,
+    avgRefRange,
+    realWorldRange,
+    evChargingCostMonthly,
+    totalEvMonthly,
+    monthlySavings,
+    yearlySavings,
+    breakevenMode,
+    petrolBikePrice,
+    evPrice,
+    targetAmount,
+    breakevenMonths,
+    co2SavedYearly,
+    treesEquivalent,
+  };
+
   return (
     <div className="space-y-8 pb-16 font-sans">
       
@@ -88,7 +135,7 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({ initialMod
         <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-[#16A36A]/12 blur-3xl pointer-events-none"></div>
         <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-[#F0B429]/12 blur-3xl pointer-events-none"></div>
 
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white text-[#071B2B] border border-slate-200 text-xs font-bold mb-3 shadow-2xs">
               <Calculator className="w-3.5 h-3.5 text-[#16A36A]" />
@@ -101,6 +148,13 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({ initialMod
               Compare petrol expenses against EV charging costs. Calculate your monthly fuel savings and investment breakeven timeline.
             </p>
           </div>
+
+          <ReportExportActions
+            reportTitle={`EV Savings Report — ${getFullName(selectedModel)}`}
+            buildPdf={() => buildSavingsPdfDoc(reportData)}
+            getShareText={() => buildSavingsShareText(reportData)}
+            variant="emerald"
+          />
         </div>
       </div>
 
@@ -179,12 +233,12 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({ initialMod
             <select
               value={selectedModel.id}
               onChange={(e) => {
-                const found = EV_MODELS.find(m => m.id === e.target.value);
+                const found = availableModels.find(m => m.id === e.target.value);
                 if (found) setSelectedModel(found);
               }}
               className="w-full p-3.5 bg-white border border-slate-300 rounded-2xl font-bold text-[#071B2B] outline-none focus:border-[#16A36A] shadow-2xs text-xs"
             >
-              {EV_MODELS.map(m => (
+              {availableModels.map(m => (
                 <option key={m.id} value={m.id}>
                   {m.brand} - {m.model} {m.variant ? `(${m.variant}) ` : ''}({formatPKR(m.price)})
                 </option>
@@ -399,6 +453,24 @@ export const SavingsCalculator: React.FC<SavingsCalculatorProps> = ({ initialMod
                 {Math.round(co2SavedYearly).toLocaleString('en-PK')} kg CO2 saved yearly (~{treesEquivalent} trees equivalent).
               </span>
             </div>
+          </div>
+
+          {/* Export / Share Results Card */}
+          <div className="bg-[#F5F8F6] border border-slate-200/90 rounded-3xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="text-xs font-black uppercase tracking-wider text-[#071B2B]">
+                Save or Share Report
+              </h3>
+              <p className="text-[11px] text-slate-600 mt-0.5">
+                Export a formatted PDF breakdown of your savings &amp; ROI timeline.
+              </p>
+            </div>
+            <ReportExportActions
+              reportTitle={`EV Savings Report — ${getFullName(selectedModel)}`}
+              buildPdf={() => buildSavingsPdfDoc(reportData)}
+              getShareText={() => buildSavingsShareText(reportData)}
+              variant="emerald"
+            />
           </div>
 
         </div>

@@ -282,6 +282,11 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
         setTimeout(() => {
           onClose();
         }, 1200);
+      } else {
+        setStatusMessage({
+          type: 'error',
+          text: res.error || 'Failed to save converted products to server.'
+        });
       }
     } catch (err: any) {
       setStatusMessage({

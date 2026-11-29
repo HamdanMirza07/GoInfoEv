@@ -232,8 +232,16 @@ export const AdminDashboard: React.FC = () => {
       }
     };
     verifySession();
+    const handleUnauthorized = () => {
+      if (!active) return;
+      clearAdminToken();
+      setIsAuthenticated(false);
+      setPinError('Your admin session expired. Please sign in again to save changes.');
+    };
+    window.addEventListener('goinfoev-admin-unauthorized', handleUnauthorized);
     return () => {
       active = false;
+      window.removeEventListener('goinfoev-admin-unauthorized', handleUnauthorized);
     };
   }, []);
 
