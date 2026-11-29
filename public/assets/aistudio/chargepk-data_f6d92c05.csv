@@ -1,0 +1,189 @@
+station_name,operator,city,address_location,latitude,longitude,charger_type,power_kw,connectors,status,price_pkr_per_kwh,source_url
+Abdul Hakeem – M3 Toll Plaza,Private,Abdul Hakeem,"M3 Motorway Toll Plaza, Abdul Hakeem",30.561563,72.080819,DC,120,CCS2,operational,170,https://chargepk.com/charger-map.html
+Suraj EV Charging Station,,Abdul Hakeem,H36M+F34 Jaladiagarh,30.560556,72.085823,DC,120,CCS2,operational,90,https://chargepk.com/charger-map.html
+Bahawalnagar Private Raza Home AC Charger,,Bahawalnagar,"Wukal Colony, Near MC Girls High School, Bahawalnagar",29.995449,73.245937,AC,7,Type 2,operational,90,https://chargepk.com/charger-map.html
+Sona Chandi EV Charger,,Bahawalpur,"Near Azam Chowk, Old Bypass",29.381492,71.628218,DC,30,CCS2,operational,100,https://chargepk.com/charger-map.html
+Balakot EV Hub,Solar Powered,Balakot,Near Shell Pump,34.544618,73.348936,AC,7,Type 2; Socket,operational,120,https://chargepk.com/charger-map.html
+Pine View Hotel & Restaurant,Pine View Hotel,Balakot,"Tarrana, Balakot",34.500064,73.352363,AC,7,Type 2; Socket,operational,120,https://chargepk.com/charger-map.html
+Malik Petroleum – Balkasar (M-2),Malik Petroleum,Balkasar,"11 km from Balkasar Interchange, M-2",32.943838,72.566568,AC,7,Type 2,operational,,https://chargepk.com/charger-map.html
+PSO Bhera North Bound,,Bhera,"FV3P+GCP, Lahore - Islamabad Mtwy, Bhera, 40540, Pakistan",32.454615,72.885684,DC,180,CCS2,operational,150,https://chargepk.com/charger-map.html
+Bhera Service Area (M-2) South Bound,,Bhera,"M-2 Motorway, Bhera",32.454522,72.88813,DC,120,CCS2,operational,150,https://chargepk.com/charger-map.html
+Chan EV Charging Station Bhera,,Bhera,"FV7M+6HW Interchange, Bhera, Pakistan",32.462802,72.883053,DC,120,CCS2; CHAdeMO,operational,120,https://chargepk.com/charger-map.html
+"A-Charge by Dewan Motors, Bhera North Bound",,Bhera,"FV3P+GCP, Lahore - Islamabad Mtwy, Bhera, 40540, Pakistan",32.453581,72.885863,DC,,CCS2,operational,150,https://chargepk.com/charger-map.html
+Bhurban AC Charger,Residential,Bhurban,Behind Kundan Bazar Bhurban,33.968211,73.462012,AC,7,Type 2,operational,150,https://chargepk.com/charger-map.html
+CNG Station Chakri – North Bound (M-2),Private Operator,Chakri,"M-2 Motorway, Chakri Service Area",33.321713,72.78327,DC,360,CCS2,operational,130,https://chargepk.com/charger-map.html
+BYD Home Charger Chiniot,,Chiniot,"6km Faisalabad Road, Near Green Marque",31.66958,73.011378,AC,7,Type 2,operational,120,https://chargepk.com/charger-map.html
+Thal Rice Mill – Chowk Azam,Private Operator,Chowk Azam,"Chowk Azam, Layyah District",30.988339,71.2165,DC,60,CCS2,operational,70,https://chargepk.com/charger-map.html
+Shell Indus Filling Station,,Dadu,"Indus, Main Indus Highway, Highway",26.765108,67.763262,DC,30,CCS2,operational,,https://chargepk.com/charger-map.html
+Shell Star Filling Station,,Dadu,PQ62+G96,26.711293,67.7511,DC,30,CCS2,operational,110,https://chargepk.com/charger-map.html
+Din Mahar EV Charger,,Daharki,8 No Din Muhammad Mahar,27.893773,69.755148,AC,7,Type 2,operational,,https://chargepk.com/charger-map.html
+Shakir Petroleum Service EV Charger,,Depalpur,"Rizvi Chowk, Depalpur-Kasur Road",30.677014,73.671484,AC,7,Type 2,operational,,https://chargepk.com/charger-map.html
+Mall of Faisalabad EV Charger,,Faisalabad,"Chak 208 Rd, Zia Colony Nasar Ullah Khan Town",31.438182,73.137998,DC,160,CCS2,operational,80,https://chargepk.com/charger-map.html
+Civic EV Charging Station,,Faisalabad,"Lahore - Sheikhupura - Faisalabad Rd, Opposite Paradise Valley, Near Gatt Wala Pull, Civic Center",31.466882,73.19027,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+PSO Rehmat EV Charger,,Faisalabad,"Chen One Rd, off at PSO, D Ground Block B People's Colony No 1",31.409864,73.108353,DC,120,CCS2,operational,120,https://chargepk.com/charger-map.html
+Punjab Filling EV Charger,,Faisalabad,"94R9+RGR, Rachna Town",31.392072,73.118485,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Shell Recharge – Lyallpur Galleria,,Faisalabad,Near Lyallpur Galleria Mall,31.439873,73.134405,DC,120,CCS2; CHAdeMO,operational,160,https://chargepk.com/charger-map.html
+Total Al Quraish Filling Station,,Faisalabad,"Total Parco Petrol Pump, Expressway, FIEDMC",31.648098,73.224271,DC,120,CCS2; Type 2,operational,110,https://chargepk.com/charger-map.html
+Bin Rashid AC Charger,,Faisalabad,"Park 4, Ayesha Block, Abdullah Gardens",31.444649,73.174552,AC,7,Type 2,operational,110,https://chargepk.com/charger-map.html
+JSE Home AC Charger,,Faisalabad,"JSE House, 194-A, People's Colony 1",31.414473,73.104019,AC,7,Type 2,operational,50,https://chargepk.com/charger-map.html
+Zainab Engineering EV Station,,Faisalabad,"2-KM Jhang Road, near Gulfishan Morr, Opposite Opal One, Gulfishan Colony, Faisalabad, Pakistan",31.405192,73.04389,AC,7,CCS2; GB/T,operational,120,https://chargepk.com/charger-map.html
+Centre Point Hotel – M-4 Gojra,Centre Point Hotel,Gojra,"M-4 Motorway, outside Gojra Toll Plaza",31.162704,72.642972,AC,7,Type 2,operational,140,https://chargepk.com/charger-map.html
+Suzuki Gujar Khan Motors,,Gujar Khan,"Main G.T. Rd, near Majeed Morh",33.286684,73.278696,DC,30,CCS2,operational,125,https://chargepk.com/charger-map.html
+Attock Petrol – Sialkot Bypass,Attock Petroleum,Gujranwala,"Attock Pump, Jinnah Road, Sialkot Bypass",32.179954,74.226111,DC,80,CCS2; GB; T,operational,125,https://chargepk.com/charger-map.html
+BYD Charger Gujranwala,,Gujranwala,"Tariq Colony, Mughal Street",32.211615,74.165202,AC,7,Type 2,operational,90,https://chargepk.com/charger-map.html
+Hyundai Gujrat Electric Charger,,Gujrat,"Gujrat Bypass, opposite Murarian Shareef",32.574072,74.042546,DC,60,CCS2,operational,120,https://chargepk.com/charger-map.html
+Haval BAIC Kaira Motors,Kaira Motors,Gujrat,"GT Rd, opposite Pace Shopping Mall",32.58614,74.053001,DC,,CCS2,operational,180,https://chargepk.com/charger-map.html
+Hubco Green Limited - Attock Petroleum Hakla (North Bound),,Hakla,607 Street 13G,33.62573,72.847828,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Hubco Green Limited - Attock Petroleum Hakla (South Bound),,Hakla,Islamabad-Peshawar Motorway,33.631973,72.841835,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Harro Rest Area – North Bound,NHA EV Network,Harro,"M-1 Motorway, Harro Rest Area",33.834593,72.624802,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Harro Rest Area – South Bound,NHA EV Network,Harro,"M-1 Motorway, Harro Rest Area",33.834788,72.626251,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO Al Falah,,Hyderabad,"Hyderabad Bypass, Bhittai Town Gate",25.416212,68.338941,DC,60,CCS2,operational,150,https://chargepk.com/charger-map.html
+Attock Petrol – New Blue Area,,Islamabad,"M2WJ+96C New Blue Area, G 9/3 G-9",33.695789,73.030963,DC,180,CCS2,operational,110,https://chargepk.com/charger-map.html
+EV Charging Station – Blue Area,Private Operator,Islamabad,"Attock Petroleum, Jinnah Avenue",33.716727,73.067821,DC,180,CCS2,operational,110,https://chargepk.com/charger-map.html
+Islamabad Club EV Station,Islamabad Club,Islamabad,"Islamabad Club, Murree Road",33.706161,73.105698,DC,150,CCS2,operational,100,https://chargepk.com/charger-map.html
+PSO Neon Filling Station G-13/1,,Islamabad,"St 101, G-13/1",33.640397,72.959854,DC,150,CCS2,operational,120,https://chargepk.com/charger-map.html
+Elite Charging Station (G-6/4 Aramco),Elite Charging,Islamabad,"G-6/4, Aramco",33.714876,73.097112,DC,120,CCS2; CHAdeMO,operational,125,https://chargepk.com/charger-map.html
+Go Green Avenue i-9/3,Go Green Avenue,Islamabad,"I-9/3, Islamabad",33.663036,73.057141,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Mall VIII - Mumtaz City,,Islamabad,"Plot #8, Mumtaz City",33.582071,72.854096,DC,120,CCS2,operational,120,https://chargepk.com/charger-map.html
+Tesla Mumtaz City EV Charger,,Islamabad,"Tesla Arcade, Fatima Jinnah Rd, Mumtaz City",33.586453,72.859142,DC,120,CCS2; CHAdeMO,operational,110,https://chargepk.com/charger-map.html
+EV Charging Station – Centaurus Mall,Private Operator,Islamabad,"Centaurus Mall, Basement Parking",33.708108,73.050171,DC,60,CCS2,operational,115,https://chargepk.com/charger-map.html
+EV Charging Station – I-10/3 Tesla Industries,Tesla Industries,Islamabad,"I-10/3, Tesla Industries",33.654373,73.036221,DC,60,CCS2,operational,125,https://chargepk.com/charger-map.html
+Hubco Green Limited - Attock Petrol Pump F11 Markaz,,Islamabad,"Hilal Rd, F-11 Markaz",33.685294,72.985694,DC,60,CCS2,operational,110,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO Marwat,,Islamabad,"Rehman Baba Rd, I-8/3 I 8 Markaz I-8",33.668077,73.077167,DC,60,CCS2,operational,120,https://chargepk.com/charger-map.html
+Hubco Green Limited - ZETA 1 Mall,,Islamabad,"Main G.T. Rd, opposite DHA 2, Zaraj Housing Society Sector A",33.519748,73.15844,DC,30,CCS2,operational,130,https://chargepk.com/charger-map.html
+Go Green Avenue – Centaurus Mall B2,Go Green Avenue,Islamabad,"Centaurus Mall, basement parking B2",33.707578,73.049354,DC,,CCS2,operational,110,https://chargepk.com/charger-map.html
+Haval Experience I-9/3,Haval,Islamabad,"Plot 295-296, I-9/3",33.662623,73.057329,DC,,CCS2,operational,110,https://chargepk.com/charger-map.html
+F-8/3 Islamabad Home Charger,,Islamabad,"H#8A, St 4, F-8/3",33.717121,73.040205,AC,22,Type 2,operational,110,https://chargepk.com/charger-map.html
+Landmark III EV Charging Station,,Islamabad,"Landmark III Building, Opposite NUST University, Gate No. 6, Main Sirinagar Highway, Sector H13",33.639043,72.984596,AC,22,Type 2,operational,125,https://chargepk.com/charger-map.html
+AC Home Charger,,Islamabad,"Executive Lodge No-10, Street-1A, Executive Lodges, Phase-3, Bahria Town, Islamabad",33.547787,73.11519,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+CITA Home Charger,,Islamabad,"House 158,  Street 10, Block B, Islamabad",33.692184,72.833595,AC,7,Type 2,operational,150,https://chargepk.com/charger-map.html
+D12 Home Charger,,Islamabad,"1267, Street 74, D12/1",33.696226,72.940392,AC,7,Type 2,operational,140,https://chargepk.com/charger-map.html
+G16 Home Charger,,Islamabad,"G-16/4,Islamabad",33.625864,72.916551,AC,7,CCS2,operational,150,https://chargepk.com/charger-map.html
+Awan House EV Charger,,Jhelum,"Islampura, Jhelum",32.949307,73.719893,AC,7,Type 2,operational,80,https://chargepk.com/charger-map.html
+Kallar Kahar Service Area – North Bound,,Kallar Kahar,"M-2 Motorway, Kallar Kahar",32.769336,72.719046,DC,360,CCS2,operational,130,https://chargepk.com/charger-map.html
+Kallar Kahar Service Area – South Bound,NHA EV Network,Kallar Kahar,"M-2 Motorway, Kallar Kahar",32.780789,72.716739,DC,360,CCS2,operational,120,https://chargepk.com/charger-map.html
+EV Station – North Karachi Industrial 12-D,,Karachi,"Sector 12-D, North Karachi Industrial Area",24.969865,67.088587,DC,240,CCS2,operational,80,https://chargepk.com/charger-map.html
+Shell Recharge – DHA Phase 5,Shell Pakistan,Karachi,DHA Phase 5,24.817789,67.065564,DC,180,CCS2,operational,105,https://chargepk.com/charger-map.html
+Bismillah CNG EV Charging Station,,Karachi,"Sector 23 Korangi, Karachi, Pakistan",24.837651,67.120244,DC,160,CCS2,operational,110,https://chargepk.com/charger-map.html
+GO Petroleum – Libra Autos,GO Petroleum,Karachi,Civil Lines,24.853878,67.026828,DC,160,CCS2,operational,110,https://chargepk.com/charger-map.html
+Bilal Petroleum EV Charger,,Karachi,"X6P5+CVC, Karachi - Hyderabad Motorway, Malir Cantonment, Karachi, Pakistan",24.986182,67.209193,DC,150,CCS2,operational,109,https://chargepk.com/charger-map.html
+Caltex EV Charger Karachi,,Karachi,"E, VXVQ+F9F, 32B, Sindh Industrial Trading Estate",24.89369,66.988414,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO Q-Star,,Karachi,"Q Star, Main Korangi Rd, opposite CSD, D.H.A. Phase 1 Karachi Cantonment",24.852994,67.052726,DC,60,CCS2,operational,120,https://chargepk.com/charger-map.html
+Inverex Showroom,Inverex,Karachi,"Main Shahrah-e-Faisal, near EOBI House",24.867891,67.085273,DC,60,CCS2,operational,115,https://chargepk.com/charger-map.html
+Shell Recharge - Askari 4,,Karachi,"Gulistan-e-Johar, Rashid Minhas Rd, next to McDonalds",24.900389,67.116811,DC,50,CCS2,operational,101,https://chargepk.com/charger-map.html
+Shell Recharge - Karachi Hyderabad Motorway M9,,Karachi,"Shell Station, near Karachi Toll Plaza, M-9",24.985531,67.215646,DC,50,CCS2; CHAdeMO,operational,109,https://chargepk.com/charger-map.html
+"Shell Recharge – Creek Vista, DHA Phase 8",,Karachi,"Shell Creek Vista, DHA Phase 8",24.778379,67.087767,DC,50,CCS2; CHAdeMO,operational,105,https://chargepk.com/charger-map.html
+GWM Society - Khalid Bin Waleed,,Karachi,"Plot # 154–A, 154D Block 2 P.E.C.H.S, Khalid Bin Waleed Road",24.872838,67.055608,DC,40,CCS2,operational,125,https://chargepk.com/charger-map.html
+EV Charging – Metro Safari Store,,Karachi,Metro Safari Store,24.921482,67.105964,DC,30,CCS2,operational,130,https://chargepk.com/charger-map.html
+Haval Flagship Motors Karachi,,Karachi,"3, Sector 27 Landhi Town, Karachi, Pakistan",24.843669,67.147233,DC,30,CCS2,operational,110,https://chargepk.com/charger-map.html
+Hubco Green Limited - Ocean Mall,,Karachi,"3 Road, Askari 2 Block 9 Cantonment",24.823823,67.032966,DC,30,CCS2,operational,130,https://chargepk.com/charger-map.html
+Dolmen Mall – Clifton,Dolmen Mall,Karachi,"Dolmen Mall, Clifton",24.802132,67.030019,AC,22,Type 2,operational,,https://chargepk.com/charger-map.html
+Bufferzone 15-A5 Home Charger,,Karachi,A96 Sector 15-A/5 Bufferzone,24.951135,67.065849,AC,7,Type 2,operational,55,https://chargepk.com/charger-map.html
+DOHS Phase 1 EV Charger,,Karachi,"House No. 713, St.4, Phase 1, Malir Cantt, Karachi.",24.957058,67.18674,AC,7,Type 2,operational,120,https://chargepk.com/charger-map.html
+Hascol Pump (BMW Destination),BMW Destination,Karachi,Shahrah-e-Faisal,24.882788,67.114068,AC,7,Type 2,operational,150,https://chargepk.com/charger-map.html
+KDA Scheme Home Charger,,Karachi,"A-10, KDA Scheme No 1, Amir Khusro Road",24.885607,67.084596,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Saadi Town Home Charger,,Karachi,"Block 5, Saadi Town",24.968723,67.175929,AC,7,Type 2,operational,65,https://chargepk.com/charger-map.html
+Urban Energy,,Karachi,Edhi Shopping Complex X20 Malir Cantt,24.930431,67.203699,AC,7,Type 2,operational,130,https://chargepk.com/charger-map.html
+Bahria Paradise EV Charging,,Karachi,"Villa No.17, Street 24, Bahria Paradise",25.052311,67.352767,AC,3.5,Type 2,operational,125,https://chargepk.com/charger-map.html
+SDH405 Home Charger,,Karachi,"SDH 405 Street 23, Falcon Complex, New Malir",24.948406,67.178999,AC,2.8,Type 2,operational,70,https://chargepk.com/charger-map.html
+MK Home Charger,,Karor Lal Esan,"Lalazar Colony Ward No 5, Near Zeeshan School",31.222057,70.954231,AC,7,Type 2,operational,90,https://chargepk.com/charger-map.html
+Hassan Shareef Home Charger,,Karor Lal Esan,"Hassan Shareef Indus, Karor-Fatehpur Road",31.203624,71.070816,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Aziz Light & Solar EV Charger,,Khairpur,"Main Bypass, Shah Hussain, Pakistan",27.537515,68.717506,DC,60,CCS2,operational,90,https://chargepk.com/charger-map.html
+AL-Ghani Petroleum 1 (North Bound),,Kharian,"Chak Pirana, Kharian",32.750321,73.914043,AC,7,Type 2,operational,120,https://chargepk.com/charger-map.html
+AL-Ghani Petroleum 2 (South Bound),,Kharian,Chak Pirana Kharian,32.749066,73.916157,AC,7,Type 2,operational,120,https://chargepk.com/charger-map.html
+Rashid Petroleum Services,,Khawaja Arif,F3C3+6J,30.470414,73.05389,AC,7,Type 2,operational,90,https://chargepk.com/charger-map.html
+Shell Amanat & Hassan Zahid,,Khurrianwala,G73C+J97,31.50403,73.270935,DC,30,CCS2,operational,100,https://chargepk.com/charger-map.html
+Vital-Canal Filling Station,Vital,Lahore,"Mohlanwal Rd, near Doctors Society",31.461436,74.230892,DC,240,CCS2,operational,80,https://chargepk.com/charger-map.html
+EURO Express 18,EURO Express,Lahore,"Euro Pump, Bedian Road (near Askari 11 Gate)",31.461863,74.436637,DC,180,CCS2; CHAdeMO; CCS1; Tesla,operational,100,https://chargepk.com/charger-map.html
+Mall of Lahore,Go Green Avenue,Lahore,"172 Tufail Rd, Cantt",31.529297,74.378724,DC,180,CCS2,operational,120,https://chargepk.com/charger-map.html
+OTO EV Charger,,Lahore,"Lahore – Kasur Rd, Old Kahna",31.353953,74.372846,DC,180,CCS2,operational,100,https://chargepk.com/charger-map.html
+Shell Recharge – Ghazi Road,,Lahore,"FCV9+Q68, Ghazi Rd, Sector S DHA Phase 2, Lahore, Pakistan",31.494481,74.418061,DC,180,CCS2; CHAdeMO; Tesla,operational,90,https://chargepk.com/charger-map.html
+Shell Recharge – Shami Road,,Lahore,"Shell Station, Lahore Cantt",31.521259,74.36825,DC,180,CCS2,operational,105,https://chargepk.com/charger-map.html
+BYD Pine Avenue,,Lahore,"BYD, Pine Avenue, Near Valencia Town",31.413704,74.249997,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Go Green Avenue - Hascol DHA Phase 2,,Lahore,"Khayaban-e-Jinnah, Sector U, DHA Phase 2",31.474921,74.404004,DC,120,CCS2,operational,105,https://chargepk.com/charger-map.html
+Go Green Avenue - Packages Mall,,Lahore,"Packages Mall, Walton Road",31.471738,74.35604,DC,120,CCS2; CHAdeMO; CCS1; GB; T,operational,120,https://chargepk.com/charger-map.html
+Hubco Green Limited - PGL Jasmine,,Lahore,"Plot#22, B1-C MM Alam Road Gulberg III",31.505681,74.349116,DC,120,CCS2,operational,120,https://chargepk.com/charger-map.html
+Shell Recharge - Al Hamra,,Lahore,"F733+5WC, Al Hamra Town",31.452958,74.255035,DC,120,CCS2,operational,100,https://chargepk.com/charger-map.html
+Smart Solar EV Charger,,Lahore,"Smart Solar 497 - A block , Revenue Employees Coperative Housing Society, Johar Town, Near Hockey Stadium and LDA Offices",31.456541,74.280034,DC,120,CCS2,operational,100,https://chargepk.com/charger-map.html
+Total Wash Iqbal Filling Station,,Lahore,"Plot # 22, B1-C MM Alam Rd, Block C3,  Gulberg III",31.505434,74.349281,DC,120,CCS2,operational,120,https://chargepk.com/charger-map.html
+Aramco EV Charger,,Lahore,"Sher Ali Rd, opposite Expo Center, Johar Town",31.460062,74.261068,DC,60,CCS2,operational,110,https://chargepk.com/charger-map.html
+EV Charging Station – Metro Thokar,Private Operator,Lahore,Metro Thokar,31.467178,74.235359,DC,60,CCS2; CHAdeMO; Type 2,operational,100,https://chargepk.com/charger-map.html
+EV Charging Station – PSO Girja Chowk,PSO,Lahore,"Girja Chowk, PSO",31.522239,74.379727,DC,60,CCS2; CHAdeMO,operational,90,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO BTL,,Lahore,"Plot No, 103/A Canal Gardens Main Rd, Executive Lodges Sector B Bahria Town",31.384787,74.16887,DC,60,CCS2,operational,120,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO Magic River,,Lahore,"River Ravi Bridge, Lahore - Islamabad Motorway M- 2",31.545743,74.255207,DC,60,CCS2,operational,120,https://chargepk.com/charger-map.html
+Inverex EV Charger,,Lahore,"Plot 801 Faisal, Block C Town",31.468267,74.307014,DC,60,CCS2,operational,120,https://chargepk.com/charger-map.html
+Total Parco EV Charger – Packages Mall,,Lahore,Packages Mall,31.472976,74.355835,DC,50,Type 2; CCS2; CCS1; CHAdeMO,operational,120,https://chargepk.com/charger-map.html
+Dongfeng × Chawla Green Motors,Chawla Green Motors,Lahore,Main Boulevard Gulberg,31.513157,74.341665,DC,30,CCS2,operational,110,https://chargepk.com/charger-map.html
+Go Green Charging – Main Boulevard Gulberg,Go Green Avenue,Lahore,Main Boulevard Gulberg,31.514475,74.342505,DC,20,CCS2,operational,,https://chargepk.com/charger-map.html
+Shah's Home EV Charger,,Lahore,"30/5, Canal View Residency, Sector A, Bahria Town",31.386128,74.167148,AC,21,CCS2; CHAdeMO,operational,70,https://chargepk.com/charger-map.html
+Basilico by Sara - Gulberg,,Lahore,"57-T, Block T Gulberg 2, Lahore, 54000, Pakistan",31.518614,74.354214,AC,11,Type 2,operational,100,https://chargepk.com/charger-map.html
+7kW Home Charger Tech Society,,Lahore,"189B, Tech Society, Lahore",31.486627,74.279287,AC,7,Type 2,operational,110,https://chargepk.com/charger-map.html
+Al Rakeeb Mansion,,Lahore,"Plot 231, 1 St 7, Block F Punjab Cooprative Housing Society Cantt, Lahore, 54000, Pakistan",31.456751,74.365239,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+DHA Phase 4 Home Charger (Free of Cost),,Lahore,"33HH, Phase 4,  DHA",31.458719,74.388622,AC,7,Type 2,operational,,https://chargepk.com/charger-map.html
+GAC Home Charger,,Lahore,"490, Tulip Block, Street 13,  Bahria town",31.369529,74.190171,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Habib House EV Charger (Free of Cost),,Lahore,"Habib House, 27-C, Ch. Zahoor Elahi Road, Gulberg 2",31.522384,74.3365,AC,7,Type 2,operational,,https://chargepk.com/charger-map.html
+Home Charger Shabaz Block,,Lahore,"Shabaz Block, Mustafa Town",31.488664,74.269268,AC,7,Type 2,operational,110,https://chargepk.com/charger-map.html
+National Filling Station AC Charger,,Lahore,GT Road Islam Park Station,31.588407,74.42356,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+OKLA West EVs,OKLA,Lahore,"404-E PIA Main Boulevard, PIA Housing Scheme",31.446802,74.280724,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Premier Inn Grand Gulberg,Premier Inn,Lahore,"33/A Block G, Gulberg III",31.501845,74.34508,AC,7,Type 2,operational,115,https://chargepk.com/charger-map.html
+Tayyab Home EV Charger,,Lahore,"N Block, Sabzazar  Scheme",31.516303,74.257956,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Ibtisam’s Home Charger,,Lahore,"Madina Street, Ahmad Block, Garden Town",31.508345,74.320878,AC,3.3,Type 1; Type 2,operational,120,https://chargepk.com/charger-map.html
+Electric Bike Charging Point,,Lahore,"Main Maulana Shaukat Ali Road , Opposite A1 Society Gate",31.46168,74.322761,AC,2,Type 2,operational,,https://chargepk.com/charger-map.html
+Basilico by Sara – Lake City,,Lahore,"Downtown, Block M2A Lake City",31.369488,74.251188,AC,,Type 2,operational,108,https://chargepk.com/charger-map.html
+"PSO N-95 Alladhand, Dheri",,Landakay,"N95, Landakay, Khyber Pakhtoonkhwa, Pakistan",34.649033,72.090691,DC,90,CCS2,operational,120,https://chargepk.com/charger-map.html
+Green Filling Station (Total Parco) EV Charger,,Mandi Bahauddin,"Sohawa Diloana, Sargodha Rd",32.547138,73.463371,DC,80,CCS2,operational,110,https://chargepk.com/charger-map.html
+Omoda 11kW Charger - Mangla,,Mangla,2nd Avenue Mangla Cantt,33.126367,73.612893,AC,11,Type 2,operational,150,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO New Ali,,Moro,"New Ali Trucking Station PSO, National Highway",26.690475,68.025842,DC,60,CCS2,operational,150,https://chargepk.com/charger-map.html
+Pakistan State Oil (PSO) – Multan,PSO,Multan,Multan,30.1789,71.446023,DC,120,CCS2; CHAdeMO,operational,100,https://chargepk.com/charger-map.html
+PSO DHA Multan,,Multan,"Main Jinnah Ave, DHA Multan",30.293061,71.503605,DC,120,CCS2,operational,120,https://chargepk.com/charger-map.html
+Red Clay F/S Total Parco,,Multan,"2 Nusrat Road, Near S.P, Chowk, Multan Cantonment",30.190666,71.441489,DC,120,CCS2,operational,120,https://chargepk.com/charger-map.html
+Hamsafar II Shell EV Charger,,Multan,Suraj Kund Road,30.166673,71.464568,DC,60,CCS2,operational,115,https://chargepk.com/charger-map.html
+Hubco Green Limited -  PSO Multan Service Area (North Bound),,Multan,Shershah PSO Petrol Pump M5,29.996751,71.386223,DC,60,CCS2,operational,150,https://chargepk.com/charger-map.html
+Hubco Green Limited -  PSO Multan Service Area (South Bound),,Multan,Multan Sukkur Motorway,29.994711,71.387882,DC,60,CCS2,operational,150,https://chargepk.com/charger-map.html
+9 Star Arcade,Private,Multan,"Bosan Road, opposite DHA Gate",30.293859,71.502382,DC,30,CCS2,operational,90,https://chargepk.com/charger-map.html
+Multan Cantt Home Charger,,Multan,48/2 Qasim Road Multan Cantt Multan,30.187288,71.429649,AC,7,Type 2,operational,90,https://chargepk.com/charger-map.html
+The imperial by Grand EV Charger,,Multan,"6GRC+R46, PSIC Employees Housing Scheme",30.242027,71.520277,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Murree EV Charger,Private Operator,Murree,Musiari Link Road,33.891925,73.4033,DC,120,CCS2,operational,125,https://chargepk.com/charger-map.html
+Shangrila hotel & resort,,Murree,"Lawrence College Road, Adjacent to Punjab House، Murree Bypass, Murree, 47150, Pakistan",33.898409,73.378867,AC,7,CCS2,operational,120,https://chargepk.com/charger-map.html
+Pearl-Continental Hotel Bhurban,PC Hotel,Murree,Bhurban,33.956994,73.459142,AC,3,Socket,operational,300,https://chargepk.com/charger-map.html
+Khattak Lodge Murree,Khattak Lodge,Murree,48 Bank Road,33.910092,73.400049,AC,,Socket,operational,,https://chargepk.com/charger-map.html
+Luxus Naran,,Naran,"WM43+W22, bypass, Naran, Pakistan",34.907263,73.652516,AC,7,Type 2,operational,200,https://chargepk.com/charger-map.html
+PSO Petrol Pump – Damthal,PSO,Narowal,"Zafarwal Road, Damthal",32.264111,74.891167,DC,120,CCS2,operational,130,https://chargepk.com/charger-map.html
+Hubco Green Limited - Alpine Hotel & Resort,,Nathia Gali,Alpine Hotel &amp;. Resort,34.074478,73.383251,DC,30,CCS2,operational,150,https://chargepk.com/charger-map.html
+DoubleTree by Hilton Nathiagali,DoubleTree by Hilton,Nathia Gali,"Main Road, Nathia Gali",34.067742,73.400238,DC,30,CCS2,operational,500,https://chargepk.com/charger-map.html
+Hotel Elites NathiaGali,Hotel Elites,Nathia Gali,"Nathia Gali Rd, adjacent MCB Bank",34.070968,73.383495,DC,20,CCS2,operational,130,https://chargepk.com/charger-map.html
+Ali Baba CNG Filling Station,,Nooriabad,"Karachi-Hyderabad Motorway, Nooriabad",25.178756,67.801254,DC,120,CCS2,operational,130,https://chargepk.com/charger-map.html
+Al-Madina CNG Station – M-9 Nooriabad,Al-Madina CNG,Nooriabad,"M-9 Motorway, Nooriabad",25.178509,67.807349,DC,50,CCS2,operational,,https://chargepk.com/charger-map.html
+Hubco Green Limited - Painsra Service Area M-4 (North Bound),,Painsra,"Dandewal (North Bound), Faisalabad - Multan Motorway M-4",31.349438,72.797188,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Hubco Green Limited - Painsra Service Area M-4 (South Bound),,Painsra,"Dandewal (S), Faisalabad - Multan Motorway M-4",31.348719,72.798348,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Moon Charging Station,,Pakpattan,"Malkahans, Near Mozum Chowk, District Pakpattan",30.431239,73.287903,AC,7,Type 2,operational,90,https://chargepk.com/charger-map.html
+PSO Gas Centre 2 EV Charge Hub,PSO,Peshawar,Peshawar Ring Road,34.028729,71.61559,DC,120,CCS2; CHAdeMO,operational,100,https://chargepk.com/charger-map.html
+EV Charging – Peshawar Cantt,,Peshawar,"AH1, Defence Colony",34.010021,71.539201,DC,60,CCS2,operational,140,https://chargepk.com/charger-map.html
+Amin Hotel EV Charger,,Peshawar,"Amin Hotel, GT Rd, Hashtnagri",34.0155,71.582423,AC,7,Type 2,operational,110,https://chargepk.com/charger-map.html
+EV Charging Station – Pindi Bhattian,Private Operator,Pindi Bhattian,Pindi Bhattian,31.934236,73.287455,DC,150,CCS2; CHAdeMO,operational,120,https://chargepk.com/charger-map.html
+Changan Auto Rahim Yar Khan,,Rahim Yar Khan,Shahbaz Pur Road,28.430299,70.239327,DC,30,CCS2,operational,200,https://chargepk.com/charger-map.html
+Rashakai Service Area South (M-1),,Rashakai,"M-1 Motorway, Rashakai service area",34.09222,72.069382,DC,50,CCS2,operational,110,https://chargepk.com/charger-map.html
+Attock Fuel Pump – Old Airport Road,Attock Petroleum,Rawalpindi,Old Airport Road,33.588282,73.074877,DC,180,CCS2,operational,100,https://chargepk.com/charger-map.html
+Go Green Avenue - Giga Mall EV Station,,Rawalpindi,"Giga Mall, DHA Phase 2 (DHA Entrance Side)",33.521111,73.158519,DC,120,CCS2,operational,110,https://chargepk.com/charger-map.html
+Root Charging Point,,Rawalpindi,"House No. 82, St No. 04, Phase No. 5, Bahria Town",33.552812,73.127114,AC,7,Type 2,operational,95,https://chargepk.com/charger-map.html
+SN Home Charger,,Rawalpindi,"H# 75, St 7, Executive Lodges, Bahria Ph3",33.546483,73.116704,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Iqra EV Charging Station,,Sahiwal,Arra Tulla Road,30.684024,73.083974,AC,22,Type 2,operational,140,https://chargepk.com/charger-map.html
+Sun Power Solar EV Charger,,Sahiwal,"M3MF+HPG, Ganj Shakar Colony",30.683863,73.071655,AC,22,Type 2,operational,140,https://chargepk.com/charger-map.html
+Sahiwal Tractor House AC Charger,,Sahiwal,Green Agri Mall,30.636305,73.118392,AC,7,Type 2,operational,,https://chargepk.com/charger-map.html
+Skyline Tower AC & DC Charger Sargodha,,Sargodha,"3P33+2H Sargodha, Pakistan",32.052573,72.703986,DC,20,CCS2; CHAdeMO; CCS1; Type 2,operational,120,https://chargepk.com/charger-map.html
+Eagle City Home Charger,,Sargodha,"2PW3+3C4 Sargodha, Pakistan",32.045009,72.70332,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Mian Home EV Charger,,Sargodha,house #114 National Town  Faislabad road Sargodha,32.04028,72.706022,AC,7,Type 2,operational,90,https://chargepk.com/charger-map.html
+Usmani House EV Charger,,Sargodha,"3M9J+9CJ Sargodha, Pakistan",32.068466,72.681013,AC,7,CCS2,operational,90,https://chargepk.com/charger-map.html
+Cedarwood Hotel and Resort Shogran,Cedarwood Hotel,Shogran,Shogran,34.639924,73.459878,AC,7,Type 2; Socket,operational,150,https://chargepk.com/charger-map.html
+Sial Service Area – North Bound (M-2),NHA EV Network,Sial,"M-2 Motorway, Sial Service Area",31.96847,73.111545,DC,360,CCS2,operational,130,https://chargepk.com/charger-map.html
+Sial Service Area – South Bound (M-2),,Sial,"M-2 Motorway, Sial Service Area",31.971072,73.112682,DC,240,CCS2,operational,120,https://chargepk.com/charger-map.html
+PSO Fuel Station (Khurshid Akbar),,Sialkot,"F8GC+2WG, Sialkot - Wazirabad Dual Carriageway, Sambrial,",32.474882,74.322776,DC,160,CCS2,operational,125,https://chargepk.com/charger-map.html
+JAC Sialkot City Motors 30kW DC Charger,,Sialkot,"Novel More, Near Rajco Factory, Wazirabad Road, Sialkot",32.489925,74.474716,DC,30,CCS2,operational,130,https://chargepk.com/charger-map.html
+Sialkot AC Home Charger,,Sialkot,"Mirza Abdul Rauf Road, Sialkot Cantt, Saddar Bazaar, behind Cantt Police Station",32.509711,74.558119,AC,11,Type 2,operational,130,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO Bedal,,Sukkur,"Saleh Pat Rd, near The Police Post Aliwahn",27.668474,68.929555,DC,60,CCS2,operational,200,https://chargepk.com/charger-map.html
+Tehzeeb EV Charging Point,,Toba Tek Singh,"Tehzeeb Marquee, Main Jhang - Toba Tek Singh Road",31.003437,72.462505,AC,7,Type 2,operational,100,https://chargepk.com/charger-map.html
+Defense VIP Block AC Charger,,Vehari,"House No 761, Defense VIP Block",30.055622,72.373051,AC,7,Type 2,operational,80,https://chargepk.com/charger-map.html
+Kohistan Enclave Home Charger,,Wah,"House # E-358, Kohistan Enclave, Block-E, Street 11",33.768229,72.71373,AC,7,Type 2,operational,90,https://chargepk.com/charger-map.html
+Total Parco F/S River Crossing,,Wazirabad,F3HV+9C,32.477783,74.092787,DC,120,CCS2,operational,120,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO Zahir Pir (North Bound),,Zahir Pir,"Zahir Pir Service Area North, M-5 Sukkur - Multan Motorway",28.922298,70.623084,DC,60,CCS2,operational,200,https://chargepk.com/charger-map.html
+Hubco Green Limited - PSO Zahir Pir (South Bound),,Zahir Pir,Service Area,28.920086,70.623851,DC,60,CCS2,operational,200,https://chargepk.com/charger-map.html

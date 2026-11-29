@@ -22,7 +22,14 @@ import {
   Check
 } from 'lucide-react';
 import { TabType } from './Navbar';
-import { ALL_BLOG_POSTS, BLOG_CATEGORIES, getCategoryCount } from '../data/allBlogPosts';
+import { BLOG_CATEGORIES } from '../data/allBlogPosts';
+import {
+  CONTENT_UPDATED_EVENT,
+  fetchBlogsStateFromServer,
+  mergeBlogsList,
+  readLocalBlogsState,
+  StoredBlogsState,
+} from '../utils/contentStore';
 import { 
   BlogLanguage, 
   BLOG_LANGUAGES, 
@@ -42,6 +49,9 @@ export interface BlogPost {
   relatedTool: TabType;
   relatedToolLabel: string;
   featured?: boolean;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
   content: {
     introduction: string;
     sections: {
@@ -108,8 +118,29 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
     }
   };
 
+  const [blogsState, setBlogsState] = useState<StoredBlogsState>(() => readLocalBlogsState());
+
+  useEffect(() => {
+    let active = true;
+    const syncBlogs = async () => {
+      const next = await fetchBlogsStateFromServer();
+      if (active) setBlogsState(next);
+    };
+    syncBlogs();
+    const onUpdated = () => {
+      syncBlogs();
+    };
+    window.addEventListener(CONTENT_UPDATED_EVENT, onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener(CONTENT_UPDATED_EVENT, onUpdated);
+    };
+  }, []);
+
   const categories = BLOG_CATEGORIES;
-  const articles = ALL_BLOG_POSTS;
+  const articles = useMemo(() => mergeBlogsList(blogsState), [blogsState]);
+  const getCategoryCount = (cat: string) =>
+    cat === 'All' ? articles.length : articles.filter((p) => p.category === cat).length;
   const ui = UI_TRANSLATIONS[selectedLanguage];
   const isUrdu = false;
   const isRoman = selectedLanguage === 'roman';

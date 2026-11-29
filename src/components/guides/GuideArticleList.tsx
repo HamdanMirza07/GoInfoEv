@@ -47,7 +47,7 @@ export const GuideArticleList: React.FC<GuideArticleListProps> = ({
         a.sections.some(
           (s) =>
             s.heading.toLowerCase().includes(q) ||
-            s.content.toLowerCase().includes(q) ||
+            Boolean(s.content?.toLowerCase().includes(q)) ||
             s.bullets?.some((b) => b.toLowerCase().includes(q))
         )
     );

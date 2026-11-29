@@ -19,9 +19,14 @@ import {
   ShieldAlert
 } from 'lucide-react';
 import { TabType, GuideTabType } from './Navbar';
-import { BATTERY_GUIDES } from '../data/batteryGuidesData';
-import { MAINTENANCE_GUIDES } from '../data/maintenanceGuidesData';
 import { GuideArticleList } from './guides/GuideArticleList';
+import {
+  CONTENT_UPDATED_EVENT,
+  fetchGuidesStateFromServer,
+  mergeGuidesList,
+  readLocalGuidesState,
+  StoredGuidesState,
+} from '../utils/contentStore';
 
 interface ContentGuidePageProps {
   onNavigate: (tab: TabType) => void;
@@ -36,6 +41,30 @@ export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<GuideTabType>(initialGuideTab || 'battery');
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
+  const [guidesState, setGuidesState] = useState<StoredGuidesState>(() => readLocalGuidesState());
+
+  useEffect(() => {
+    let active = true;
+    const syncGuides = async () => {
+      const next = await fetchGuidesStateFromServer();
+      if (active) setGuidesState(next);
+    };
+    syncGuides();
+    const onUpdated = () => {
+      syncGuides();
+    };
+    window.addEventListener(CONTENT_UPDATED_EVENT, onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener(CONTENT_UPDATED_EVENT, onUpdated);
+    };
+  }, []);
+
+  const batteryGuides = React.useMemo(() => mergeGuidesList('battery', guidesState), [guidesState]);
+  const maintenanceGuides = React.useMemo(
+    () => mergeGuidesList('maintenance', guidesState),
+    [guidesState]
+  );
 
   useEffect(() => {
     if (requestNonce && initialGuideTab) {
@@ -142,8 +171,8 @@ export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({
         {/* Section Navigation Tabs */}
         <div className="relative z-10 mt-8 pt-6 border-t border-slate-200/90 flex flex-wrap items-center gap-2">
           {[
-            { id: 'battery', label: '🔋 Battery (15 Guides)' },
-            { id: 'maintenance', label: '🔧 Maintenance & Problems (20 Guides)' },
+            { id: 'battery', label: `🔋 Battery (${batteryGuides.length} Guides)` },
+            { id: 'maintenance', label: `🔧 Maintenance & Problems (${maintenanceGuides.length} Guides)` },
             { id: 'checklist', label: "📋 Buyer's Checklist" },
             { id: 'wiring', label: '⚡ Home Wiring & Safety' },
             { id: 'policy', label: '📜 Govt Policy & Licensing' },
@@ -166,12 +195,12 @@ export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({
       </section>
 
       {/* ───────────────────────────────────────────────────────────
-          TAB 1: BATTERY GUIDES (15 Detailed Articles)
+          TAB 1: BATTERY GUIDES
       ──────────────────────────────────────────────────────────── */}
       {activeTab === 'battery' && (
         <section className="animate-in fade-in duration-200">
           <GuideArticleList 
-            articles={BATTERY_GUIDES}
+            articles={batteryGuides}
             categoryTitle="E-Bike Battery Master Guides"
             categoryDescription="Detailed Pakistani guides on battery chemistries (LFP vs NMC vs Graphene), prices, replacement costs, lifespan, and charging."
             icon={<Battery className="w-5 h-5 text-emerald-400" />}
@@ -181,12 +210,12 @@ export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({
       )}
 
       {/* ───────────────────────────────────────────────────────────
-          TAB 2: MAINTENANCE & TROUBLESHOOTING (20 In-Depth Articles)
+          TAB 2: MAINTENANCE & TROUBLESHOOTING
       ──────────────────────────────────────────────────────────── */}
       {activeTab === 'maintenance' && (
         <section className="animate-in fade-in duration-200">
           <GuideArticleList 
-            articles={MAINTENANCE_GUIDES}
+            articles={maintenanceGuides}
             categoryTitle="E-Bike Maintenance & Problem Troubleshooting"
             categoryDescription="Complete maintenance schedules, component diagnostics, error codes, and roadside repair guides for Pakistani roads."
             icon={<Wrench className="w-5 h-5 text-amber-400" />}

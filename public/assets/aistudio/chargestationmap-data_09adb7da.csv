@@ -1,0 +1,58 @@
+station_name,city,address_location,latitude,longitude,charger_type,power_kw,connectors,price_pkr_per_kwh,phone,timings,notes,source_url
+aStop by Aramco,Lahore,"Lahore, Opposite Expo Center Road, Johar Town",31.4648663,74.2611479,,,,,03038544096,,,https://chargestationmap.com/
+Electric Vehicle Charging Station Girja Chowk,Lahore,"Lahore, Girja Chowk, PSO",31.5221746,74.3790477,,,,,,,,https://chargestationmap.com/
+Electric Vehicle Charging Station,Lahore,"Lahore, Packages Mall",31.4711831,74.3560264,,,,,,,,https://chargestationmap.com/
+Electric Vehicle Charging Station Gujrat,Gujrat,"GT Road, Hardees near Gujrat",32.607727,74.0235705,,,,,,,,https://chargestationmap.com/
+The Ocean Mall,Karachi,"Karachi, Ocean Mall, Basement Parking",24.8238646,67.0353571,,,,,,,,https://chargestationmap.com/
+Electric Vehicle Charging Station – Askari IV,Karachi,"Karachi, Gulistan e Johar, Rashid Minhas Rd, next to McDonalds",24.9006142,67.1176281,,,,,,,,https://chargestationmap.com/
+GO Petroleum – Libra Autos,Karachi,"Karachi, Civil Lines",24.844097,67.0334903,,,,,,,,https://chargestationmap.com/
+PSO – Bahria Filling Station,Lahore,"Lahore, Bharia, Sector B, Canal Bank Rd",31.3944129,74.1757053,,,,,,,,https://chargestationmap.com/
+Emporium Mall,Lahore,"Lahore, AC charger in parking area",31.467189,74.2659803,AC,,,,,,,https://chargestationmap.com/
+MG Lyallpur Motors,Faisalabad,"Faisalabad, MG dealership",31.4228229,73.1099962,AC,7,,,03042222603,"Close at 6 PM,",,https://chargestationmap.com/
+HAVAL DOWNTOWN MOTORS (Faisalabad),Faisalabad,"Faisalabad, 22 kW AC charging",31.7560784,72.9079871,AC,22,,,03040969589,,,https://chargestationmap.com/
+BMW Destination Charging Station,Multan,"Multan, Opposite DHA",30.2583742,71.4906812,AC,22,,,,,,https://chargestationmap.com/
+Diamond Citizen Filling Station (HASCOL Petrol Pump),Gujranwala,"Gujranwala, 22 kW AC charger",32.4738309,74.3569569,AC,22,,,03008511823,,,https://chargestationmap.com/
+Asad Autos Multan,Multan,Asad Autos Multan,30.1683503,71.6484533,AC,7,,,03211110791,10am-10pm; Friday is off; available between 10am-10pm.,,https://chargestationmap.com/
+Malik Enterprises- Total Petrol Station,Lahore,"Total Petrol Pump, Adjacent to Rangers HQ",31.5487673,74.4032887,,,,,,,,https://chargestationmap.com/
+Electric Vehicle Charging Station – Pindi Bhattian,Pindi Bhattian,Pindi Bhattian,31.9000019,73.2713766,,,,,03237706746; 03255995219,,,https://chargestationmap.com/
+Total Wash Iqbal Filling Station,Lahore,"Lahore, MM Alam Rd",31.5197238,74.351684,,,,,,,,https://chargestationmap.com/
+PSO Petrol Pump,Karachi,"Karachi, DHA Phase 1 Rs 120/kWh",24.8449237,67.0514256,,,,120,,,,https://chargestationmap.com/
+EV Charger Murree,Murree,"Murree, Musiari Link Rd",33.9056829,73.392674,DC,80,,150,03136960207; 03429610163,,,https://chargestationmap.com/
+Haval | Baic Kaira Motors (Kaira Motors),Gujrat,Gujrat,32.5627852,74.064535,,,,,,,,https://chargestationmap.com/
+Malik Petroleum,Dharabi,11 km away from Balkasar Interchange on M-2 motorway,32.951326,72.477419,AC,7,,,,,,https://chargestationmap.com/
+Shell EV Charger,Faisalabad,"Faisalabad, near Lyallpur Galleria Mall",31.4563093,73.1635506,,,,,03007669818; 03098880530; 03226001118,,,https://chargestationmap.com/
+Al-Madina CNG Station,Karachi,"M-9 Motorway, Nooriabad Manager",25.1632158,67.8081364,,,,,03082996962,,,https://chargestationmap.com/
+Electric Vehicle Charging Station – PSO,Peshawar,Peshawar Cantt,34.0112501,71.5364524,,,,120,03449060052,12PM to 9PM; Timing: 12PM to 9PM,,https://chargestationmap.com/
+ABB Charging Station,Karachi,"M-9 Motorway, Near Karachi",24.9865146,67.2071822,,,,,,,,https://chargestationmap.com/
+Electric Vehicle Charging Station – Abdul Hakim,Abdul Hakim,"M-4 Motorway, Abdul Hakim.",30.5544047,72.1318555,,,,,03006170021,,,https://chargestationmap.com/
+A-Charge Charging Station,Lahore,In Metro Thokar Niaz Baig,31.4810169,74.2382381,,,,,03060651874; 03229648689,,,https://chargestationmap.com/
+Sunny Star CNG Station,Gujranwala,Gujranwala,32.1585396,74.1891833,,,CCS2; GB; T,,03086462190; 03456531144,,,https://chargestationmap.com/
+M-2 Motorway Bhera New Charger,Bhera,"M-2 Motorway,Near Bhera",32.4695131,72.889667,,120,,120,03076559293,,"Multiple points: 120 kW, 90 kW",https://chargestationmap.com/
+DoubleTree by Hilton Nathiagali,Nathia Gali,You can plug in your portable charger in the parking area,34.0683118,73.3927263,,,,,,,,https://chargestationmap.com/
+Attock Fuel Pump,Rawalpindi,"Rawalpindi, Near Old Airport Road",33.5855336,73.0685172,,,,110,,,,https://chargestationmap.com/
+Inverex EV Showroom,Karachi,"Karachi, Main Shahra-e-Faisal",24.8838184,67.1163915,DC,60,CCS2; GB; T,115,,10 AM to 6:30 PM,,https://chargestationmap.com/
+EV Charging Station – Gulshan-e-Iqbal,Karachi,"Karachi, Metro Safari Store 1x DC 30 kW",24.9067294,67.0986573,DC,30,,,,,,https://chargestationmap.com/
+Electric Vehicle Charging Station – Blue Area,Islamabad,"Islamabad, Blue Area, Jinnah Avenue, Attock",33.7141671,73.0643912,,,,110,,,,https://chargestationmap.com/
+Zahir Pir Filling Station South Bound,Zahir Pir,M-5 motorway Mudassir:,28.8126927,70.5177963,,,,,03077490307,,,https://chargestationmap.com/
+Electric Vehicle Charging Station PSO Bhera,Bhera,M-2 Motorway,32.4820009,72.9110524,,,,,03008325438,,,https://chargestationmap.com/
+Electric Vehicle Charging Station – Bhera,Bhera,Bhera,32.4820009,72.9110524,,,,,,,Same map pin as 'Electric Vehicle Charging Station PSO Bhera' on CSM — likely duplicate listing,https://chargestationmap.com/
+PSO Fuel Station – Al-Falah Petroleum & CNG,Hyderabad,Hyderabad Bypass road,25.4487438,68.3772007,,,,,03012528839; 03480333014; 03083534697,,,https://chargestationmap.com/
+PSO Petrol Pump – Ravi River Bridge,Lahore,"M-2 Motorway, PSO Magic River near Lahore",31.54832,74.25215,,,,,03184570562; 03189009649; 03191630600,,,https://chargestationmap.com/
+Shell Recharge Charging Station,Karachi,"Karachi, DHA Phase 5",24.8093714,67.0575405,DC,180,CCS2,105,,,,https://chargestationmap.com/
+Electric Vehicle Charging Station,Islamabad,"Islamabad, Blue Area, Jinnah Avenue",33.7141671,73.0643912,,,,110,,,Duplicate listing of 'Electric Vehicle Charging Station – Blue Area' on CSM (same station),https://chargestationmap.com/
+PSO Marwat Filling Station,Islamabad,"Islamabad, I-8 Markaz",33.6673611,73.077597,DC,60,CCS2,120,,,,https://chargestationmap.com/
+ZETA 1 Mall,Rawalpindi,"Rawalpindi, opposite to Giga Mall on GT road Charger",33.5211046,73.1582821,DC,30,,130,03119258272,Friday: 3 pm to 11 pm; Monday to Thursday: 11 am to 11 pm; Timings: Monday to Thursday: 11 am to 11 pm; Weekend: 11 am to 12 am,,https://chargestationmap.com/
+Petropak CNG Station/ Hascol Petrol Pump/electric charging,Kharian,"Kharian, next to Mall of Kharian, GT road",32.8100237,73.8663245,DC,160,,,03215437810,,"Multiple points: 11 kW, 160 kW",https://chargestationmap.com/
+Go Green Avenue Charging Station Lahore,Lahore,"Lahore, Main Boulevard Gulberg AC charger",31.5188285,74.3451816,AC,,,,03111164641,,,https://chargestationmap.com/
+Islamabad Club – EV Charger,Islamabad,"Islamabad, Islamabad Club, Murree Rd",33.7050573,73.1059512,,,,,,,,https://chargestationmap.com/
+Electric Vehicle Charging Station I-10 Islamabad,Islamabad,Islamabad,33.6531271,73.0390889,,,Tesla,125,,,,https://chargestationmap.com/
+Hotel Centre Point EV Charger Jhang,Gojra,"M-4 motorway, outside Gojra Toll Plaza",31.1830443,72.5804074,AC,7,,,,,,https://chargestationmap.com/
+Elite Charging Station,Islamabad,"Islamabad, G-6/4, Aramco",33.7199532,73.0936956,,,,125,,,,https://chargestationmap.com/
+Hubco Charger Alpine Hotel Nathia Gali,Nathia Gali,Nathia Gali HUBCO charger,34.0746814,73.3838816,,,,,,,,https://chargestationmap.com/
+Sialkot EV Charger,Sialkot,Karim Filling Station,32.4935378,74.5411575,AC,12,,,,,,https://chargestationmap.com/
+Dongfeng x Chawla Green Motors Gulberg,Lahore,"Lahore, Main Boulevard Gulberg",31.518585,74.3453908,DC,,,,,,,https://chargestationmap.com/
+Haval Experience Islamabad Sale & Service Center,Islamabad,"Islamabad, I-9/3",33.6604747,73.0614947,,,,110,03114339489,9 AM to 6 PM,,https://chargestationmap.com/
+NEW ALI TRUCKING STATION PSO,Moro,"Moro, N5 highway",26.7180737,68.0502712,DC,60,CCS2,150,03085095443,,,https://chargestationmap.com/
+PSO Bedal Petroleum Services Sukkur,Sukkur,"Sukkur, N5 highway",27.0893947,69.0140613,,,,,,10 AM to 9 PM,,https://chargestationmap.com/
+Electric Vehicle Charging Station F-8 Islamabad,Islamabad,"Islamabad, Centaurus Mall, in the basement parking",33.7040657,73.0445306,,60,,115,03149106531,,,https://chargestationmap.com/
+Dolmen Mall – Clifton EV Charger,Karachi,"Karachi, Clifton",24.8763451,67.0626743,AC,,,,,,,https://chargestationmap.com/

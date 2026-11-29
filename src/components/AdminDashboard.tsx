@@ -31,12 +31,24 @@ import {
   EyeOff,
   KeyRound,
   ArrowLeft,
-  Send
+  Send,
+  BookOpen,
+  FileText,
+  Wallet
 } from 'lucide-react';
 import { UserSubscription, SubscriptionStats, PaymentConfig } from '../types/subscription';
 import { AdminFleetManager } from './AdminFleetManager';
+import { AdminCallRequestsPanel } from './admin/AdminCallRequestsPanel';
+import { AdminBlogsPanel } from './admin/AdminBlogsPanel';
+import { AdminGuidesPanel } from './admin/AdminGuidesPanel';
 import { useCatalog } from '../context/CatalogContext';
 import { ErrorBoundary } from './ErrorBoundary';
+import {
+  fetchBlogsStateFromServer,
+  fetchGuidesStateFromServer,
+  mergeBlogsList,
+  mergeGuidesList,
+} from '../utils/contentStore';
 import {
   clearAdminToken,
   getAdminAuthHeaders,
@@ -102,16 +114,41 @@ export const AdminDashboard: React.FC = () => {
   const [secSuccess, setSecSuccess] = useState('');
   const [showSecPasscodes, setShowSecPasscodes] = useState(false);
 
-  // Top Admin View Tab: 'fleet-csv' vs 'users' vs 'payment-settings'
-  const [adminTab, setAdminTab] = useState<'fleet-csv' | 'users' | 'payment-settings'>(() => {
+  // Left Vertical Sidebar Menu Tabs
+  type AdminSidebarTab =
+    | 'fleet-csv'
+    | 'call-requests'
+    | 'payment-system'
+    | 'blogs-panel'
+    | 'guides-panel';
+
+  const [adminTab, setAdminTab] = useState<AdminSidebarTab>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sub = params.get('subtab') || params.get('view');
-      if (sub === 'users') return 'users';
-      if (sub === 'payment' || sub === 'settings') return 'payment-settings';
+      if (sub === 'calls' || sub === 'inquiries') return 'call-requests';
+      if (sub === 'users' || sub === 'payment' || sub === 'payments' || sub === 'settings') {
+        return 'payment-system';
+      }
+      if (sub === 'blogs') return 'blogs-panel';
+      if (sub === 'guides') return 'guides-panel';
     }
     return 'fleet-csv';
   });
+
+  const [paymentSubTab, setPaymentSubTab] = useState<'approvals' | 'accounts'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const sub = params.get('subtab') || params.get('view');
+      if (sub === 'payment' || sub === 'settings' || sub === 'accounts') return 'accounts';
+    }
+    return 'approvals';
+  });
+
+  // Live sidebar counters
+  const [pendingCallsCount, setPendingCallsCount] = useState<number>(0);
+  const [liveBlogsCount, setLiveBlogsCount] = useState<number>(0);
+  const [liveGuidesCount, setLiveGuidesCount] = useState<number>(0);
 
   // Data states
   const [subscriptions, setSubscriptions] = useState<UserSubscription[]>([]);
@@ -294,10 +331,40 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const fetchSidebarSummaryCounts = async () => {
+    try {
+      const [inqRes, blogsState, guidesState] = await Promise.all([
+        fetch('/api/contact/inquiries', {
+          headers: getAdminAuthHeaders(),
+          credentials: 'include',
+        }).catch(() => null),
+        fetchBlogsStateFromServer(),
+        fetchGuidesStateFromServer(),
+      ]);
+
+      setLiveBlogsCount(mergeBlogsList(blogsState).length);
+      setLiveGuidesCount(mergeGuidesList('all', guidesState).length);
+
+      if (inqRes && inqRes.ok && inqRes.headers.get('content-type')?.includes('application/json')) {
+        const inqData = await inqRes.json();
+        const pending =
+          typeof inqData?.stats?.pending === 'number'
+            ? inqData.stats.pending
+            : Array.isArray(inqData?.inquiries)
+            ? inqData.inquiries.filter((i: any) => i.status === 'logged' || i.status === 'dispatched').length
+            : 0;
+        setPendingCallsCount(pending);
+      }
+    } catch {
+      // ignore summary fetch error
+    }
+  };
+
   useEffect(() => {
     if (isAuthenticated) {
       fetchSubscriptions();
       fetchPaymentConfig();
+      fetchSidebarSummaryCounts();
     }
   }, [isAuthenticated]);
 
@@ -1126,30 +1193,114 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
+  const handleAdminUnauthorized = () => {
+    clearAdminToken();
+    setIsAuthenticated(false);
+    setPinError('Your admin session expired. Please sign in again.');
+  };
+
+  const sidebarItems: {
+    id: AdminSidebarTab;
+    label: string;
+    subtitle: string;
+    icon: React.ReactNode;
+    badge?: number;
+    badgeTone?: 'amber' | 'neutral';
+  }[] = [
+    {
+      id: 'fleet-csv',
+      label: 'Fleet Data Management',
+      subtitle: 'EV brands, models & CSV sync',
+      icon: <FileSpreadsheet className="w-4 h-4" />,
+      badge: totalCount,
+      badgeTone: 'neutral',
+    },
+    {
+      id: 'call-requests',
+      label: 'User Call Requests',
+      subtitle: 'Callbacks & contact inquiries',
+      icon: <Phone className="w-4 h-4" />,
+      badge: pendingCallsCount > 0 ? pendingCallsCount : undefined,
+      badgeTone: 'amber',
+    },
+    {
+      id: 'payment-system',
+      label: 'Payment System',
+      subtitle: 'VIP approvals, EasyPaisa & Bank',
+      icon: <Wallet className="w-4 h-4" />,
+      badge: stats.pendingCount > 0 ? stats.pendingCount : undefined,
+      badgeTone: 'amber',
+    },
+    {
+      id: 'blogs-panel',
+      label: 'Blogs Upload Panel',
+      subtitle: 'Write, bulk CSV/JSON & manage',
+      icon: <FileText className="w-4 h-4" />,
+      badge: liveBlogsCount > 0 ? liveBlogsCount : undefined,
+      badgeTone: 'neutral',
+    },
+    {
+      id: 'guides-panel',
+      label: 'Guides Upload Panel',
+      subtitle: 'Battery & maintenance guides',
+      icon: <BookOpen className="w-4 h-4" />,
+      badge: liveGuidesCount > 0 ? liveGuidesCount : undefined,
+      badgeTone: 'neutral',
+    },
+  ];
+
+  const activeSectionMeta = {
+    'fleet-csv': {
+      breadcrumb: 'Fleet Data Management',
+      title: 'EV Catalog & Fleet Manager',
+      description: 'Manage electric two-wheeler brands, upload bulk CSV sheets, and verify live catalog data.',
+    },
+    'call-requests': {
+      breadcrumb: 'User Call Requests',
+      title: 'User Call Requests & Inquiries',
+      description: 'Track visitor callbacks, launch WhatsApp/phone calls, log manual phone inquiries, and add notes.',
+    },
+    'payment-system': {
+      breadcrumb: 'Payment System',
+      title: 'Payment System & VIP Access Control',
+      description: 'Approve VIP calculator TRX requests, manage free limits, and configure JazzCash, EasyPaisa & Bank accounts.',
+    },
+    'blogs-panel': {
+      breadcrumb: 'Blogs Upload Panel',
+      title: 'Blogs Publishing & Bulk Importer',
+      description: 'Compose SEO articles or bulk upload CSV/JSON posts directly to the live website Blogs hub.',
+    },
+    'guides-panel': {
+      breadcrumb: 'Guides Upload Panel',
+      title: 'EV Owner & Technical Guides Manager',
+      description: 'Create, bulk import, edit, or hide Battery Master Guides and Maintenance Troubleshooting articles.',
+    },
+  }[adminTab];
+
   // ───────────────────────────────────────────────────────────
-  // AUTHENTICATED ADMIN DASHBOARD
+  // AUTHENTICATED ADMIN DASHBOARD (LEFT VERTICAL SIDEBAR WORKSPACE)
   // ────────────────────────────────────────────────────────────
   return (
-    <div className="space-y-6 pb-16">
+    <div className="space-y-5 pb-16">
       {/* First-Time Password Selection Banner */}
       {!hasCustomPasscode && (
-        <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-blue-600 to-indigo-700 text-white shadow-md flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="p-4 sm:p-5 rounded-2xl bg-slate-900 text-white border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-white/15 flex items-center justify-center shrink-0">
-              <KeyRound className="w-5 h-5 text-white" />
+            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center shrink-0">
+              <KeyRound className="w-5 h-5 text-blue-400" />
             </div>
             <div>
               <h3 className="text-sm sm:text-base font-black">
                 First-Time Admin Access — Select Your Admin Password
               </h3>
-              <p className="text-xs text-blue-100 mt-0.5">
+              <p className="text-xs text-slate-300 mt-0.5">
                 Admin Dashboard abhi first-time setup ke liye open hai. Yahan se apna Admin Password aur Recovery Gmail set karein.
               </p>
             </div>
           </div>
           <button
             onClick={() => openSecurityModal()}
-            className="px-4 py-2.5 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-black text-xs shadow-xs transition-all cursor-pointer shrink-0 flex items-center gap-1.5"
+            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs transition-all cursor-pointer shrink-0 flex items-center gap-1.5"
           >
             <KeyRound className="w-4 h-4" />
             <span>Select Admin Password Now</span>
@@ -1157,107 +1308,240 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* Top Header */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-bold border border-blue-200 mb-2">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            <span>goinfoEV Pakistan • Master Admin Control</span>
+      {/* Mobile Horizontal Quick Tab Bar (< lg) */}
+      <div className="lg:hidden bg-white border border-slate-200 rounded-2xl p-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+        {sidebarItems.map((item) => {
+          const active = adminTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setAdminTab(item.id)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-2 shrink-0 cursor-pointer transition-colors ${
+                active ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
+                    item.badgeTone === 'amber'
+                      ? 'bg-amber-400 text-slate-950'
+                      : active
+                      ? 'bg-slate-700 text-slate-100'
+                      : 'bg-slate-200 text-slate-700'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Main Split Workspace: Left Vertical Menu + Right Content Pane */}
+      <div className="flex flex-col lg:flex-row items-start gap-6">
+        {/* LEFT VERTICAL NAVIGATION SIDEBAR (256px - 272px on desktop) */}
+        <aside className="hidden lg:flex lg:w-64 xl:w-72 shrink-0 flex-col bg-white border border-slate-200 rounded-2xl overflow-hidden lg:sticky lg:top-24">
+          {/* Brand / Workspace Title */}
+          <div className="p-4 border-b border-slate-200 bg-slate-50/70">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center shrink-0">
+                <ShieldCheck className="w-5 h-5 text-emerald-400" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-sm font-black text-slate-900 truncate">goinfoEV Admin</div>
+                <div className="text-[11px] font-medium text-slate-500">Operations Control</div>
+              </div>
+            </div>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            Calculator Subscriptions Management
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Review user payment requests, allow/disallow calculator access, and manage user limits.
-          </p>
-        </div>
 
-        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-          <button
-            onClick={() => setAddModalOpen(true)}
-            className="flex-1 md:flex-none px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>Add User Manually</span>
-          </button>
+          {/* Vertical Menu Tabs */}
+          <nav className="p-2.5 space-y-1" aria-label="Admin sections">
+            {sidebarItems.map((item) => {
+              const active = adminTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setAdminTab(item.id)}
+                  className={`w-full text-left px-3 py-2.5 rounded-xl transition-all flex items-start justify-between gap-2.5 cursor-pointer relative ${
+                    active
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-700 hover:bg-slate-100/90 hover:text-slate-900'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className={`mt-0.5 shrink-0 ${active ? 'text-emerald-400' : 'text-slate-500'}`}>
+                      {item.icon}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold leading-snug truncate">{item.label}</div>
+                      <div className={`text-[10px] truncate mt-0.5 ${active ? 'text-slate-300' : 'text-slate-400'}`}>
+                        {item.subtitle}
+                      </div>
+                    </div>
+                  </div>
 
-          <button
-            onClick={fetchSubscriptions}
-            disabled={loading}
-            className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 transition-colors cursor-pointer"
-            title="Refresh list"
-          >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+                  {item.badge !== undefined && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums shrink-0 mt-0.5 ${
+                        item.badgeTone === 'amber'
+                          ? 'bg-amber-400 text-slate-950'
+                          : active
+                          ? 'bg-slate-800 text-slate-200 border border-slate-700'
+                          : 'bg-slate-100 text-slate-600 border border-slate-200'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-          <button
-            onClick={() => openSecurityModal()}
-            className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-colors cursor-pointer flex items-center gap-1.5 ${
-              !hasCustomPasscode
-                ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
-                : 'border-slate-200 text-slate-700 hover:bg-blue-50 hover:text-blue-700 hover:border-blue-200'
-            }`}
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>{!hasCustomPasscode ? 'Select Password' : 'Passcode & Gmail'}</span>
-          </button>
+          {/* Sidebar Security & Session Controls */}
+          <div className="p-3 border-t border-slate-200 bg-slate-50/60 space-y-1.5">
+            <button
+              type="button"
+              onClick={() => openSecurityModal()}
+              className={`w-full px-3 py-2 rounded-xl border text-xs font-bold transition-colors cursor-pointer flex items-center gap-2 ${
+                !hasCustomPasscode
+                  ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+                  : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <KeyRound className="w-3.5 h-3.5 text-blue-600" />
+              <span>{!hasCustomPasscode ? 'Select Admin Password' : 'Passcode & Gmail'}</span>
+            </button>
 
-          <button
-            onClick={handleLogout}
-            className="px-3 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold transition-colors cursor-pointer"
-          >
-            Lock Admin
-          </button>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-xs font-bold transition-colors cursor-pointer flex items-center gap-2"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Lock Admin Session</span>
+            </button>
+          </div>
+        </aside>
 
-      {/* Sub-navigation Tabs: Product Fleet CSV vs User Requests vs Payment & Account Settings */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-2 overflow-x-auto scrollbar-none">
-        <button
-          onClick={() => setAdminTab('fleet-csv')}
-          className={`px-4 py-2.5 rounded-xl font-black text-xs transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            adminTab === 'fleet-csv'
-              ? 'bg-blue-600 text-white shadow-xs'
-              : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          <FileSpreadsheet className="w-4 h-4" />
-          <span>📦 EV Products &amp; CSV Fleet ({totalCount})</span>
-        </button>
+        {/* RIGHT MAIN WORKSPACE PANE */}
+        <div className="flex-1 min-w-0 w-full space-y-5">
+          {/* Top Breadcrumb & Context Header */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-[11px] font-bold text-slate-500">
+                <span>Admin</span>
+                <span>/</span>
+                <span className="text-blue-700">{activeSectionMeta.breadcrumb}</span>
+              </div>
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-0.5">
+                {activeSectionMeta.title}
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">{activeSectionMeta.description}</p>
+            </div>
 
-        <button
-          onClick={() => setAdminTab('users')}
-          className={`px-4 py-2.5 rounded-xl font-black text-xs transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            adminTab === 'users'
-              ? 'bg-slate-900 text-white shadow-xs'
-              : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>User Calculator Requests ({stats.totalRequests})</span>
-          {stats.pendingCount > 0 && (
-            <span className="ml-1 px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 font-black text-[10px]">
-              {stats.pendingCount} New
-            </span>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {adminTab === 'payment-system' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setAddModalOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5"
+                  >
+                    <PlusCircle className="w-3.5 h-3.5" />
+                    <span>Add VIP User</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={fetchSubscriptions}
+                    disabled={loading}
+                    className="p-2 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer"
+                    title="Refresh subscriptions"
+                  >
+                    <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                  </button>
+                </>
+              )}
+
+              {/* Mobile-only security & lock quick actions */}
+              <button
+                type="button"
+                onClick={() => openSecurityModal()}
+                className="lg:hidden px-3 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>Passcode</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="lg:hidden px-3 py-2 rounded-xl border border-slate-200 text-rose-600 text-xs font-bold cursor-pointer"
+              >
+                Lock
+              </button>
+            </div>
+          </div>
+
+          {/* 1. FLEET DATA MANAGEMENT */}
+          {adminTab === 'fleet-csv' && (
+            <ErrorBoundary fallbackTitle="EV Fleet Manager Error">
+              <AdminFleetManager />
+            </ErrorBoundary>
           )}
-        </button>
 
-        <button
-          onClick={() => setAdminTab('payment-settings')}
-          className={`px-4 py-2.5 rounded-xl font-black text-xs transition-all flex items-center gap-2 shrink-0 cursor-pointer ${
-            adminTab === 'payment-settings'
-              ? 'bg-purple-600 text-white shadow-xs'
-              : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
-          }`}
-        >
-          <Settings className="w-4 h-4" />
-          <span>Payment Accounts &amp; Pricing</span>
-        </button>
-      </div>
+          {/* 2. USER CALL REQUESTS */}
+          {adminTab === 'call-requests' && (
+            <ErrorBoundary fallbackTitle="Call Requests Panel Error">
+              <AdminCallRequestsPanel
+                onPendingCountChange={setPendingCallsCount}
+                onAuthExpired={handleAdminUnauthorized}
+              />
+            </ErrorBoundary>
+          )}
 
-      {/* VIEW 1: USER REQUESTS & ACCESS APPROVAL */}
-      {adminTab === 'users' && (
-        <div className="space-y-6">
+          {/* 3. PAYMENT SYSTEM (SUBSCRIPTIONS + PAYMENT ACCOUNTS & PRICING) */}
+          {adminTab === 'payment-system' && (
+            <div className="space-y-5">
+              {/* Sub-tab Switcher inside Payment System */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-2 inline-flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPaymentSubTab('approvals')}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 cursor-pointer transition-colors ${
+                    paymentSubTab === 'approvals'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <Users className="w-3.5 h-3.5" />
+                  <span>VIP Requests &amp; TRX Approvals ({stats.totalRequests})</span>
+                  {stats.pendingCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded-md bg-amber-400 text-slate-950 font-mono text-[10px] font-bold tabular-nums">
+                      {stats.pendingCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentSubTab('accounts')}
+                  className={`px-4 py-2 rounded-xl text-xs font-extrabold flex items-center gap-2 cursor-pointer transition-colors ${
+                    paymentSubTab === 'accounts'
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  <span>Payment Accounts &amp; Pricing</span>
+                </button>
+              </div>
+
+              {paymentSubTab === 'approvals' && (
+                <div className="space-y-5">
       {/* KPI Stats Grid */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
         {/* Total Users */}
@@ -1528,12 +1812,8 @@ export const AdminDashboard: React.FC = () => {
       </div>
       )}
 
-      {/* ───────────────────────────────────────────────────────────
-          VIEW 2: DETAILED PAYMENT METHODS & ACCOUNT SETTINGS
-          Allow Admin to update JazzCash, EasyPaisa, Bank accounts, and pricing
-      ──────────────────────────────────────────────────────────── */}
-      {adminTab === 'payment-settings' && (
-        <div className="space-y-6 animate-fadeIn">
+              {paymentSubTab === 'accounts' && (
+                <div className="space-y-5">
           {/* Status Alert Banners */}
           {settingsSuccess && (
             <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center gap-3">
@@ -1955,17 +2235,32 @@ export const AdminDashboard: React.FC = () => {
               </button>
             </div>
           </form>
-        </div>
-      )}
+                </div>
+              )}
+            </div>
+          )}
 
-      {/* ───────────────────────────────────────────────────────────
-          VIEW 3: EV PRODUCTS & CSV FLEET IMPORTER
-      ──────────────────────────────────────────────────────────── */}
-      {adminTab === 'fleet-csv' && (
-        <ErrorBoundary fallbackTitle="EV Fleet Manager Error">
-          <AdminFleetManager />
-        </ErrorBoundary>
-      )}
+          {/* 4. BLOGS UPLOAD PANEL */}
+          {adminTab === 'blogs-panel' && (
+            <ErrorBoundary fallbackTitle="Blogs Panel Error">
+              <AdminBlogsPanel
+                onTotalCountChange={setLiveBlogsCount}
+                onAuthExpired={handleAdminUnauthorized}
+              />
+            </ErrorBoundary>
+          )}
+
+          {/* 5. GUIDES UPLOAD PANEL */}
+          {adminTab === 'guides-panel' && (
+            <ErrorBoundary fallbackTitle="Guides Panel Error">
+              <AdminGuidesPanel
+                onTotalCountChange={setLiveGuidesCount}
+                onAuthExpired={handleAdminUnauthorized}
+              />
+            </ErrorBoundary>
+          )}
+        </div>
+      </div>
 
       {/* ───────────────────────────────────────────────────────────
           MANUAL ADD USER MODAL

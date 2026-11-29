@@ -25,6 +25,9 @@ export interface SeoBlogInput {
   category: string;
   date: string;
   author: string;
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
 }
 
 export interface SeoPayload {
@@ -354,14 +357,17 @@ export function buildModelSeo(model: EVModel, origin: string): SeoPayload {
 }
 
 export function buildBlogSeo(post: SeoBlogInput, origin: string): SeoPayload {
-  const title = clampTitle(post.title);
-  const description = clampDescription(post.excerpt);
+  const title = clampTitle(post.seoTitle || post.title);
+  const description = clampDescription(post.seoDescription || post.excerpt);
+  const keywords =
+    post.seoKeywords?.trim() ||
+    `${post.category}, ${post.title}, goinfoEV guides, electric vehicle tips`;
 
   const articleSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Article',
-    headline: post.title,
-    description: post.excerpt,
+    headline: post.seoTitle || post.title,
+    description: post.seoDescription || post.excerpt,
     author: {
       '@type': 'Person',
       name: post.author || 'goinfoEV Research',
@@ -381,7 +387,7 @@ export function buildBlogSeo(post: SeoBlogInput, origin: string): SeoPayload {
   return {
     title,
     description,
-    keywords: `${post.category}, ${post.title}, goinfoEV guides, electric vehicle tips`,
+    keywords,
     canonicalPath: `/blogs/${post.id}`,
     robots: 'index, follow',
     ogType: 'article',

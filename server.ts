@@ -14,6 +14,7 @@ import {
   type ResolvedSeo,
   type SeoTabKey,
 } from "./src/seo/seoConfig";
+import { extractBlogsFromZipData } from "./src/utils/blogParsers";
 import {
   ADMIN_COOKIE_NAME,
   USER_COOKIE_NAME,
@@ -175,10 +176,33 @@ interface ContactInquiry {
   message: string;
   receivedAt: string;
   deliveredTo: string[];
-  status: "dispatched" | "logged";
+  status: "dispatched" | "logged" | "called" | "resolved";
+  adminNote?: string;
+  updatedAt?: string;
+  source?: "website" | "admin-manual";
 }
 
+const inquiriesFilePath = path.join(process.cwd(), "inquiries.json");
 let contactInquiries: ContactInquiry[] = [];
+try {
+  if (fs.existsSync(inquiriesFilePath)) {
+    const rawInq = fs.readFileSync(inquiriesFilePath, "utf-8");
+    const parsedInq = JSON.parse(rawInq);
+    if (Array.isArray(parsedInq)) {
+      contactInquiries = parsedInq;
+    }
+  }
+} catch (err) {
+  console.warn("Could not read inquiries.json on startup:", err);
+}
+
+function saveInquiriesToDisk() {
+  try {
+    fs.writeFileSync(inquiriesFilePath, JSON.stringify(contactInquiries.slice(0, 500), null, 2));
+  } catch (fileErr) {
+    console.warn("Could not write inquiries.json:", fileErr);
+  }
+}
 
 async function startServer() {
   const app = express();
@@ -252,6 +276,15 @@ async function startServer() {
   // API Routes
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok", timestamp: new Date().toISOString() });
+  });
+
+  app.get("/api/public-maps-config", (_req, res) => {
+    const apiKey =
+      process.env.VITE_GOOGLE_MAPS_API_KEY ||
+      process.env.GOOGLE_MAPS_PLATFORM_KEY ||
+      process.env.GOOGLE_MAPS_API_KEY ||
+      "";
+    res.json({ apiKey });
   });
 
   // Admin Session Authentication
@@ -723,14 +756,7 @@ KEY ECOSYSTEM FACTS & PRICING IN PAKISTAN:
       };
 
       contactInquiries.unshift(inquiry);
-
-      // Persist to local JSON file for safe recordkeeping
-      try {
-        const inquiriesFilePath = path.join(process.cwd(), "inquiries.json");
-        fs.writeFileSync(inquiriesFilePath, JSON.stringify(contactInquiries.slice(0, 200), null, 2));
-      } catch (fileErr) {
-        console.warn("Could not write inquiries.json:", fileErr);
-      }
+      saveInquiriesToDisk();
 
       let emailDispatched = false;
       let dispatchMessage = `Inquiry recorded for dispatch to ${primaryEmail} & ${secondaryEmail}.`;
@@ -843,6 +869,9 @@ Timestamp: ${new Date().toLocaleString()}`,
         mailtoUrl,
         inquiry
       });
+      if (emailDispatched) {
+        saveInquiriesToDisk();
+      }
     } catch (err: any) {
       console.error("Error in /api/contact:", err);
       res.status(500).json({ error: "Failed to process inquiry. Please try again or reach out directly on WhatsApp." });
@@ -850,10 +879,651 @@ Timestamp: ${new Date().toLocaleString()}`,
   });
 
   // Get Inquiries (Admin only)
-  app.get("/api/contact/inquiries", requireAdminAuth, (req, res) => {
+  app.get("/api/contact/inquiries", requireAdminAuth, (_req, res) => {
+    const pendingCount = contactInquiries.filter((i) => i.status === "logged" || i.status === "dispatched").length;
+    const calledCount = contactInquiries.filter((i) => i.status === "called").length;
+    const resolvedCount = contactInquiries.filter((i) => i.status === "resolved").length;
     res.json({
       count: contactInquiries.length,
-      inquiries: contactInquiries
+      inquiries: contactInquiries,
+      stats: {
+        total: contactInquiries.length,
+        pending: pendingCount,
+        called: calledCount,
+        resolved: resolvedCount,
+      },
+    });
+  });
+
+  // Manually Log Call / Callback Request (Admin only)
+  app.post("/api/contact/inquiries/manual", requireAdminAuth, (req, res) => {
+    const cleanName = sanitizeText(req.body?.name, 120);
+    const cleanPhone = sanitizeText(req.body?.phone, 40);
+    const cleanEmail = sanitizeText(req.body?.email, 160) || "phone-inquiry@goinfoev.local";
+    const cleanSubject = sanitizeText(req.body?.subject, 180) || "Phone Call Request";
+    const cleanMessage = sanitizeText(req.body?.message, 4000) || "Logged manually by admin";
+    const cleanNote = sanitizeText(req.body?.adminNote, 1000);
+    const rawStatus = String(req.body?.status || "logged");
+    const status: ContactInquiry["status"] =
+      rawStatus === "called" || rawStatus === "resolved" || rawStatus === "dispatched" ? rawStatus : "logged";
+
+    if (!cleanName || !cleanPhone) {
+      return res.status(400).json({ error: "Caller name and phone number are required." });
+    }
+
+    const inquiry: ContactInquiry = {
+      id: "EV-CALL-" + Math.floor(100000 + Math.random() * 900000),
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      subject: cleanSubject,
+      message: cleanMessage,
+      receivedAt: new Date().toISOString(),
+      deliveredTo: ["Admin Manual Log"],
+      status,
+      ...(cleanNote ? { adminNote: cleanNote } : {}),
+      updatedAt: new Date().toISOString(),
+      source: "admin-manual",
+    };
+
+    contactInquiries.unshift(inquiry);
+    saveInquiriesToDisk();
+    return res.status(201).json({ success: true, inquiry });
+  });
+
+  // Update Inquiry Status / Admin Note (Admin only)
+  app.patch("/api/contact/inquiries/:id", requireAdminAuth, (req, res) => {
+    const targetId = sanitizeText(req.params.id, 64);
+    const idx = contactInquiries.findIndex((item) => item.id === targetId);
+    if (idx === -1) {
+      return res.status(404).json({ error: "Call request / inquiry not found." });
+    }
+
+    const existing = contactInquiries[idx];
+    const allowedStatuses = new Set(["logged", "dispatched", "called", "resolved"]);
+    const nextStatus =
+      typeof req.body?.status === "string" && allowedStatuses.has(req.body.status)
+        ? (req.body.status as ContactInquiry["status"])
+        : existing.status;
+    const nextNote =
+      req.body?.adminNote !== undefined
+        ? sanitizeText(req.body.adminNote, 1500)
+        : existing.adminNote;
+
+    contactInquiries[idx] = {
+      ...existing,
+      status: nextStatus,
+      adminNote: nextNote,
+      updatedAt: new Date().toISOString(),
+    };
+    saveInquiriesToDisk();
+    return res.json({ success: true, inquiry: contactInquiries[idx] });
+  });
+
+  // Delete Inquiry (Admin only)
+  app.delete("/api/contact/inquiries/:id", requireAdminAuth, (req, res) => {
+    const targetId = sanitizeText(req.params.id, 64);
+    const before = contactInquiries.length;
+    contactInquiries = contactInquiries.filter((item) => item.id !== targetId);
+    if (contactInquiries.length === before) {
+      return res.status(404).json({ error: "Inquiry not found." });
+    }
+    saveInquiriesToDisk();
+    return res.json({ success: true, id: targetId });
+  });
+
+  // ==========================================
+  // CUSTOM BLOGS & EV GUIDES MANAGEMENT API
+  // Persisted to custom_blogs.json & custom_guides.json
+  // ==========================================
+  const customBlogsFile = path.join(process.cwd(), "custom_blogs.json");
+  const customGuidesFile = path.join(process.cwd(), "custom_guides.json");
+
+  interface StoredBlogsState {
+    customBlogs: any[];
+    deletedIds: string[];
+  }
+  interface StoredGuidesState {
+    customGuides: any[];
+    deletedIds: string[];
+  }
+
+  let storedBlogs: StoredBlogsState = { customBlogs: [], deletedIds: [] };
+  let storedGuides: StoredGuidesState = { customGuides: [], deletedIds: [] };
+
+  try {
+    if (fs.existsSync(customBlogsFile)) {
+      const parsed = JSON.parse(fs.readFileSync(customBlogsFile, "utf-8"));
+      if (parsed && typeof parsed === "object") {
+        storedBlogs = {
+          customBlogs: Array.isArray(parsed.customBlogs) ? parsed.customBlogs : [],
+          deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("Could not read custom_blogs.json:", err);
+  }
+
+  try {
+    if (fs.existsSync(customGuidesFile)) {
+      const parsed = JSON.parse(fs.readFileSync(customGuidesFile, "utf-8"));
+      if (parsed && typeof parsed === "object") {
+        storedGuides = {
+          customGuides: Array.isArray(parsed.customGuides) ? parsed.customGuides : [],
+          deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("Could not read custom_guides.json:", err);
+  }
+
+  function saveCustomBlogs() {
+    try {
+      fs.writeFileSync(customBlogsFile, JSON.stringify(storedBlogs, null, 2));
+    } catch (err) {
+      console.error("Failed to save custom_blogs.json:", err);
+    }
+  }
+
+  function saveCustomGuides() {
+    try {
+      fs.writeFileSync(customGuidesFile, JSON.stringify(storedGuides, null, 2));
+    } catch (err) {
+      console.error("Failed to save custom_guides.json:", err);
+    }
+  }
+
+  const VALID_BLOG_TOOLS = new Set([
+    "home",
+    "products",
+    "comparison",
+    "savings",
+    "range",
+    "charging",
+    "solar",
+    "battery",
+    "rider",
+    "charging-stations",
+    "blogs",
+    "content",
+  ]);
+
+  function sanitizeBlogRecord(raw: any): any | null {
+    if (!raw || typeof raw !== "object") return null;
+    const title = sanitizeText(raw.title, 220);
+    if (!title) return null;
+
+    const rawId = sanitizeSlug(raw.id || title) || `blog-${Date.now()}`;
+    const excerpt = sanitizeText(raw.excerpt, 600) || title;
+    const category = sanitizeText(raw.category, 80) || "🛵 Buyer Guides";
+    const readTime = sanitizeText(raw.readTime, 40) || "5 min read";
+    const date =
+      sanitizeText(raw.date, 40) ||
+      new Date().toLocaleDateString("en-US", { month: "short", year: "numeric" });
+    const author = sanitizeText(raw.author, 100) || "goinfoEV Editorial Team";
+    const relatedTool = VALID_BLOG_TOOLS.has(String(raw.relatedTool))
+      ? String(raw.relatedTool)
+      : "savings";
+    const relatedToolLabel =
+      sanitizeText(raw.relatedToolLabel, 100) || "Launch Savings Calculator";
+
+    const rawContent = raw.content && typeof raw.content === "object" ? raw.content : {};
+    const introduction =
+      sanitizeText(rawContent.introduction ?? raw.introduction, 3000) || excerpt;
+
+    const rawSections = Array.isArray(rawContent.sections)
+      ? rawContent.sections
+      : Array.isArray(raw.sections)
+      ? raw.sections
+      : [];
+
+    const sections = rawSections
+      .slice(0, 20)
+      .map((sec: any) => {
+        if (!sec || typeof sec !== "object") return null;
+        const heading = sanitizeText(sec.heading, 200);
+        const bodyRaw = Array.isArray(sec.body)
+          ? sec.body
+          : typeof sec.body === "string"
+          ? sec.body.split(/\n{2,}/)
+          : typeof sec.content === "string"
+          ? sec.content.split(/\n{2,}/)
+          : [];
+        const body = bodyRaw
+          .map((p: unknown) => sanitizeText(p, 4000))
+          .filter(Boolean)
+          .slice(0, 20);
+        const callout = sanitizeText(sec.callout, 1000) || undefined;
+        let table: { headers: string[]; rows: string[][] } | undefined;
+        if (sec.table && Array.isArray(sec.table.headers) && Array.isArray(sec.table.rows)) {
+          table = {
+            headers: sec.table.headers.map((h: unknown) => sanitizeText(h, 120)).slice(0, 10),
+            rows: sec.table.rows
+              .slice(0, 30)
+              .map((r: unknown[]) =>
+                Array.isArray(r) ? r.map((c) => sanitizeText(c, 250)).slice(0, 10) : []
+              ),
+          };
+        }
+        if (!heading && body.length === 0) return null;
+        return {
+          heading: heading || "Detailed Breakdown",
+          body: body.length > 0 ? body : [introduction],
+          ...(callout ? { callout } : {}),
+          ...(table ? { table } : {}),
+        };
+      })
+      .filter(Boolean);
+
+    if (sections.length === 0) {
+      sections.push({
+        heading: "Key Insights",
+        body: [introduction],
+      });
+    }
+
+    const rawTakeaways = Array.isArray(rawContent.takeaways)
+      ? rawContent.takeaways
+      : Array.isArray(raw.takeaways)
+      ? raw.takeaways
+      : [];
+    const takeaways = rawTakeaways
+      .map((t: unknown) => sanitizeText(t, 400))
+      .filter(Boolean)
+      .slice(0, 15);
+
+    const seoTitle = sanitizeText(raw.seoTitle, 140) || undefined;
+    const seoDescription = sanitizeText(raw.seoDescription, 320) || undefined;
+    const seoKeywords = sanitizeText(raw.seoKeywords || raw.keywords, 300) || undefined;
+
+    return {
+      id: rawId,
+      title,
+      excerpt,
+      category,
+      readTime,
+      date,
+      author,
+      relatedTool,
+      relatedToolLabel,
+      featured: Boolean(raw.featured),
+      ...(seoTitle ? { seoTitle } : {}),
+      ...(seoDescription ? { seoDescription } : {}),
+      ...(seoKeywords ? { seoKeywords } : {}),
+      content: {
+        introduction,
+        sections,
+        takeaways: takeaways.length > 0 ? takeaways : [excerpt],
+      },
+    };
+  }
+
+  function sanitizeGuideRecord(raw: any): any | null {
+    if (!raw || typeof raw !== "object") return null;
+    const title = sanitizeText(raw.title, 220);
+    if (!title) return null;
+
+    const rawId = sanitizeSlug(raw.id || title) || `guide-${Date.now()}`;
+    const catStr = String(raw.category || "").toLowerCase();
+    const category: "battery" | "maintenance" = catStr.includes("maint") ? "maintenance" : "battery";
+    const readTime = sanitizeText(raw.readTime, 40) || "5 min read";
+    const summary = sanitizeText(raw.summary, 1000) || title;
+
+    const highlights = (Array.isArray(raw.highlights) ? raw.highlights : [])
+      .map((h: unknown) => sanitizeText(h, 400))
+      .filter(Boolean)
+      .slice(0, 15);
+
+    const sections = (Array.isArray(raw.sections) ? raw.sections : [])
+      .slice(0, 20)
+      .map((sec: any) => {
+        if (!sec || typeof sec !== "object") return null;
+        const heading = sanitizeText(sec.heading, 200);
+        const content = sanitizeText(sec.content, 4000) || undefined;
+        const bullets = Array.isArray(sec.bullets)
+          ? sec.bullets.map((b: unknown) => sanitizeText(b, 500)).filter(Boolean).slice(0, 20)
+          : undefined;
+        if (!heading && !content && (!bullets || bullets.length === 0)) return null;
+        return {
+          heading: heading || "Guide Details",
+          ...(content ? { content } : {}),
+          ...(bullets && bullets.length > 0 ? { bullets } : {}),
+        };
+      })
+      .filter(Boolean);
+
+    if (sections.length === 0) {
+      sections.push({
+        heading: "Overview",
+        content: summary,
+      });
+    }
+
+    const quickTip = sanitizeText(raw.quickTip, 600) || undefined;
+    const specsTable = Array.isArray(raw.specsTable)
+      ? raw.specsTable
+          .slice(0, 20)
+          .map((row: any) => {
+            if (!row || typeof row !== "object") return null;
+            const label = sanitizeText(row.label, 120);
+            const value = sanitizeText(row.value, 240);
+            return label && value ? { label, value } : null;
+          })
+          .filter(Boolean)
+      : undefined;
+
+    return {
+      id: rawId,
+      title,
+      category,
+      readTime,
+      summary,
+      highlights: highlights.length > 0 ? highlights : [summary],
+      sections,
+      ...(quickTip ? { quickTip } : {}),
+      ...(specsTable && specsTable.length > 0 ? { specsTable } : {}),
+    };
+  }
+
+  function getMergedServerBlogs() {
+    const deletedSet = new Set(storedBlogs.deletedIds);
+    const customMap = new Map<string, any>();
+    for (const b of storedBlogs.customBlogs) {
+      if (b && b.id && !deletedSet.has(b.id)) {
+        customMap.set(b.id, b);
+      }
+    }
+    const baseFiltered = ALL_BLOG_POSTS.filter((b) => !deletedSet.has(b.id) && !customMap.has(b.id));
+    return [...Array.from(customMap.values()), ...baseFiltered];
+  }
+
+  // Public Blogs endpoint
+  app.get("/api/blogs", (_req, res) => {
+    res.json({
+      customBlogs: storedBlogs.customBlogs,
+      deletedIds: storedBlogs.deletedIds,
+    });
+  });
+
+  // Admin: Add or Update Single Blog
+  app.post("/api/admin/blogs", requireAdminAuth, (req, res) => {
+    const blog = sanitizeBlogRecord(req.body);
+    if (!blog) {
+      return res.status(400).json({ error: "Blog title and content are required." });
+    }
+    storedBlogs.customBlogs = [
+      blog,
+      ...storedBlogs.customBlogs.filter((b) => b.id !== blog.id),
+    ];
+    storedBlogs.deletedIds = storedBlogs.deletedIds.filter((id) => id !== blog.id);
+    saveCustomBlogs();
+    return res.json({
+      success: true,
+      blog,
+      customBlogs: storedBlogs.customBlogs,
+      deletedIds: storedBlogs.deletedIds,
+    });
+  });
+
+  // Admin: Bulk Upload Blogs
+  app.post("/api/admin/blogs/bulk", requireAdminAuth, (req, res) => {
+    const rawList = Array.isArray(req.body)
+      ? req.body
+      : Array.isArray(req.body?.blogs)
+      ? req.body.blogs
+      : [];
+    if (rawList.length === 0) {
+      return res.status(400).json({ error: "Provide a non-empty array of blog articles." });
+    }
+    if (rawList.length > 200) {
+      return res.status(400).json({ error: "Maximum 200 blog posts allowed per bulk upload." });
+    }
+
+    const sanitized = rawList
+      .map((item: unknown) => sanitizeBlogRecord(item))
+      .filter((b: any): b is any => Boolean(b));
+
+    if (sanitized.length === 0) {
+      return res.status(400).json({ error: "No valid blog articles found in upload." });
+    }
+
+    const incomingIds = new Set(sanitized.map((b) => b.id));
+    storedBlogs.customBlogs = [
+      ...sanitized,
+      ...storedBlogs.customBlogs.filter((b) => !incomingIds.has(b.id)),
+    ];
+    storedBlogs.deletedIds = storedBlogs.deletedIds.filter((id) => !incomingIds.has(id));
+    saveCustomBlogs();
+
+    return res.json({
+      success: true,
+      importedCount: sanitized.length,
+      customBlogs: storedBlogs.customBlogs,
+      deletedIds: storedBlogs.deletedIds,
+    });
+  });
+
+  // Admin: Upload .ZIP Archive of Blogs (.md, .txt, .csv, .json, stripped .html)
+  const blogZipUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10 MB max zip archive
+      files: 1,
+    },
+  });
+
+  app.post(
+    "/api/admin/blogs/upload-zip",
+    requireAdminAuth,
+    (req, res, next) => {
+      blogZipUpload.single("file")(req, res, (err: any) => {
+        if (err) {
+          return res.status(400).json({
+            error: err?.message || "Invalid ZIP archive upload (max 10 MB).",
+          });
+        }
+        next();
+      });
+    },
+    async (req, res) => {
+      try {
+        const uploaded = req.file;
+        if (!uploaded || !uploaded.buffer) {
+          return res.status(400).json({ error: "ZIP file upload ('file') is required." });
+        }
+
+        // Verify ZIP PK signature
+        const buf = uploaded.buffer;
+        const isZipSig =
+          buf.length >= 4 &&
+          buf[0] === 0x50 &&
+          buf[1] === 0x4b &&
+          ((buf[2] === 0x03 && buf[3] === 0x04) || (buf[2] === 0x05 && buf[3] === 0x06));
+
+        if (!isZipSig) {
+          return res.status(400).json({ error: "Uploaded file is not a valid .zip archive." });
+        }
+
+        const defaultCategory = sanitizeText(req.body?.defaultCategory, 80) || undefined;
+        const author = sanitizeText(req.body?.author, 100) || undefined;
+        const rawTool = sanitizeText(req.body?.relatedTool, 40);
+        const relatedTool = VALID_BLOG_TOOLS.has(rawTool) ? (rawTool as any) : undefined;
+
+        const extraction = await extractBlogsFromZipData(new Uint8Array(buf), {
+          defaultCategory,
+          author,
+          relatedTool,
+        });
+
+        if (extraction.error && extraction.items.length === 0) {
+          return res.status(400).json({ error: extraction.error });
+        }
+
+        const sanitized = extraction.items
+          .slice(0, 200)
+          .map((item) => sanitizeBlogRecord(item))
+          .filter((b: any): b is any => Boolean(b));
+
+        if (sanitized.length === 0) {
+          return res.status(400).json({
+            error: "No valid blog articles found inside the ZIP archive.",
+            skippedFiles: extraction.skippedFiles,
+          });
+        }
+
+        const incomingIds = new Set(sanitized.map((b) => b.id));
+        storedBlogs.customBlogs = [
+          ...sanitized,
+          ...storedBlogs.customBlogs.filter((b) => !incomingIds.has(b.id)),
+        ];
+        storedBlogs.deletedIds = storedBlogs.deletedIds.filter((id) => !incomingIds.has(id));
+        saveCustomBlogs();
+
+        return res.json({
+          success: true,
+          importedCount: sanitized.length,
+          processedFiles: extraction.processedFiles,
+          skippedFiles: extraction.skippedFiles,
+          customBlogs: storedBlogs.customBlogs,
+          deletedIds: storedBlogs.deletedIds,
+        });
+      } catch (err: any) {
+        console.error("[BlogsZipUpload] Error:", err);
+        return res.status(500).json({ error: "Failed to process ZIP archive." });
+      }
+    }
+  );
+
+  // Admin: Delete/Hide Blog
+  app.delete("/api/admin/blogs/:id", requireAdminAuth, (req, res) => {
+    const targetId = sanitizeSlug(req.params.id);
+    if (!targetId) {
+      return res.status(400).json({ error: "Invalid blog ID." });
+    }
+    storedBlogs.customBlogs = storedBlogs.customBlogs.filter((b) => b.id !== targetId);
+    const isDefault = ALL_BLOG_POSTS.some((b) => b.id === targetId);
+    if (isDefault && !storedBlogs.deletedIds.includes(targetId)) {
+      storedBlogs.deletedIds.push(targetId);
+    }
+    saveCustomBlogs();
+    return res.json({
+      success: true,
+      id: targetId,
+      customBlogs: storedBlogs.customBlogs,
+      deletedIds: storedBlogs.deletedIds,
+    });
+  });
+
+  // Admin: Restore Deleted Built-in Blog
+  app.post("/api/admin/blogs/:id/restore", requireAdminAuth, (req, res) => {
+    const targetId = sanitizeSlug(req.params.id);
+    storedBlogs.deletedIds = storedBlogs.deletedIds.filter((id) => id !== targetId);
+    saveCustomBlogs();
+    return res.json({
+      success: true,
+      id: targetId,
+      customBlogs: storedBlogs.customBlogs,
+      deletedIds: storedBlogs.deletedIds,
+    });
+  });
+
+  // Public Guides endpoint
+  app.get("/api/guides", (_req, res) => {
+    res.json({
+      customGuides: storedGuides.customGuides,
+      deletedIds: storedGuides.deletedIds,
+    });
+  });
+
+  // Admin: Add or Update Single Guide
+  app.post("/api/admin/guides", requireAdminAuth, (req, res) => {
+    const guide = sanitizeGuideRecord(req.body);
+    if (!guide) {
+      return res.status(400).json({ error: "Guide title and summary are required." });
+    }
+    storedGuides.customGuides = [
+      guide,
+      ...storedGuides.customGuides.filter((g) => g.id !== guide.id),
+    ];
+    storedGuides.deletedIds = storedGuides.deletedIds.filter((id) => id !== guide.id);
+    saveCustomGuides();
+    return res.json({
+      success: true,
+      guide,
+      customGuides: storedGuides.customGuides,
+      deletedIds: storedGuides.deletedIds,
+    });
+  });
+
+  // Admin: Bulk Upload Guides
+  app.post("/api/admin/guides/bulk", requireAdminAuth, (req, res) => {
+    const rawList = Array.isArray(req.body)
+      ? req.body
+      : Array.isArray(req.body?.guides)
+      ? req.body.guides
+      : [];
+    if (rawList.length === 0) {
+      return res.status(400).json({ error: "Provide a non-empty array of guides." });
+    }
+    if (rawList.length > 200) {
+      return res.status(400).json({ error: "Maximum 200 guides allowed per bulk upload." });
+    }
+
+    const sanitized = rawList
+      .map((item: unknown) => sanitizeGuideRecord(item))
+      .filter((g: any): g is any => Boolean(g));
+
+    if (sanitized.length === 0) {
+      return res.status(400).json({ error: "No valid guides found in upload." });
+    }
+
+    const incomingIds = new Set(sanitized.map((g) => g.id));
+    storedGuides.customGuides = [
+      ...sanitized,
+      ...storedGuides.customGuides.filter((g) => !incomingIds.has(g.id)),
+    ];
+    storedGuides.deletedIds = storedGuides.deletedIds.filter((id) => !incomingIds.has(id));
+    saveCustomGuides();
+
+    return res.json({
+      success: true,
+      importedCount: sanitized.length,
+      customGuides: storedGuides.customGuides,
+      deletedIds: storedGuides.deletedIds,
+    });
+  });
+
+  // Admin: Delete/Hide Guide
+  app.delete("/api/admin/guides/:id", requireAdminAuth, (req, res) => {
+    const targetId = sanitizeSlug(req.params.id);
+    if (!targetId) {
+      return res.status(400).json({ error: "Invalid guide ID." });
+    }
+    storedGuides.customGuides = storedGuides.customGuides.filter((g) => g.id !== targetId);
+    if (!storedGuides.deletedIds.includes(targetId)) {
+      storedGuides.deletedIds.push(targetId);
+    }
+    saveCustomGuides();
+    return res.json({
+      success: true,
+      id: targetId,
+      customGuides: storedGuides.customGuides,
+      deletedIds: storedGuides.deletedIds,
+    });
+  });
+
+  // Admin: Restore Deleted Built-in Guide
+  app.post("/api/admin/guides/:id/restore", requireAdminAuth, (req, res) => {
+    const targetId = sanitizeSlug(req.params.id);
+    storedGuides.deletedIds = storedGuides.deletedIds.filter((id) => id !== targetId);
+    saveCustomGuides();
+    return res.json({
+      success: true,
+      id: targetId,
+      customGuides: storedGuides.customGuides,
+      deletedIds: storedGuides.deletedIds,
     });
   });
 
@@ -2229,6 +2899,13 @@ Timestamp: ${new Date().toLocaleString()}`,
     ];
 
     const urlEntries: { loc: string; changefreq: string; priority: string }[] = [];
+    const seenLocs = new Set<string>();
+    const pushUrl = (loc: string, changefreq: string, priority: string) => {
+      if (!seenLocs.has(loc)) {
+        seenLocs.add(loc);
+        urlEntries.push({ loc, changefreq, priority });
+      }
+    };
 
     for (const key of publicTabKeys) {
       const cfg = STATIC_ROUTE_SEO[key];
@@ -2238,27 +2915,21 @@ Timestamp: ${new Date().toLocaleString()}`,
           : ["products", "savings", "range", "charging", "solar", "blogs"].includes(key)
           ? "0.9"
           : "0.8";
-      urlEntries.push({
-        loc: `${origin}${cfg.canonicalPath}`,
-        changefreq: key === "home" || key === "products" || key === "blogs" ? "weekly" : "monthly",
-        priority,
-      });
+      pushUrl(
+        `${origin}${cfg.canonicalPath}`,
+        key === "home" || key === "products" || key === "blogs" ? "weekly" : "monthly",
+        priority
+      );
     }
 
     for (const model of liveCatalog) {
-      urlEntries.push({
-        loc: `${origin}/ev/${encodeURIComponent(model.id)}`,
-        changefreq: "monthly",
-        priority: "0.75",
-      });
+      if (!model?.id) continue;
+      pushUrl(`${origin}/ev/${encodeURIComponent(model.id)}`, "monthly", "0.75");
     }
 
-    for (const post of ALL_BLOG_POSTS) {
-      urlEntries.push({
-        loc: `${origin}/blogs/${encodeURIComponent(post.id)}`,
-        changefreq: "monthly",
-        priority: "0.75",
-      });
+    for (const post of getMergedServerBlogs()) {
+      if (!post?.id) continue;
+      pushUrl(`${origin}/blogs/${encodeURIComponent(post.id)}`, "monthly", "0.75");
     }
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
@@ -2310,7 +2981,7 @@ ${urlEntries
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
         const origin = getRequestOrigin(req);
-        const resolvedSeo = resolveSeoForPath(req.path, req.url.split("?")[1] || "", origin, liveCatalog, ALL_BLOG_POSTS);
+        const resolvedSeo = resolveSeoForPath(req.path, req.url.split("?")[1] || "", origin, liveCatalog, getMergedServerBlogs());
         const htmlWithSeo = injectSeoIntoHtml(transformed, resolvedSeo);
         return res.status(200).set({ "Content-Type": "text/html" }).end(htmlWithSeo);
       } catch (err) {
@@ -2327,7 +2998,7 @@ ${urlEntries
       try {
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
         const origin = getRequestOrigin(req);
-        const resolvedSeo = resolveSeoForPath(req.path, req.url.split("?")[1] || "", origin, liveCatalog, ALL_BLOG_POSTS);
+        const resolvedSeo = resolveSeoForPath(req.path, req.url.split("?")[1] || "", origin, liveCatalog, getMergedServerBlogs());
         const htmlWithSeo = injectSeoIntoHtml(rawHtml, resolvedSeo);
         res.status(200).set({ "Content-Type": "text/html" }).send(htmlWithSeo);
       } catch {
