@@ -251,9 +251,9 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
   blogs: {
     title: 'EV Guides, Battery Tips & News Blog | goinfoEV',
     description:
-      'Read 40+ expert EV guides on LFP batteries, electricity tariffs, solar charging, maintenance, and buyer checklists in English and Roman Urdu.',
+      'Read 40+ expert EV guides in English on LFP batteries, electricity tariffs, solar charging, maintenance, and buyer checklists.',
     keywords:
-      'EV blog Pakistan, electric scooter maintenance guides, LFP battery tips, NEPRA EV tariff guides, Roman Urdu EV articles',
+      'EV blog Pakistan, electric scooter maintenance guides, LFP battery tips, NEPRA EV tariff guides, electric bike buyer guides',
     canonicalPath: '/blogs',
     robots: 'index, follow',
     ogType: 'website',

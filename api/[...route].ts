@@ -532,11 +532,27 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ ok: true });
   }
 
-  const url = String(req.url || '').split('?')[0];
+  const url = String(req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
   const origin = getOrigin(req);
   const contentType = String(req.headers?.['content-type'] || '').toLowerCase();
   const isMultipart = contentType.includes('multipart/form-data');
   const body = isMultipart ? {} : await readJsonBody(req);
+
+  const syncMemoryCatalogFromTmp = () => {
+    try {
+      if (fs.existsSync(TMP_CATALOG_FILE)) {
+        const tmpParsed = JSON.parse(fs.readFileSync(TMP_CATALOG_FILE, 'utf-8'));
+        if (Array.isArray(tmpParsed)) {
+          memoryCatalog = tmpParsed;
+          catalogPersisted = true;
+        } else if (tmpParsed && Array.isArray(tmpParsed.models)) {
+          memoryCatalog = tmpParsed.models;
+          catalogPersisted = true;
+          catalogUpdatedAt = Number(tmpParsed.updatedAt) || catalogUpdatedAt;
+        }
+      }
+    } catch {}
+  };
 
   // 0. Health check
   if (url.endsWith('/api/health')) {
@@ -553,19 +569,7 @@ export default async function handler(req: any, res: any) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
-    try {
-      if (fs.existsSync(TMP_CATALOG_FILE)) {
-        const tmpParsed = JSON.parse(fs.readFileSync(TMP_CATALOG_FILE, 'utf-8'));
-        if (Array.isArray(tmpParsed)) {
-          memoryCatalog = tmpParsed;
-          catalogPersisted = true;
-        } else if (tmpParsed && Array.isArray(tmpParsed.models)) {
-          memoryCatalog = tmpParsed.models;
-          catalogPersisted = true;
-          catalogUpdatedAt = Number(tmpParsed.updatedAt) || catalogUpdatedAt;
-        }
-      }
-    } catch {}
+    syncMemoryCatalogFromTmp();
     return res.status(200).json({
       success: true,
       count: memoryCatalog.length,
@@ -581,7 +585,7 @@ export default async function handler(req: any, res: any) {
     }
     memoryCatalog = [];
     writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, count: 0, models: [], updatedAt: catalogUpdatedAt });
+    return res.status(200).json({ success: true, count: 0, models: [], persisted: true, updatedAt: catalogUpdatedAt });
   }
 
   if (url.startsWith('/api/catalog/brands/') && req.method === 'DELETE') {
@@ -638,13 +642,14 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'models must be an array' });
     }
     if (chunkMode === 'append') {
+      syncMemoryCatalogFromTmp();
       const incomingIds = new Set(savedModels.map((m: any) => m?.id).filter(Boolean));
       memoryCatalog = [...memoryCatalog.filter((m: any) => !incomingIds.has(m?.id)), ...savedModels];
     } else {
       memoryCatalog = savedModels;
     }
     writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, persisted: true, updatedAt: catalogUpdatedAt });
   }
 
   if (url === '/api/admin/catalog/reset' && req.method === 'POST') {

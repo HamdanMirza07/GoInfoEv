@@ -853,7 +853,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div>
                     <h3 className="text-sm font-black text-[#071B2B]">Blogs &amp; EV Insights Library</h3>
                     <p className="text-xs text-slate-500">
-                      40+ researched articles in English &amp; Roman Urdu covering batteries, tariffs, and rider ROI
+                      40+ researched English articles covering batteries, tariffs, and rider ROI
                     </p>
                   </div>
                   <button

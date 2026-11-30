@@ -88,6 +88,8 @@ export const AdminFleetManager: React.FC = () => {
   const brandsScrollRef = useRef<HTMLDivElement>(null);
   const [showBrandManagerModal, setShowBrandManagerModal] = useState<boolean>(false);
   const [brandManagerSearch, setBrandManagerSearch] = useState<string>('');
+  const [brandManagerError, setBrandManagerError] = useState<string>('');
+  const [publishError, setPublishError] = useState<string>('');
 
   // Scroll horizontal brand strip
   const scrollBrands = (direction: 'left' | 'right') => {
@@ -180,15 +182,15 @@ export const AdminFleetManager: React.FC = () => {
   const executeConfirmedDelete = async () => {
     if (!deleteConfirmation.isOpen) return;
     setIsDeleting(true);
+    setBrandManagerError('');
 
     try {
       if (deleteConfirmation.type === 'model' && deleteConfirmation.id) {
         const ok = await deleteModel(deleteConfirmation.id);
         if (!ok) {
-          setStatusMessage({
-            type: 'error',
-            text: `Failed to delete product "${deleteConfirmation.name}" on the server. Please make sure you are signed in and try again.`
-          });
+          const msg = `Failed to delete product "${deleteConfirmation.name}" on the server. Please make sure you are signed in and try again.`;
+          setStatusMessage({ type: 'error', text: msg });
+          setBrandManagerError(msg);
           return;
         }
         setStatusMessage({
@@ -200,10 +202,9 @@ export const AdminFleetManager: React.FC = () => {
         const count = deleteConfirmation.count || 0;
         const ok = await deleteBrand(brandToDelete);
         if (!ok) {
-          setStatusMessage({
-            type: 'error',
-            text: `Failed to delete brand fleet "${brandToDelete}" on the server. Please try again.`
-          });
+          const msg = `Failed to delete brand fleet "${brandToDelete}" on the server. Please sign in and try again.`;
+          setStatusMessage({ type: 'error', text: msg });
+          setBrandManagerError(msg);
           return;
         }
         if (selectedBrandFilter.toLowerCase() === brandToDelete.toLowerCase()) {
@@ -216,13 +217,13 @@ export const AdminFleetManager: React.FC = () => {
       } else if (deleteConfirmation.type === 'all') {
         const ok = await deleteAllBrands();
         if (!ok) {
-          setStatusMessage({
-            type: 'error',
-            text: `Failed to delete all brand fleets on the server. Please make sure you are signed in and try again.`
-          });
+          const msg = `Failed to delete all brand fleets on the server. Please sign in with Admin passcode and try again.`;
+          setStatusMessage({ type: 'error', text: msg });
+          setBrandManagerError(msg);
           return;
         }
         setSelectedBrandFilter('all');
+        setShowBrandManagerModal(false);
         setStatusMessage({
           type: 'success',
           text: `🗑️ All brand fleets and vehicle models have been deleted permanently.`
@@ -230,10 +231,9 @@ export const AdminFleetManager: React.FC = () => {
       }
     } catch (err: any) {
       console.error('Delete error:', err);
-      setStatusMessage({
-        type: 'error',
-        text: `Failed to delete: ${err?.message || 'Server error'}`
-      });
+      const msg = `Failed to delete: ${err?.message || 'Server error'}`;
+      setStatusMessage({ type: 'error', text: msg });
+      setBrandManagerError(msg);
     } finally {
       setIsDeleting(false);
       setDeleteConfirmation({ isOpen: false, type: 'model', name: '' });
@@ -516,6 +516,7 @@ export const AdminFleetManager: React.FC = () => {
   const handleCommitUpload = async () => {
     if (stagedModels.length === 0) return;
     setIsProcessing(true);
+    setPublishError('');
     try {
       const targetBrand = targetBrandOverride === 'auto'
         ? parseResult?.detectedBrand
@@ -525,7 +526,7 @@ export const AdminFleetManager: React.FC = () => {
       if (res.success) {
         setStatusMessage({
           type: 'success',
-          text: `🎉 Successfully published ${res.count} products to the live catalog (${importMode === 'replace' ? `Replaced existing ${targetBrand || ''} models` : 'Appended to catalog'})!`
+          text: `🎉 Successfully published ${res.count} products to the live catalog (${importMode === 'replace' ? (targetBrand ? `Replaced existing ${targetBrand} models` : 'Replaced matching brand fleets') : 'Appended to catalog'})!`
         });
         // Clear staging
         setStagedModels([]);
@@ -535,15 +536,19 @@ export const AdminFleetManager: React.FC = () => {
         setZipSummary(null);
         if (fileInputRef.current) fileInputRef.current.value = '';
       } else {
+        const errText = res.error || 'Failed to persist published models to server.';
+        setPublishError(errText);
         setStatusMessage({
           type: 'error',
-          text: res.error || 'Failed to persist published models to server.'
+          text: errText
         });
       }
     } catch (err: any) {
+      const errText = `Failed to save catalog: ${err?.message || 'Server error'}`;
+      setPublishError(errText);
       setStatusMessage({
         type: 'error',
-        text: `Failed to save catalog: ${err?.message || 'Server error'}`
+        text: errText
       });
     } finally {
       setIsProcessing(false);
@@ -945,7 +950,7 @@ export const AdminFleetManager: React.FC = () => {
                 Step 2: Review &amp; Confirm Import
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Target Action: <strong className="text-slate-800 uppercase">{importMode}</strong> &bull; Brand: <strong className="text-blue-600">{parseResult?.detectedBrand || 'Mixed/Detected'}</strong>
+                Target Action: <strong className="text-slate-800 uppercase">{importMode}</strong> &bull; Brand: <strong className="text-blue-600">{parseResult?.detectedBrand || `All Imported Brands (${new Set(stagedModels.map(m => m?.brand).filter(Boolean)).size})`}</strong>
               </p>
             </div>
 
@@ -958,6 +963,7 @@ export const AdminFleetManager: React.FC = () => {
                   setSelectedFile(null);
                   setCsvRawText('');
                   setZipSummary(null);
+                  setPublishError('');
                 }}
                 className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-bold transition-colors cursor-pointer"
               >
@@ -974,10 +980,17 @@ export const AdminFleetManager: React.FC = () => {
                 ) : (
                   <Check className="w-4 h-4" />
                 )}
-                <span>Publish {stagedModels.length} Models to Catalog</span>
+                <span>{isProcessing ? 'Publishing...' : `Publish ${stagedModels.length} Models to Catalog`}</span>
               </button>
             </div>
           </div>
+
+          {publishError && (
+            <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{publishError}</span>
+            </div>
+          )}
 
           {/* Staged Table */}
           <div className="overflow-x-auto rounded-2xl border border-slate-200">
@@ -1392,6 +1405,12 @@ export const AdminFleetManager: React.FC = () => {
 
             {/* Search Filter for Brands & Delete All */}
             <div className="p-4 bg-slate-50 border-b border-slate-200 space-y-3">
+              {brandManagerError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{brandManagerError}</span>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-3">
                 <div className="relative flex-1">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1516,7 +1535,7 @@ export const AdminFleetManager: React.FC = () => {
 
       {/* IN-APP DELETE CONFIRMATION MODAL (Reliable, never blocks or freezes in iframe) */}
       {deleteConfirmation.isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs animate-fadeIn">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-xs animate-fadeIn">
           <div 
             className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}

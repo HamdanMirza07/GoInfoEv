@@ -445,6 +445,13 @@ export function parseEVModelsCSV(
         notes: notesRaw || undefined
       });
     }
+
+    if (!targetBrandOverride) {
+      const uniqueBrands = Array.from(
+        new Set(parsedModels.map((m) => normalizeBrandName(m.brand).trim()).filter(Boolean))
+      );
+      detectedBrand = uniqueBrands.length === 1 ? uniqueBrands[0] : undefined;
+    }
   } else {
     // SCRAPER / RAW FORMAT PARSER
     // Handles formats like WebScraper / Octoparse CSVs (Metro, Jinpeng, Crown, Yadea)
@@ -665,6 +672,13 @@ export function parseEVModelsCSV(
         });
       }
     }
+  }
+
+  if (!targetBrandOverride) {
+    const uniqueBrands = Array.from(
+      new Set(parsedModels.map((m) => normalizeBrandName(m.brand).trim()).filter(Boolean))
+    );
+    detectedBrand = uniqueBrands.length === 1 ? uniqueBrands[0] : undefined;
   }
 
   return {

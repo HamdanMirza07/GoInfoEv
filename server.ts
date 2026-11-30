@@ -2359,7 +2359,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
       return res.status(500).json({ error: `Failed to persist catalog clear: ${e?.message || "Write error"}` });
     }
-    res.json({ success: true, count: 0, models: [], updatedAt: catalogUpdatedAt });
+    res.json({ success: true, count: 0, models: [], persisted: true, updatedAt: catalogUpdatedAt });
   });
 
   // 1c. Direct Image File Upload API (Admin only, raster formats & magic-byte verified)
@@ -2412,7 +2412,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
       return res.status(500).json({ error: `Failed to persist catalog to disk: ${e?.message || "Write error"}` });
     }
-    res.json({ success: true, count: liveCatalog.length, models: liveCatalog, updatedAt: catalogUpdatedAt });
+    res.json({ success: true, count: liveCatalog.length, models: liveCatalog, persisted: true, updatedAt: catalogUpdatedAt });
   });
 
   // 3. Admin reset catalog to baseline

@@ -268,8 +268,9 @@ export const SmartCSVConverterModal: React.FC<SmartCSVConverterModalProps> = ({
     if (convertedModels.length === 0) return;
     setIsProcessing(true);
     try {
+      const uniqueBrands = Array.from(new Set(convertedModels.map(m => m.brand).filter(Boolean)));
       const targetBrand = defaultBrand === 'auto'
-        ? convertedModels[0]?.brand
+        ? (uniqueBrands.length === 1 ? uniqueBrands[0] : undefined)
         : (defaultBrand === 'custom' ? customBrand : defaultBrand);
 
       const res = await importModels(convertedModels, importMode, targetBrand);

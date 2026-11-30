@@ -356,7 +356,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     try {
       const approxTotalBytes = JSON.stringify({ models: updatedList }).length;
-      const MAX_CHUNK_BYTES = 1_800_000;
+      const MAX_CHUNK_BYTES = 1_200_000;
 
       if (approxTotalBytes <= MAX_CHUNK_BYTES || updatedList.length === 0) {
         const res = await adminFetch('/api/admin/catalog/save', {
@@ -460,12 +460,35 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     let updatedList: EVModel[] = [];
     const replacedIds: string[] = [];
 
+    const incomingBrandSet = new Set(
+      newModels.map((m) => normalizeBrandName(m?.brand || '').toLowerCase().trim()).filter(Boolean)
+    );
+
     if (mode === 'replace') {
-      const brandToReplace = normalizeBrandName(targetBrand || newModels[0]?.brand || '').toLowerCase().trim();
-      if (brandToReplace && brandToReplace !== 'custom ev') {
+      const normalizedTarget = targetBrand ? normalizeBrandName(targetBrand).toLowerCase().trim() : '';
+      const isSingleBrandReplace = Boolean(
+        normalizedTarget &&
+          normalizedTarget !== 'custom ev' &&
+          normalizedTarget !== 'auto' &&
+          normalizedTarget !== 'multiple'
+      );
+
+      if (isSingleBrandReplace) {
         const remaining: EVModel[] = [];
         for (const m of previousList) {
-          if (normalizeBrandName(m?.brand || '').toLowerCase().trim() === brandToReplace) {
+          if (normalizeBrandName(m?.brand || '').toLowerCase().trim() === normalizedTarget) {
+            if (m?.id) replacedIds.push(String(m.id).trim());
+          } else {
+            remaining.push(m);
+          }
+        }
+        updatedList = [...remaining, ...newModels];
+      } else if (incomingBrandSet.size > 0) {
+        // Multi-brand CSV replace: replace all existing models belonging to any brand present in the import
+        const remaining: EVModel[] = [];
+        for (const m of previousList) {
+          const bNorm = normalizeBrandName(m?.brand || '').toLowerCase().trim();
+          if (bNorm && incomingBrandSet.has(bNorm)) {
             if (m?.id) replacedIds.push(String(m.id).trim());
           } else {
             remaining.push(m);
@@ -473,7 +496,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
         }
         updatedList = [...remaining, ...newModels];
       } else {
-        updatedList = [...previousList, ...newModels];
+        updatedList = [...newModels];
       }
     } else {
       // Append mode: update if matching id exists, otherwise append
@@ -483,9 +506,6 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
 
     const incomingIdSet = new Set(newModels.map((m) => String(m?.id || '').trim()).filter(Boolean));
-    const incomingBrandSet = new Set(
-      newModels.map((m) => normalizeBrandName(m?.brand || '').toLowerCase().trim()).filter(Boolean)
-    );
     const prevMeta = loadCatalogMeta();
     const nextDeletedIds = Array.from(
       new Set([
@@ -776,16 +796,25 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
       const res = await adminFetch('/api/catalog/clear', {
         method: 'DELETE',
       });
-      if (res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok || (res.status === 404 && !contentType.includes('application/json'))) {
         return true;
       }
       const fallback = await persistModels([], previousList);
-      if (!fallback.success) saveCatalogMeta(prevMeta);
+      if (!fallback.success) {
+        saveCatalogMeta(prevMeta);
+        setModels(previousList);
+        saveCatalogToLocalStorage(previousList);
+      }
       return fallback.success;
     } catch (err) {
       console.warn('Backend clear route failed, falling back to full save:', err);
       const fallback = await persistModels([], previousList);
-      if (!fallback.success) saveCatalogMeta(prevMeta);
+      if (!fallback.success) {
+        saveCatalogMeta(prevMeta);
+        setModels(previousList);
+        saveCatalogToLocalStorage(previousList);
+      }
       return fallback.success;
     } finally {
       endMutation();
