@@ -139,9 +139,9 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
     }
 
     // Inline key-value header lines at top before sections (e.g., "Keywords: ...", "Meta Description: ...")
-    if (!currentSection && introParagraphs.length === 0 && /^(seo\s*title|meta\s*title|meta\s*description|keywords|focus\s*keyword|category|author|slug)\s*:/i.test(line)) {
+    if (!currentSection && introParagraphs.length === 0 && /^(seo\s*title|meta\s*title|meta\s*description|keywords|focus\s*keyword|category|author|slug|image|cover\s*image|thumbnail)\s*:/i.test(line)) {
       const idx = line.indexOf(':');
-      const k = line.slice(0, idx).trim().toLowerCase().replace(/\s+/g, '');
+      const k = line.slice(0, idx).trim().toLowerCase().replace(/[\s_]+/g, '');
       const v = line.slice(idx + 1).trim();
       if (k === 'seotitle' || k === 'metatitle') meta.seotitle = v;
       else if (k === 'metadescription') meta.seodescription = v;
@@ -149,6 +149,14 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
       else if (k === 'category') meta.category = v;
       else if (k === 'author') meta.author = v;
       else if (k === 'slug') meta.slug = v;
+      else if (k === 'image' || k === 'coverimage' || k === 'thumbnail') meta.image = v;
+      continue;
+    }
+
+    // Markdown image line: ![alt](url)
+    const mdImgMatch = line.match(/^!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/);
+    if (mdImgMatch) {
+      if (!meta.image) meta.image = mdImgMatch[1].trim();
       continue;
     }
 
@@ -310,6 +318,7 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
   const seoTitle = (opts.seoTitle || meta.seotitle || meta['seo_title'] || title).trim();
   const seoDescription = (opts.seoDescription || meta.seodescription || meta['seo_description'] || meta.description || excerpt).trim();
   const seoKeywords = (opts.seoKeywords || meta.keywords || meta.seokeywords || '').trim();
+  const coverImage = (meta.coverimage || meta['cover_image'] || meta.image || meta.thumbnail || '').trim() || undefined;
 
   return {
     id,
@@ -325,6 +334,7 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
     ...(seoTitle ? { seoTitle } : {}),
     ...(seoDescription ? { seoDescription } : {}),
     ...(seoKeywords ? { seoKeywords } : {}),
+    ...(coverImage ? { coverImage } : {}),
     content: {
       introduction: introText,
       sections: finalSections,
@@ -363,6 +373,12 @@ export function parseHtmlFileToBlog(rawHtml: string, opts: SeoTextParseOptions =
     cleaned.match(/<meta[^>]+name=["']keywords["'][^>]+content=["']([^"']+)["']/i) ||
     cleaned.match(/<meta[^>]+content=["']([^"']+)["'][^>]+name=["']keywords["']/i);
 
+  const ogImageMatch =
+    cleaned.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i) ||
+    cleaned.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i) ||
+    cleaned.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i);
+  const firstImgMatch = cleaned.match(/<img[^>]+src=["']([^"']+)["']/i);
+
   // Convert structural tags to safe Markdown-like lines before stripping tags
   const pseudoMd = cleaned
     .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, (_, inner) => `\n# ${stripHtmlTags(inner)}\n\n`)
@@ -375,6 +391,7 @@ export function parseHtmlFileToBlog(rawHtml: string, opts: SeoTextParseOptions =
   const safeTitle = titleMatch ? stripHtmlTags(titleMatch[1]) : undefined;
   const safeDesc = metaDescMatch ? stripHtmlTags(metaDescMatch[1]) : undefined;
   const safeKeywords = metaKeyMatch ? stripHtmlTags(metaKeyMatch[1]) : undefined;
+  const extractedCover = (firstImgMatch?.[1] || ogImageMatch?.[1] || '').trim() || undefined;
 
   const parsed = parseSingleSeoTextBlock(pseudoMd, {
     ...opts,
@@ -382,6 +399,10 @@ export function parseHtmlFileToBlog(rawHtml: string, opts: SeoTextParseOptions =
     seoDescription: opts.seoDescription || safeDesc,
     seoKeywords: opts.seoKeywords || safeKeywords,
   });
+
+  if (parsed && extractedCover && !parsed.coverImage) {
+    parsed.coverImage = extractedCover;
+  }
 
   return parsed;
 }
@@ -517,6 +538,7 @@ export function normalizeBlogObject(raw: Record<string, any>, fallbackCategory?:
   const seoTitle = String(raw.seoTitle || raw.seo_title || '').trim() || undefined;
   const seoDescription = String(raw.seoDescription || raw.seo_description || '').trim() || undefined;
   const seoKeywords = String(raw.seoKeywords || raw.seo_keywords || raw.keywords || '').trim() || undefined;
+  const coverImage = String(raw.coverImage || raw.cover_image || raw.image || raw.thumbnail || '').trim() || undefined;
 
   return {
     id,
@@ -532,6 +554,7 @@ export function normalizeBlogObject(raw: Record<string, any>, fallbackCategory?:
     ...(seoTitle ? { seoTitle } : {}),
     ...(seoDescription ? { seoDescription } : {}),
     ...(seoKeywords ? { seoKeywords } : {}),
+    ...(coverImage ? { coverImage } : {}),
     content: {
       introduction: intro,
       sections,
@@ -544,13 +567,47 @@ export interface ZipBlogExtractionResult {
   items: BlogPost[];
   processedFiles: string[];
   skippedFiles: { name: string; reason: string }[];
+  matchedImagesCount?: number;
   error?: string;
 }
 
-const MAX_ZIP_FILES = 100;
+const MAX_ZIP_FILES = 250;
 const MAX_ENTRY_BYTES = 2 * 1024 * 1024; // 2 MB per text file
-const MAX_TOTAL_UNCOMPRESSED_BYTES = 15 * 1024 * 1024; // 15 MB total
+const MAX_IMAGE_ENTRY_BYTES = 5 * 1024 * 1024; // 5 MB per image file
+const MAX_TOTAL_UNCOMPRESSED_BYTES = 40 * 1024 * 1024; // 40 MB total
 const ALLOWED_ZIP_EXTENSIONS = new Set(['.txt', '.md', '.markdown', '.json', '.csv', '.html', '.htm']);
+const ALLOWED_ZIP_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  if (typeof Buffer !== 'undefined') {
+    return Buffer.from(bytes).toString('base64');
+  }
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const slice = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...slice);
+  }
+  return btoa(binary);
+}
+
+function extToImageMime(ext: string): string {
+  if (ext === '.png') return 'image/png';
+  if (ext === '.webp') return 'image/webp';
+  if (ext === '.gif') return 'image/gif';
+  return 'image/jpeg';
+}
+
+function normalizeZipRelPath(raw: string): string {
+  return raw
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '')
+    .replace(/\\/g, '/')
+    .split('?')[0]
+    .split('#')[0]
+    .trim()
+    .toLowerCase();
+}
 
 export async function extractBlogsFromZipData(
   data: ArrayBuffer | Uint8Array,
@@ -568,12 +625,25 @@ export async function extractBlogsFromZipData(
       items: [],
       processedFiles: [],
       skippedFiles: [],
+      matchedImagesCount: 0,
       error: 'Invalid or corrupted .ZIP archive.',
     };
   }
 
   const entries = Object.values(zip.files);
   let totalBytes = 0;
+
+  const hasUnsafePath = (name: string) =>
+    name.includes('..') ||
+    name.startsWith('/') ||
+    name.includes('\\') ||
+    name.includes('\0');
+
+  // Pass 1: Extract image assets inside ZIP so blog posts can reference them
+  const imagesByPath = new Map<string, string>();
+  const imagesByFilename = new Map<string, string>();
+  const imagesByStem = new Map<string, string>();
+  const articleEntries: { entry: JSZip.JSZipObject; entryName: string; baseName: string; ext: string }[] = [];
 
   for (const entry of entries) {
     if (entry.dir) continue;
@@ -586,27 +656,97 @@ export async function extractBlogsFromZipData(
       continue;
     }
 
-    // Path traversal guard (checks both normalized name and raw zip header name)
-    const hasUnsafePath = (name: string) =>
-      name.includes('..') ||
-      name.startsWith('/') ||
-      name.includes('\\') ||
-      name.includes('\0');
-
     if (hasUnsafePath(entryName) || hasUnsafePath(origName)) {
       skippedFiles.push({ name: origName, reason: 'Unsafe entry path rejected' });
       continue;
     }
 
-    if (processedFiles.length >= MAX_ZIP_FILES) {
-      skippedFiles.push({ name: entryName, reason: `Archive limit (${MAX_ZIP_FILES} files) reached` });
+    const dotIdx = baseName.lastIndexOf('.');
+    const ext = dotIdx >= 0 ? baseName.slice(dotIdx).toLowerCase() : '';
+
+    if (ALLOWED_ZIP_IMAGE_EXTENSIONS.has(ext)) {
+      const imgBytes = await entry.async('uint8array');
+      if (imgBytes.byteLength > MAX_IMAGE_ENTRY_BYTES) {
+        skippedFiles.push({ name: entryName, reason: 'Image exceeds 5 MB limit' });
+        continue;
+      }
+      totalBytes += imgBytes.byteLength;
+      if (totalBytes > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+        return {
+          items,
+          processedFiles,
+          skippedFiles: [
+            ...skippedFiles,
+            { name: entryName, reason: 'Archive uncompressed size exceeds 40 MB safety limit' },
+          ],
+          matchedImagesCount: 0,
+          error: 'ZIP archive exceeds 40 MB uncompressed safety limit.',
+        };
+      }
+      const dataUrl = `data:${extToImageMime(ext)};base64,${uint8ToBase64(imgBytes)}`;
+      const normPath = normalizeZipRelPath(entryName);
+      const normBase = baseName.toLowerCase();
+      const stem = slugifyBlogId(baseName.slice(0, dotIdx), 'img');
+      imagesByPath.set(normPath, dataUrl);
+      imagesByFilename.set(normBase, dataUrl);
+      imagesByStem.set(stem, dataUrl);
       continue;
     }
 
-    const dotIdx = baseName.lastIndexOf('.');
-    const ext = dotIdx >= 0 ? baseName.slice(dotIdx).toLowerCase() : '';
     if (!ALLOWED_ZIP_EXTENSIONS.has(ext)) {
       skippedFiles.push({ name: entryName, reason: `Unsupported file type (${ext || 'none'})` });
+      continue;
+    }
+
+    articleEntries.push({ entry, entryName, baseName, ext });
+  }
+
+  // Skip bundle index.html / index.htm if sibling article files are present
+  const nonIndexEntries = articleEntries.filter(
+    (item) => !/^index\.html?$/i.test(item.baseName)
+  );
+  const entriesToProcess = nonIndexEntries.length > 0 ? nonIndexEntries : articleEntries;
+  if (nonIndexEntries.length > 0) {
+    for (const skippedIdx of articleEntries.filter((item) => /^index\.html?$/i.test(item.baseName))) {
+      skippedFiles.push({
+        name: skippedIdx.entryName,
+        reason: 'Bundle index page skipped (individual blog articles imported)',
+      });
+    }
+  }
+
+  let matchedImagesCount = 0;
+
+  const attachZipCoverImage = (post: BlogPost, fileStem?: string): BlogPost => {
+    let resolved: string | undefined;
+    const rawRef = post.coverImage;
+    if (rawRef && !/^https?:\/\//i.test(rawRef) && !rawRef.startsWith('data:') && !rawRef.startsWith('/uploads/')) {
+      const normRef = normalizeZipRelPath(rawRef);
+      const refBase = normRef.split('/').pop() || normRef;
+      const refDot = refBase.lastIndexOf('.');
+      const refStem = slugifyBlogId(refDot >= 0 ? refBase.slice(0, refDot) : refBase, 'img');
+      resolved = imagesByPath.get(normRef) || imagesByFilename.get(refBase) || imagesByStem.get(refStem);
+    }
+    if (!resolved) {
+      resolved =
+        imagesByStem.get(slugifyBlogId(post.id, 'img')) ||
+        (fileStem ? imagesByStem.get(slugifyBlogId(fileStem, 'img')) : undefined);
+    }
+    if (resolved) {
+      matchedImagesCount += 1;
+      return { ...post, coverImage: resolved };
+    }
+    // Strip unresolved relative local file paths like "images/foo.png" that wouldn't resolve on the web server
+    if (rawRef && !/^https?:\/\//i.test(rawRef) && !rawRef.startsWith('data:') && !rawRef.startsWith('/')) {
+      const { coverImage: _unused, ...rest } = post;
+      return rest;
+    }
+    return post;
+  };
+
+  for (const { entry, entryName, baseName, ext } of entriesToProcess) {
+    if (processedFiles.length >= MAX_ZIP_FILES) {
+      skippedFiles.push({ name: entryName, reason: `Archive limit (${MAX_ZIP_FILES} files) reached` });
       continue;
     }
 
@@ -622,9 +762,10 @@ export async function extractBlogsFromZipData(
         processedFiles,
         skippedFiles: [
           ...skippedFiles,
-          { name: entryName, reason: 'Archive uncompressed size exceeds 15 MB safety limit' },
+          { name: entryName, reason: 'Archive uncompressed size exceeds 40 MB safety limit' },
         ],
-        error: 'ZIP archive exceeds 15 MB uncompressed safety limit.',
+        matchedImagesCount,
+        error: 'ZIP archive exceeds 40 MB uncompressed safety limit.',
       };
     }
 
@@ -634,6 +775,8 @@ export async function extractBlogsFromZipData(
     const resolvedCategory = folderHint
       ? mapBlogCategory(folderHint)
       : opts.defaultCategory;
+    const dotIdx = baseName.lastIndexOf('.');
+    const fileStem = dotIdx >= 0 ? baseName.slice(0, dotIdx) : baseName;
 
     if (ext === '.json') {
       try {
@@ -651,7 +794,7 @@ export async function extractBlogsFromZipData(
         for (const row of arr) {
           const norm = normalizeBlogObject(row, resolvedCategory);
           if (norm) {
-            items.push(norm);
+            items.push(attachZipCoverImage(norm, fileStem));
             added += 1;
           }
         }
@@ -666,7 +809,7 @@ export async function extractBlogsFromZipData(
       for (const row of rows) {
         const norm = normalizeBlogObject(row, resolvedCategory);
         if (norm) {
-          items.push(norm);
+          items.push(attachZipCoverImage(norm, fileStem));
           added += 1;
         }
       }
@@ -680,7 +823,7 @@ export async function extractBlogsFromZipData(
         relatedTool: opts.relatedTool,
       });
       if (blog) {
-        items.push(blog);
+        items.push(attachZipCoverImage(blog, fileStem));
         processedFiles.push(entryName);
       } else {
         skippedFiles.push({ name: entryName, reason: 'Empty or unreadable HTML content' });
@@ -694,7 +837,7 @@ export async function extractBlogsFromZipData(
         relatedTool: opts.relatedTool,
       });
       if (blogs.length > 0) {
-        items.push(...blogs);
+        items.push(...blogs.map((b) => attachZipCoverImage(b, fileStem)));
         processedFiles.push(entryName);
       } else {
         skippedFiles.push({ name: entryName, reason: 'No readable article content found' });
@@ -702,7 +845,7 @@ export async function extractBlogsFromZipData(
     }
   }
 
-  return { items, processedFiles, skippedFiles };
+  return { items, processedFiles, skippedFiles, matchedImagesCount };
 }
 
 export const SAMPLE_SEO_TEXT = `---

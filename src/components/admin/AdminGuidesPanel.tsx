@@ -204,6 +204,17 @@ export const AdminGuidesPanel: React.FC<AdminGuidesPanelProps> = ({
         onTotalCountChange?.(mergeGuidesList('all', nextState).length);
         setNotice(`Published guide "${payload.title}" live to EV Guides.`);
         resetComposer();
+      } else if (!isJson || res.status === 404 || res.status >= 500) {
+        const nextState: StoredGuidesState = {
+          customGuides: [payload, ...guidesState.customGuides.filter((g) => g.id !== payload.id)],
+          deletedIds: guidesState.deletedIds.filter((id) => id !== payload.id),
+        };
+        setGuidesState(nextState);
+        saveLocalGuidesState(nextState);
+        notifyContentUpdated();
+        onTotalCountChange?.(mergeGuidesList('all', nextState).length);
+        setNotice(`Saved guide "${payload.title}" locally.`);
+        resetComposer();
       } else {
         const err = isJson ? await res.json().catch(() => ({})) : {};
         setError(err.error || 'Failed to publish EV guide.');
@@ -279,6 +290,19 @@ export const AdminGuidesPanel: React.FC<AdminGuidesPanelProps> = ({
         setBulkFilename('');
         setBulkPreview([]);
         setSubMode('library');
+      } else if (!isJson || res.status === 404 || res.status >= 500) {
+        const incomingIds = new Set(bulkPreview.map((g) => g.id));
+        const nextState: StoredGuidesState = {
+          customGuides: [...bulkPreview, ...guidesState.customGuides.filter((g) => !incomingIds.has(g.id))],
+          deletedIds: guidesState.deletedIds.filter((id) => !incomingIds.has(id)),
+        };
+        setGuidesState(nextState);
+        saveLocalGuidesState(nextState);
+        notifyContentUpdated();
+        onTotalCountChange?.(mergeGuidesList('all', nextState).length);
+        setNotice(`Saved ${bulkPreview.length} guides locally.`);
+        setBulkPreview([]);
+        setBulkRawText('');
       } else {
         const err = isJson ? await res.json().catch(() => ({})) : {};
         setError(err.error || 'Bulk guide upload failed.');

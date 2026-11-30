@@ -214,41 +214,13 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
     setSubMode('compose');
   };
 
-  const publishMultiplePosts = async (posts: BlogPost[], successLabel: string) => {
-    if (posts.length === 0) return;
+  const publishMultiplePosts = async (posts: BlogPost[], successLabel: string): Promise<boolean> => {
+    if (posts.length === 0) return false;
     setSaving(true);
     setError('');
     setNotice('');
-    try {
-      const endpoint = posts.length === 1 ? '/api/admin/blogs' : '/api/admin/blogs/bulk';
-      const payload = posts.length === 1 ? posts[0] : { blogs: posts };
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      });
-      if (res.status === 401) {
-        onAuthExpired?.();
-        return;
-      }
-      const isJson = res.headers.get('content-type')?.includes('application/json');
-      if (res.ok && isJson) {
-        const data = await res.json();
-        const nextState: StoredBlogsState = {
-          customBlogs: data.customBlogs || [],
-          deletedIds: data.deletedIds || [],
-        };
-        setBlogsState(nextState);
-        saveLocalBlogsState(nextState);
-        notifyContentUpdated();
-        onTotalCountChange?.(mergeBlogsList(nextState).length);
-        setNotice(successLabel);
-      } else {
-        const err = isJson ? await res.json().catch(() => ({})) : {};
-        setError(err.error || 'Failed to publish blog articles.');
-      }
-    } catch {
+
+    const saveLocallyFallback = (labelSuffix = ' (saved locally)') => {
       const incomingIds = new Set(posts.map((p) => p.id));
       const nextState: StoredBlogsState = {
         customBlogs: [...posts, ...blogsState.customBlogs.filter((b) => !incomingIds.has(b.id))],
@@ -258,7 +230,68 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
       saveLocalBlogsState(nextState);
       notifyContentUpdated();
       onTotalCountChange?.(mergeBlogsList(nextState).length);
-      setNotice(`${successLabel} (saved locally)`);
+      setNotice(`${successLabel}${labelSuffix}`);
+      return true;
+    };
+
+    try {
+      // Split into batches under ~2.2 MB JSON so serverless hosts (e.g. Vercel 4.5 MB limit) never reject image-rich posts
+      const batches: BlogPost[][] = [];
+      let currentBatch: BlogPost[] = [];
+      let currentBytes = 0;
+      for (const post of posts) {
+        const approxBytes = JSON.stringify(post).length;
+        if (currentBatch.length > 0 && (currentBytes + approxBytes > 2_200_000 || currentBatch.length >= 25)) {
+          batches.push(currentBatch);
+          currentBatch = [];
+          currentBytes = 0;
+        }
+        currentBatch.push(post);
+        currentBytes += approxBytes;
+      }
+      if (currentBatch.length > 0) batches.push(currentBatch);
+
+      let latestState: StoredBlogsState | null = null;
+      for (const batch of batches) {
+        const endpoint = batch.length === 1 ? '/api/admin/blogs' : '/api/admin/blogs/bulk';
+        const payload = batch.length === 1 ? batch[0] : { blogs: batch };
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
+          credentials: 'include',
+          body: JSON.stringify(payload),
+        });
+        if (res.status === 401) {
+          onAuthExpired?.();
+          return false;
+        }
+        const isJson = res.headers.get('content-type')?.includes('application/json');
+        if (res.ok && isJson) {
+          const data = await res.json();
+          latestState = {
+            customBlogs: data.customBlogs || [],
+            deletedIds: data.deletedIds || [],
+          };
+        } else if (!isJson || res.status === 404 || res.status >= 500) {
+          return saveLocallyFallback(' (saved locally)');
+        } else {
+          const err = isJson ? await res.json().catch(() => ({})) : {};
+          setError(err.error || 'Failed to publish blog articles.');
+          return false;
+        }
+      }
+
+      if (latestState) {
+        setBlogsState(latestState);
+        saveLocalBlogsState(latestState);
+        notifyContentUpdated();
+        onTotalCountChange?.(mergeBlogsList(latestState).length);
+        setNotice(successLabel);
+        return true;
+      }
+      return false;
+    } catch {
+      return saveLocallyFallback(' (saved locally)');
     } finally {
       setSaving(false);
     }
@@ -270,15 +303,17 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
       setError('Please enter or upload SEO text with a title/heading first.');
       return;
     }
-    await publishMultiplePosts(
+    const ok = await publishMultiplePosts(
       seoParsedPosts,
       `Published ${seoParsedPosts.length} SEO blog article${seoParsedPosts.length > 1 ? 's' : ''} live.`
     );
-    setSeoRawText('');
-    setSeoFilename('');
-    setSeoOverrideTitle('');
-    setSeoOverrideDesc('');
-    setSeoOverrideKeywords('');
+    if (ok) {
+      setSeoRawText('');
+      setSeoFilename('');
+      setSeoOverrideTitle('');
+      setSeoOverrideDesc('');
+      setSeoOverrideKeywords('');
+    }
   };
 
   const handleSeoTextFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -290,20 +325,19 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
     setError('');
   };
 
-  // Handle ZIP File Selection & Client Scan Preview
-  const handleZipFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setError('');
-    setNotice('');
-    setZipFile(file);
+  const scanZipArchive = async (
+    file: File,
+    cat: string,
+    authorName: string,
+    tool: TabType
+  ) => {
     setZipScanning(true);
     try {
       const buffer = await file.arrayBuffer();
       const result = await extractBlogsFromZipData(buffer, {
-        defaultCategory: zipDefaultCategory,
-        author: zipAuthor,
-        relatedTool: zipDefaultTool,
+        defaultCategory: cat,
+        author: authorName,
+        relatedTool: tool,
       });
       setZipScanResult(result);
       if (result.error) {
@@ -316,60 +350,104 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
     }
   };
 
+  // Handle ZIP File Selection & Client Scan Preview
+  const handleZipFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError('');
+    setNotice('');
+    setZipFile(file);
+    await scanZipArchive(file, zipDefaultCategory, zipAuthor, zipDefaultTool);
+  };
+
+  useEffect(() => {
+    if (zipFile) {
+      scanZipArchive(zipFile, zipDefaultCategory, zipAuthor, zipDefaultTool);
+    }
+  }, [zipDefaultCategory, zipDefaultTool, zipAuthor]);
+
   const handleUploadZipToServer = async () => {
     if (!zipFile) return;
     setSaving(true);
     setError('');
     setNotice('');
-    try {
-      const formData = new FormData();
-      formData.append('file', zipFile);
-      formData.append('defaultCategory', zipDefaultCategory);
-      formData.append('author', zipAuthor);
-      formData.append('relatedTool', zipDefaultTool);
 
-      const res = await fetch('/api/admin/blogs/upload-zip', {
-        method: 'POST',
-        headers: getAdminAuthHeaders(),
-        credentials: 'include',
-        body: formData,
-      });
-      if (res.status === 401) {
-        onAuthExpired?.();
-        return;
-      }
-      const isJson = res.headers.get('content-type')?.includes('application/json');
-      if (res.ok && isJson) {
-        const data = await res.json();
-        const nextState: StoredBlogsState = {
-          customBlogs: data.customBlogs || [],
-          deletedIds: data.deletedIds || [],
-        };
-        setBlogsState(nextState);
-        saveLocalBlogsState(nextState);
-        notifyContentUpdated();
-        onTotalCountChange?.(mergeBlogsList(nextState).length);
-        setNotice(
-          `Uploaded ZIP package "${zipFile.name}": ${data.importedCount} blog article${
-            data.importedCount === 1 ? '' : 's'
-          } published live from ${(data.processedFiles || []).length} file(s).`
+    const fallbackToExtractedPublish = async () => {
+      if (zipScanResult && zipScanResult.items.length > 0) {
+        const imgCount = zipScanResult.matchedImagesCount || 0;
+        const ok = await publishMultiplePosts(
+          zipScanResult.items,
+          `Published ${zipScanResult.items.length} blog article${
+            zipScanResult.items.length === 1 ? '' : 's'
+          }${imgCount > 0 ? ` (${imgCount} cover image${imgCount === 1 ? '' : 's'} attached)` : ''} from "${zipFile.name}".`
         );
-        setZipFile(null);
-        setZipScanResult(null);
-        setSubMode('library');
-      } else {
+        if (ok) {
+          setZipFile(null);
+          setZipScanResult(null);
+          setSubMode('library');
+        }
+        return true;
+      }
+      return false;
+    };
+
+    try {
+      // If archive is under 3.8 MB, try direct server ZIP upload first (saves images to /uploads/ on Express)
+      if (zipFile.size <= 3.8 * 1024 * 1024) {
+        const formData = new FormData();
+        formData.append('file', zipFile);
+        formData.append('defaultCategory', zipDefaultCategory);
+        formData.append('author', zipAuthor);
+        formData.append('relatedTool', zipDefaultTool);
+
+        const res = await fetch('/api/admin/blogs/upload-zip', {
+          method: 'POST',
+          headers: getAdminAuthHeaders(),
+          credentials: 'include',
+          body: formData,
+        });
+        if (res.status === 401) {
+          onAuthExpired?.();
+          return;
+        }
+        const isJson = res.headers.get('content-type')?.includes('application/json');
+        if (res.ok && isJson) {
+          const data = await res.json();
+          const nextState: StoredBlogsState = {
+            customBlogs: data.customBlogs || [],
+            deletedIds: data.deletedIds || [],
+          };
+          setBlogsState(nextState);
+          saveLocalBlogsState(nextState);
+          notifyContentUpdated();
+          onTotalCountChange?.(mergeBlogsList(nextState).length);
+          const imgCount = data.matchedImagesCount || zipScanResult?.matchedImagesCount || 0;
+          setNotice(
+            `Uploaded ZIP package "${zipFile.name}": ${data.importedCount} blog article${
+              data.importedCount === 1 ? '' : 's'
+            }${imgCount > 0 ? ` & ${imgCount} cover image${imgCount === 1 ? '' : 's'}` : ''} published live from ${(data.processedFiles || []).length} file(s).`
+          );
+          setZipFile(null);
+          setZipScanResult(null);
+          setSubMode('library');
+          return;
+        }
+
+        // If server rejected due to payload/route/serverless limits and we already extracted valid articles client-side, publish them directly
+        const handled = await fallbackToExtractedPublish();
+        if (handled) return;
+
         const err = isJson ? await res.json().catch(() => ({})) : {};
         setError(err.error || 'Failed to upload ZIP archive.');
+      } else {
+        const handled = await fallbackToExtractedPublish();
+        if (!handled) {
+          setError('No valid blog articles found inside this ZIP archive.');
+        }
       }
     } catch {
-      if (zipScanResult && zipScanResult.items.length > 0) {
-        await publishMultiplePosts(
-          zipScanResult.items,
-          `Published ${zipScanResult.items.length} blog articles from ZIP package`
-        );
-        setZipFile(null);
-        setZipScanResult(null);
-      } else {
+      const handled = await fallbackToExtractedPublish();
+      if (!handled) {
         setError('Network error while uploading ZIP archive.');
       }
     } finally {
@@ -442,8 +520,8 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
       payload.content.takeaways = [payload.excerpt];
     }
 
-    await publishMultiplePosts([payload], `Published "${payload.title}" live to Blogs page.`);
-    resetComposer();
+    const ok = await publishMultiplePosts([payload], `Published "${payload.title}" live to Blogs page.`);
+    if (ok) resetComposer();
   };
 
   const handleBulkFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -471,14 +549,16 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
 
   const handleBulkUploadSubmit = async () => {
     if (bulkPreview.length === 0) return;
-    await publishMultiplePosts(
+    const ok = await publishMultiplePosts(
       bulkPreview,
       `Bulk uploaded ${bulkPreview.length} blog article${bulkPreview.length > 1 ? 's' : ''} live.`
     );
-    setBulkRawText('');
-    setBulkFilename('');
-    setBulkPreview([]);
-    setSubMode('library');
+    if (ok) {
+      setBulkRawText('');
+      setBulkFilename('');
+      setBulkPreview([]);
+      setSubMode('library');
+    }
   };
 
   const handleDeleteBlog = async (id: string) => {
@@ -892,10 +972,10 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
             <div className="text-xs font-extrabold text-slate-800">
               {zipFile
                 ? `Selected Archive: ${zipFile.name} (${(zipFile.size / 1024).toFixed(1)} KB)`
-                : 'Click to Select a .ZIP Archive of Blog Posts (Max 10 MB / 100 files)'}
+                : 'Click to Select a .ZIP Archive of Blog Posts (Max 25 MB / 250 files)'}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
-              Supports nested folders containing .md, .txt, .csv, .json, and text-extracted .html files
+              Supports nested folders containing .md, .txt, .csv, .json, .html files + .png/.jpg/.webp cover images
             </div>
             <input
               type="file"
@@ -914,6 +994,11 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="text-xs font-extrabold text-slate-900 tabular-nums">
                   Extracted {zipScanResult.items.length} valid blog article{zipScanResult.items.length === 1 ? '' : 's'} from {zipScanResult.processedFiles.length} file(s)
+                  {(zipScanResult.matchedImagesCount || 0) > 0 && (
+                    <span className="text-emerald-700 font-bold ml-2">
+                      · {zipScanResult.matchedImagesCount} cover image{zipScanResult.matchedImagesCount === 1 ? '' : 's'} matched
+                    </span>
+                  )}
                   {zipScanResult.skippedFiles.length > 0 && (
                     <span className="text-amber-700 font-semibold ml-2">
                       ({zipScanResult.skippedFiles.length} skipped)
@@ -938,10 +1023,19 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
                 <div className="bg-white border border-slate-200 rounded-xl divide-y divide-slate-200 max-h-60 overflow-y-auto">
                   {zipScanResult.items.map((item) => (
                     <div key={item.id} className="p-3 text-xs flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="font-bold text-slate-900 truncate">{item.title}</div>
-                        <div className="text-[11px] text-slate-500 font-mono">
-                          /blogs/{item.id} · {item.category}
+                      <div className="flex items-center gap-3 min-w-0">
+                        {item.coverImage && (
+                          <img
+                            src={item.coverImage}
+                            alt={item.title}
+                            className="w-12 h-9 object-cover rounded-lg border border-slate-200 shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0">
+                          <div className="font-bold text-slate-900 truncate">{item.title}</div>
+                          <div className="text-[11px] text-slate-500 font-mono truncate">
+                            /blogs/{item.id} · {item.category}
+                          </div>
                         </div>
                       </div>
                       <span className="text-[11px] font-semibold text-slate-600 shrink-0">{item.readTime}</span>

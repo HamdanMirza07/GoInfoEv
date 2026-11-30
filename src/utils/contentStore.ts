@@ -59,7 +59,21 @@ export function saveLocalBlogsState(state: StoredBlogsState) {
   try {
     localStorage.setItem(BLOGS_STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // ignore storage failures
+    try {
+      const compactState: StoredBlogsState = {
+        ...state,
+        customBlogs: (state.customBlogs || []).map((b) => {
+          if (b?.coverImage && b.coverImage.startsWith('data:') && b.coverImage.length > 60_000) {
+            const { coverImage: _largeImg, ...rest } = b;
+            return rest;
+          }
+          return b;
+        }),
+      };
+      localStorage.setItem(BLOGS_STORAGE_KEY, JSON.stringify(compactState));
+    } catch {
+      // ignore storage failures
+    }
   }
 }
 

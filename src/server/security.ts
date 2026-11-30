@@ -6,7 +6,8 @@ import type express from "express";
 export const ADMIN_COOKIE_NAME = "goinfoev_admin_token";
 export const USER_COOKIE_NAME = "goinfoev_user_token";
 
-const ADMIN_AUTH_FILE = path.join(process.cwd(), "admin_auth.json");
+const CWD_ADMIN_AUTH_FILE = path.join(process.cwd(), "admin_auth.json");
+const TMP_ADMIN_AUTH_FILE = "/tmp/admin_auth.json";
 
 interface AdminAuthStore {
   passcodeHash?: string;
@@ -15,31 +16,54 @@ interface AdminAuthStore {
 }
 
 function readAdminAuthStore(): AdminAuthStore {
-  try {
-    if (fs.existsSync(ADMIN_AUTH_FILE)) {
-      const raw = fs.readFileSync(ADMIN_AUTH_FILE, "utf-8");
-      const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === "object") {
-        return parsed as AdminAuthStore;
+  const candidates = process.env.VERCEL
+    ? [TMP_ADMIN_AUTH_FILE, CWD_ADMIN_AUTH_FILE]
+    : [CWD_ADMIN_AUTH_FILE];
+  for (const filePath of candidates) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const raw = fs.readFileSync(filePath, "utf-8");
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          return parsed as AdminAuthStore;
+        }
       }
+    } catch (err) {
+      console.warn("[Security] Could not read admin_auth.json:", err);
     }
-  } catch (err) {
-    console.warn("[Security] Could not read admin_auth.json:", err);
   }
   return {};
 }
 
 function writeAdminAuthStore(store: AdminAuthStore): void {
-  fs.writeFileSync(ADMIN_AUTH_FILE, JSON.stringify(store, null, 2), "utf-8");
+  const json = JSON.stringify(store, null, 2);
+  try {
+    fs.writeFileSync(CWD_ADMIN_AUTH_FILE, json, "utf-8");
+    return;
+  } catch {
+    // Fallback to /tmp in read-only serverless environments
+  }
+  fs.writeFileSync(TMP_ADMIN_AUTH_FILE, json, "utf-8");
 }
 
 // Ephemeral fallback secret generated once per runtime if SESSION_SECRET is unset
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString("hex");
+const VERCEL_DERIVED_SECRET = process.env.VERCEL
+  ? crypto
+      .createHash("sha256")
+      .update(
+        `goinfoev-vercel:${process.env.VERCEL_PROJECT_ID || process.env.VERCEL_URL || "default"}:${process.env.ADMIN_PASSCODE || ""}`
+      )
+      .digest("hex")
+  : "";
 
 function getSigningSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured && configured.length >= 16) {
     return configured;
+  }
+  if (VERCEL_DERIVED_SECRET) {
+    return VERCEL_DERIVED_SECRET;
   }
   return EPHEMERAL_SECRET;
 }
@@ -260,6 +284,20 @@ export function extractAuthToken(req: express.Request, cookieName: string): stri
   return cookies[cookieName] || null;
 }
 
+function appendSetCookieHeader(res: express.Response, cookieValue: string) {
+  if (typeof (res as unknown as { append?: unknown }).append === "function") {
+    res.append("Set-Cookie", cookieValue);
+    return;
+  }
+  const existing = typeof res.getHeader === "function" ? res.getHeader("Set-Cookie") : undefined;
+  const list = Array.isArray(existing)
+    ? existing.map(String)
+    : typeof existing === "string" && existing
+    ? [existing]
+    : [];
+  res.setHeader("Set-Cookie", [...list, cookieValue]);
+}
+
 export function setAuthCookie(
   res: express.Response,
   req: express.Request,
@@ -278,7 +316,7 @@ export function setAuthCookie(
   if (isHttps) {
     attrs.push("Secure");
   }
-  res.append("Set-Cookie", attrs.join("; "));
+  appendSetCookieHeader(res, attrs.join("; "));
 }
 
 export function clearAuthCookie(res: express.Response, req: express.Request, name: string) {
@@ -293,7 +331,7 @@ export function clearAuthCookie(res: express.Response, req: express.Request, nam
   if (isHttps) {
     attrs.push("Secure");
   }
-  res.append("Set-Cookie", attrs.join("; "));
+  appendSetCookieHeader(res, attrs.join("; "));
 }
 
 export function requireAdminAuth(

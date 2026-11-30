@@ -3,8 +3,11 @@ import fs from 'fs';
 import multer from 'multer';
 import path from 'path';
 import { EV_MODELS, EVModel } from '../src/data/evModels';
+import { ALL_BLOG_POSTS } from '../src/data/allBlogPosts';
+import { extractBlogsFromZipData } from '../src/utils/blogParsers';
 import {
   ADMIN_COOKIE_NAME,
+  extractAuthToken,
   hasStoredAdminPasscode,
   requireAdminAuth,
   sanitizeText,
@@ -68,6 +71,285 @@ function writeCatalogToDisk(catalog: EVModel[]): void {
 let memoryCatalog: EVModel[] = readCatalogFromDisk();
 let customAdminPassHash: string | null = null;
 let recoveryEmail = process.env.ADMIN_RECOVERY_EMAIL || 'Hamdan7394@gmail.com';
+
+const CWD_BLOGS_FILE = path.join(process.cwd(), 'custom_blogs.json');
+const TMP_BLOGS_FILE = '/tmp/custom_blogs.json';
+const CWD_GUIDES_FILE = path.join(process.cwd(), 'custom_guides.json');
+const TMP_GUIDES_FILE = '/tmp/custom_guides.json';
+
+interface StoredBlogsState {
+  customBlogs: any[];
+  deletedIds: string[];
+}
+interface StoredGuidesState {
+  customGuides: any[];
+  deletedIds: string[];
+}
+
+function readBlogsFromDisk(): StoredBlogsState {
+  for (const filePath of [TMP_BLOGS_FILE, CWD_BLOGS_FILE]) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        if (parsed && typeof parsed === 'object') {
+          return {
+            customBlogs: Array.isArray(parsed.customBlogs) ? parsed.customBlogs : [],
+            deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+          };
+        }
+      }
+    } catch {}
+  }
+  return { customBlogs: [], deletedIds: [] };
+}
+
+function writeBlogsToDisk(state: StoredBlogsState): void {
+  const json = JSON.stringify(state, null, 2);
+  try {
+    fs.writeFileSync(CWD_BLOGS_FILE, json, 'utf-8');
+  } catch {}
+  try {
+    fs.writeFileSync(TMP_BLOGS_FILE, json, 'utf-8');
+  } catch {}
+}
+
+function readGuidesFromDisk(): StoredGuidesState {
+  for (const filePath of [TMP_GUIDES_FILE, CWD_GUIDES_FILE]) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        if (parsed && typeof parsed === 'object') {
+          return {
+            customGuides: Array.isArray(parsed.customGuides) ? parsed.customGuides : [],
+            deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds : [],
+          };
+        }
+      }
+    } catch {}
+  }
+  return { customGuides: [], deletedIds: [] };
+}
+
+function writeGuidesToDisk(state: StoredGuidesState): void {
+  const json = JSON.stringify(state, null, 2);
+  try {
+    fs.writeFileSync(CWD_GUIDES_FILE, json, 'utf-8');
+  } catch {}
+  try {
+    fs.writeFileSync(TMP_GUIDES_FILE, json, 'utf-8');
+  } catch {}
+}
+
+let memoryBlogs: StoredBlogsState = readBlogsFromDisk();
+let memoryGuides: StoredGuidesState = readGuidesFromDisk();
+
+const VALID_BLOG_TOOLS = new Set([
+  'home',
+  'products',
+  'comparison',
+  'savings',
+  'range',
+  'charging',
+  'solar',
+  'battery',
+  'rider',
+  'charging-stations',
+  'blogs',
+  'content',
+]);
+
+function sanitizeBlogRecord(raw: any): any | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = sanitizeText(raw.title, 220);
+  if (!title) return null;
+
+  const rawId = sanitizeSlug(raw.id || title) || `blog-${Date.now()}`;
+  const excerpt = sanitizeText(raw.excerpt, 600) || title;
+  const category = sanitizeText(raw.category, 80) || '🛵 Buyer Guides';
+  const readTime = sanitizeText(raw.readTime, 40) || '5 min read';
+  const date =
+    sanitizeText(raw.date, 40) ||
+    new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const author = sanitizeText(raw.author, 100) || 'goinfoEV Editorial Team';
+  const relatedTool = VALID_BLOG_TOOLS.has(String(raw.relatedTool))
+    ? String(raw.relatedTool)
+    : 'savings';
+  const relatedToolLabel =
+    sanitizeText(raw.relatedToolLabel, 100) || 'Launch Savings Calculator';
+
+  const rawContent = raw.content && typeof raw.content === 'object' ? raw.content : {};
+  const introduction =
+    sanitizeText(rawContent.introduction ?? raw.introduction, 3000) || excerpt;
+
+  const rawSections = Array.isArray(rawContent.sections)
+    ? rawContent.sections
+    : Array.isArray(raw.sections)
+    ? raw.sections
+    : [];
+
+  const sections = rawSections
+    .slice(0, 20)
+    .map((sec: any) => {
+      if (!sec || typeof sec !== 'object') return null;
+      const heading = sanitizeText(sec.heading, 200);
+      const bodyRaw = Array.isArray(sec.body)
+        ? sec.body
+        : typeof sec.body === 'string'
+        ? sec.body.split(/\n{2,}/)
+        : typeof sec.content === 'string'
+        ? sec.content.split(/\n{2,}/)
+        : [];
+      const body = bodyRaw
+        .map((p: unknown) => sanitizeText(p, 4000))
+        .filter(Boolean)
+        .slice(0, 20);
+      const callout = sanitizeText(sec.callout, 1000) || undefined;
+      let table: { headers: string[]; rows: string[][] } | undefined;
+      if (sec.table && Array.isArray(sec.table.headers) && Array.isArray(sec.table.rows)) {
+        table = {
+          headers: sec.table.headers.map((h: unknown) => sanitizeText(h, 120)).slice(0, 10),
+          rows: sec.table.rows
+            .slice(0, 30)
+            .map((r: unknown[]) =>
+              Array.isArray(r) ? r.map((c) => sanitizeText(c, 250)).slice(0, 10) : []
+            ),
+        };
+      }
+      if (!heading && body.length === 0) return null;
+      return {
+        heading: heading || 'Detailed Breakdown',
+        body: body.length > 0 ? body : [introduction],
+        ...(callout ? { callout } : {}),
+        ...(table ? { table } : {}),
+      };
+    })
+    .filter(Boolean);
+
+  if (sections.length === 0) {
+    sections.push({
+      heading: 'Key Insights',
+      body: [introduction],
+    });
+  }
+
+  const rawTakeaways = Array.isArray(rawContent.takeaways)
+    ? rawContent.takeaways
+    : Array.isArray(raw.takeaways)
+    ? raw.takeaways
+    : [];
+  const takeaways = rawTakeaways
+    .map((t: unknown) => sanitizeText(t, 400))
+    .filter(Boolean)
+    .slice(0, 15);
+
+  const seoTitle = sanitizeText(raw.seoTitle, 140) || undefined;
+  const seoDescription = sanitizeText(raw.seoDescription, 320) || undefined;
+  const seoKeywords = sanitizeText(raw.seoKeywords || raw.keywords, 300) || undefined;
+
+  let coverImage: string | undefined;
+  const rawCover = typeof raw.coverImage === 'string'
+    ? raw.coverImage.trim()
+    : typeof raw.image === 'string'
+    ? raw.image.trim()
+    : '';
+  if (rawCover) {
+    if (rawCover.startsWith('data:image/')) {
+      const check = validateSafeImageUpload(rawCover);
+      if (check.valid) coverImage = rawCover;
+    } else if (/^(\/uploads\/|\/assets\/|https?:\/\/)/i.test(rawCover)) {
+      coverImage = rawCover.slice(0, 500);
+    }
+  }
+
+  return {
+    id: rawId,
+    title,
+    excerpt,
+    category,
+    readTime,
+    date,
+    author,
+    relatedTool,
+    relatedToolLabel,
+    featured: Boolean(raw.featured),
+    ...(seoTitle ? { seoTitle } : {}),
+    ...(seoDescription ? { seoDescription } : {}),
+    ...(seoKeywords ? { seoKeywords } : {}),
+    ...(coverImage ? { coverImage } : {}),
+    content: {
+      introduction,
+      sections,
+      takeaways: takeaways.length > 0 ? takeaways : [excerpt],
+    },
+  };
+}
+
+function sanitizeGuideRecord(raw: any): any | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = sanitizeText(raw.title, 220);
+  if (!title) return null;
+
+  const rawId = sanitizeSlug(raw.id || title) || `guide-${Date.now()}`;
+  const catStr = String(raw.category || '').toLowerCase();
+  const category: 'battery' | 'maintenance' = catStr.includes('maint') ? 'maintenance' : 'battery';
+  const readTime = sanitizeText(raw.readTime, 40) || '5 min read';
+  const summary = sanitizeText(raw.summary, 1000) || title;
+
+  const highlights = (Array.isArray(raw.highlights) ? raw.highlights : [])
+    .map((h: unknown) => sanitizeText(h, 400))
+    .filter(Boolean)
+    .slice(0, 15);
+
+  const sections = (Array.isArray(raw.sections) ? raw.sections : [])
+    .slice(0, 20)
+    .map((sec: any) => {
+      if (!sec || typeof sec !== 'object') return null;
+      const heading = sanitizeText(sec.heading, 200);
+      const content = sanitizeText(sec.content, 4000) || undefined;
+      const bullets = Array.isArray(sec.bullets)
+        ? sec.bullets.map((b: unknown) => sanitizeText(b, 500)).filter(Boolean).slice(0, 20)
+        : undefined;
+      if (!heading && !content && (!bullets || bullets.length === 0)) return null;
+      return {
+        heading: heading || 'Guide Details',
+        ...(content ? { content } : {}),
+        ...(bullets && bullets.length > 0 ? { bullets } : {}),
+      };
+    })
+    .filter(Boolean);
+
+  if (sections.length === 0) {
+    sections.push({
+      heading: 'Overview',
+      content: summary,
+    });
+  }
+
+  const quickTip = sanitizeText(raw.quickTip, 600) || undefined;
+  const specsTable = Array.isArray(raw.specsTable)
+    ? raw.specsTable
+        .slice(0, 20)
+        .map((row: any) => {
+          if (!row || typeof row !== 'object') return null;
+          const label = sanitizeText(row.label, 120);
+          const value = sanitizeText(row.value, 240);
+          return label && value ? { label, value } : null;
+        })
+        .filter(Boolean)
+    : undefined;
+
+  return {
+    id: rawId,
+    title,
+    category,
+    readTime,
+    summary,
+    highlights: highlights.length > 0 ? highlights : [summary],
+    sections,
+    ...(quickTip ? { quickTip } : {}),
+    ...(specsTable && specsTable.length > 0 ? { specsTable } : {}),
+  };
+}
 
 const DEFAULT_PASSCODES = new Set(['123456', '1234', 'admin786']);
 
@@ -194,6 +476,23 @@ function parseMultipartImage(req: any, res: any): Promise<Express.Multer.File | 
       const filesObj = (req.files || {}) as Record<string, Express.Multer.File[]>;
       const uploaded = filesObj.image?.[0] || filesObj.file?.[0] || null;
       resolve(uploaded);
+    });
+  });
+}
+
+const blogZipMultipartUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 25 * 1024 * 1024,
+    files: 1,
+  },
+});
+
+function parseMultipartZip(req: any, res: any): Promise<Express.Multer.File | null> {
+  return new Promise((resolve, reject) => {
+    blogZipMultipartUpload.single('file')(req, res, (err: any) => {
+      if (err) return reject(err);
+      resolve((req.file as Express.Multer.File | undefined) || null);
     });
   });
 }
@@ -502,8 +801,8 @@ export default async function handler(req: any, res: any) {
   // 6. Admin Session & Login
   if (url.endsWith('/api/admin/session')) {
     const passcodeConfigured = Boolean(customAdminPassHash) || hasStoredAdminPasscode();
-    const bearer = getBearerOrApiKey(req);
-    const verified = verifyAuthToken(bearer);
+    const token = extractAuthToken(req, ADMIN_COOKIE_NAME) || getBearerOrApiKey(req);
+    const verified = verifyAuthToken(token);
     if (verified && verified.role === 'admin') {
       return res.status(200).json({ authenticated: true, passcodeConfigured });
     }
@@ -918,6 +1217,298 @@ export default async function handler(req: any, res: any) {
       mode,
       count: normalized.length,
       totalCatalogCount: memoryCatalog.length,
+    });
+  }
+
+  // 11. Blogs & Guides Management APIs
+  if (url === '/api/blogs' && req.method === 'GET') {
+    memoryBlogs = readBlogsFromDisk();
+    return res.status(200).json({
+      customBlogs: memoryBlogs.customBlogs,
+      deletedIds: memoryBlogs.deletedIds,
+    });
+  }
+
+  if (url === '/api/admin/blogs' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const blog = sanitizeBlogRecord(body);
+    if (!blog) {
+      return res.status(400).json({ error: 'Blog title and content are required.' });
+    }
+    memoryBlogs = readBlogsFromDisk();
+    memoryBlogs.customBlogs = [
+      blog,
+      ...memoryBlogs.customBlogs.filter((b) => b.id !== blog.id),
+    ];
+    memoryBlogs.deletedIds = memoryBlogs.deletedIds.filter((id) => id !== blog.id);
+    writeBlogsToDisk(memoryBlogs);
+    return res.status(200).json({
+      success: true,
+      blog,
+      customBlogs: memoryBlogs.customBlogs,
+      deletedIds: memoryBlogs.deletedIds,
+    });
+  }
+
+  if (url === '/api/admin/blogs/bulk' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const rawList = Array.isArray(body)
+      ? body
+      : Array.isArray(body?.blogs)
+      ? body.blogs
+      : [];
+    if (rawList.length === 0) {
+      return res.status(400).json({ error: 'Provide a non-empty array of blog articles.' });
+    }
+    if (rawList.length > 200) {
+      return res.status(400).json({ error: 'Maximum 200 blog posts allowed per bulk upload.' });
+    }
+
+    const sanitized = rawList
+      .map((item: unknown) => sanitizeBlogRecord(item))
+      .filter((b: any): b is any => Boolean(b));
+
+    if (sanitized.length === 0) {
+      return res.status(400).json({ error: 'No valid blog articles found in upload.' });
+    }
+
+    memoryBlogs = readBlogsFromDisk();
+    const incomingIds = new Set(sanitized.map((b) => b.id));
+    memoryBlogs.customBlogs = [
+      ...sanitized,
+      ...memoryBlogs.customBlogs.filter((b) => !incomingIds.has(b.id)),
+    ];
+    memoryBlogs.deletedIds = memoryBlogs.deletedIds.filter((id) => !incomingIds.has(id));
+    writeBlogsToDisk(memoryBlogs);
+
+    return res.status(200).json({
+      success: true,
+      importedCount: sanitized.length,
+      customBlogs: memoryBlogs.customBlogs,
+      deletedIds: memoryBlogs.deletedIds,
+    });
+  }
+
+  if (url === '/api/admin/blogs/upload-zip' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    let uploaded: Express.Multer.File | null = null;
+    try {
+      uploaded = await parseMultipartZip(req, res);
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || 'Invalid ZIP archive upload.' });
+    }
+    if (!uploaded || !uploaded.buffer) {
+      return res.status(400).json({ error: "ZIP file upload ('file') is required." });
+    }
+    const buf = uploaded.buffer;
+    const isZipSig =
+      buf.length >= 4 &&
+      buf[0] === 0x50 &&
+      buf[1] === 0x4b &&
+      ((buf[2] === 0x03 && buf[3] === 0x04) || (buf[2] === 0x05 && buf[3] === 0x06));
+    if (!isZipSig) {
+      return res.status(400).json({ error: 'Uploaded file is not a valid .zip archive.' });
+    }
+
+    const formFields = (req.body || {}) as Record<string, any>;
+    const defaultCategory = sanitizeText(formFields.defaultCategory, 80) || undefined;
+    const author = sanitizeText(formFields.author, 100) || undefined;
+    const rawTool = sanitizeText(formFields.relatedTool, 40);
+    const relatedTool = VALID_BLOG_TOOLS.has(rawTool) ? (rawTool as any) : undefined;
+
+    const extraction = await extractBlogsFromZipData(new Uint8Array(buf), {
+      defaultCategory,
+      author,
+      relatedTool,
+    });
+
+    if (extraction.error && extraction.items.length === 0) {
+      return res.status(400).json({ error: extraction.error });
+    }
+
+    const sanitized = extraction.items
+      .slice(0, 200)
+      .map((item) => sanitizeBlogRecord(item))
+      .filter((b: any): b is any => Boolean(b));
+
+    if (sanitized.length === 0) {
+      return res.status(400).json({
+        error: 'No valid blog articles found inside the ZIP archive.',
+        skippedFiles: extraction.skippedFiles,
+      });
+    }
+
+    memoryBlogs = readBlogsFromDisk();
+    const incomingIds = new Set(sanitized.map((b) => b.id));
+    memoryBlogs.customBlogs = [
+      ...sanitized,
+      ...memoryBlogs.customBlogs.filter((b) => !incomingIds.has(b.id)),
+    ];
+    memoryBlogs.deletedIds = memoryBlogs.deletedIds.filter((id) => !incomingIds.has(id));
+    writeBlogsToDisk(memoryBlogs);
+
+    return res.status(200).json({
+      success: true,
+      importedCount: sanitized.length,
+      matchedImagesCount: extraction.matchedImagesCount || 0,
+      processedFiles: extraction.processedFiles,
+      skippedFiles: extraction.skippedFiles,
+      customBlogs: memoryBlogs.customBlogs,
+      deletedIds: memoryBlogs.deletedIds,
+    });
+  }
+
+  const blogRestoreMatch = url.match(/^\/api\/admin\/blogs\/([^/]+)\/restore$/);
+  if (blogRestoreMatch && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const targetId = sanitizeSlug(decodeURIComponent(blogRestoreMatch[1] || ''));
+    memoryBlogs = readBlogsFromDisk();
+    memoryBlogs.deletedIds = memoryBlogs.deletedIds.filter((id) => id !== targetId);
+    writeBlogsToDisk(memoryBlogs);
+    return res.status(200).json({
+      success: true,
+      id: targetId,
+      customBlogs: memoryBlogs.customBlogs,
+      deletedIds: memoryBlogs.deletedIds,
+    });
+  }
+
+  const blogDeleteMatch = url.match(/^\/api\/admin\/blogs\/([^/]+)$/);
+  if (blogDeleteMatch && req.method === 'DELETE') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const targetId = sanitizeSlug(decodeURIComponent(blogDeleteMatch[1] || ''));
+    if (!targetId) {
+      return res.status(400).json({ error: 'Invalid blog ID.' });
+    }
+    memoryBlogs = readBlogsFromDisk();
+    memoryBlogs.customBlogs = memoryBlogs.customBlogs.filter((b) => b.id !== targetId);
+    const isDefault = ALL_BLOG_POSTS.some((b) => b.id === targetId);
+    if (isDefault && !memoryBlogs.deletedIds.includes(targetId)) {
+      memoryBlogs.deletedIds.push(targetId);
+    }
+    writeBlogsToDisk(memoryBlogs);
+    return res.status(200).json({
+      success: true,
+      id: targetId,
+      customBlogs: memoryBlogs.customBlogs,
+      deletedIds: memoryBlogs.deletedIds,
+    });
+  }
+
+  // Guides endpoints
+  if (url === '/api/guides' && req.method === 'GET') {
+    memoryGuides = readGuidesFromDisk();
+    return res.status(200).json({
+      customGuides: memoryGuides.customGuides,
+      deletedIds: memoryGuides.deletedIds,
+    });
+  }
+
+  if (url === '/api/admin/guides' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const guide = sanitizeGuideRecord(body);
+    if (!guide) {
+      return res.status(400).json({ error: 'Guide title and summary are required.' });
+    }
+    memoryGuides = readGuidesFromDisk();
+    memoryGuides.customGuides = [
+      guide,
+      ...memoryGuides.customGuides.filter((g) => g.id !== guide.id),
+    ];
+    memoryGuides.deletedIds = memoryGuides.deletedIds.filter((id) => id !== guide.id);
+    writeGuidesToDisk(memoryGuides);
+    return res.status(200).json({
+      success: true,
+      guide,
+      customGuides: memoryGuides.customGuides,
+      deletedIds: memoryGuides.deletedIds,
+    });
+  }
+
+  if (url === '/api/admin/guides/bulk' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const rawList = Array.isArray(body)
+      ? body
+      : Array.isArray(body?.guides)
+      ? body.guides
+      : [];
+    if (rawList.length === 0) {
+      return res.status(400).json({ error: 'Provide a non-empty array of guides.' });
+    }
+    const sanitized = rawList
+      .slice(0, 200)
+      .map((item: unknown) => sanitizeGuideRecord(item))
+      .filter((g: any): g is any => Boolean(g));
+    if (sanitized.length === 0) {
+      return res.status(400).json({ error: 'No valid guides found in upload.' });
+    }
+    memoryGuides = readGuidesFromDisk();
+    const incomingIds = new Set(sanitized.map((g) => g.id));
+    memoryGuides.customGuides = [
+      ...sanitized,
+      ...memoryGuides.customGuides.filter((g) => !incomingIds.has(g.id)),
+    ];
+    memoryGuides.deletedIds = memoryGuides.deletedIds.filter((id) => !incomingIds.has(id));
+    writeGuidesToDisk(memoryGuides);
+    return res.status(200).json({
+      success: true,
+      importedCount: sanitized.length,
+      customGuides: memoryGuides.customGuides,
+      deletedIds: memoryGuides.deletedIds,
+    });
+  }
+
+  const guideRestoreMatch = url.match(/^\/api\/admin\/guides\/([^/]+)\/restore$/);
+  if (guideRestoreMatch && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const targetId = sanitizeSlug(decodeURIComponent(guideRestoreMatch[1] || ''));
+    memoryGuides = readGuidesFromDisk();
+    memoryGuides.deletedIds = memoryGuides.deletedIds.filter((id) => id !== targetId);
+    writeGuidesToDisk(memoryGuides);
+    return res.status(200).json({
+      success: true,
+      id: targetId,
+      customGuides: memoryGuides.customGuides,
+      deletedIds: memoryGuides.deletedIds,
+    });
+  }
+
+  const guideDeleteMatch = url.match(/^\/api\/admin\/guides\/([^/]+)$/);
+  if (guideDeleteMatch && req.method === 'DELETE') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const targetId = sanitizeSlug(decodeURIComponent(guideDeleteMatch[1] || ''));
+    if (!targetId) {
+      return res.status(400).json({ error: 'Invalid guide ID.' });
+    }
+    memoryGuides = readGuidesFromDisk();
+    memoryGuides.customGuides = memoryGuides.customGuides.filter((g) => g.id !== targetId);
+    if (!memoryGuides.deletedIds.includes(targetId)) {
+      memoryGuides.deletedIds.push(targetId);
+    }
+    writeGuidesToDisk(memoryGuides);
+    return res.status(200).json({
+      success: true,
+      id: targetId,
+      customGuides: memoryGuides.customGuides,
+      deletedIds: memoryGuides.deletedIds,
     });
   }
 

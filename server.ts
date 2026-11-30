@@ -1138,6 +1138,33 @@ Timestamp: ${new Date().toLocaleString()}`,
     const seoDescription = sanitizeText(raw.seoDescription, 320) || undefined;
     const seoKeywords = sanitizeText(raw.seoKeywords || raw.keywords, 300) || undefined;
 
+    let coverImage: string | undefined;
+    const rawCover = typeof raw.coverImage === "string"
+      ? raw.coverImage.trim()
+      : typeof raw.image === "string"
+      ? raw.image.trim()
+      : "";
+    if (rawCover) {
+      if (rawCover.startsWith("data:image/")) {
+        const imgCheck = validateSafeImageUpload(rawCover);
+        if (imgCheck.valid && imgCheck.buffer && imgCheck.ext) {
+          try {
+            const safePrefix = rawId.replace(/[^a-z0-9_-]/g, "_").slice(0, 50) || "blog";
+            const imgFilename = `blog-${safePrefix}-${Date.now()}.${imgCheck.ext}`;
+            const destPath = path.resolve(publicUploadsDir, imgFilename);
+            if (destPath.startsWith(path.resolve(publicUploadsDir) + path.sep)) {
+              fs.writeFileSync(destPath, imgCheck.buffer);
+              coverImage = `/uploads/${imgFilename}`;
+            }
+          } catch {
+            coverImage = rawCover;
+          }
+        }
+      } else if (/^(\/uploads\/|\/assets\/|https?:\/\/)/i.test(rawCover)) {
+        coverImage = rawCover.slice(0, 500);
+      }
+    }
+
     return {
       id: rawId,
       title,
@@ -1152,6 +1179,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       ...(seoTitle ? { seoTitle } : {}),
       ...(seoDescription ? { seoDescription } : {}),
       ...(seoKeywords ? { seoKeywords } : {}),
+      ...(coverImage ? { coverImage } : {}),
       content: {
         introduction,
         sections,
@@ -1305,11 +1333,11 @@ Timestamp: ${new Date().toLocaleString()}`,
     });
   });
 
-  // Admin: Upload .ZIP Archive of Blogs (.md, .txt, .csv, .json, stripped .html)
+  // Admin: Upload .ZIP Archive of Blogs (.md, .txt, .csv, .json, stripped .html, plus images)
   const blogZipUpload = multer({
     storage: multer.memoryStorage(),
     limits: {
-      fileSize: 10 * 1024 * 1024, // 10 MB max zip archive
+      fileSize: 25 * 1024 * 1024, // 25 MB max zip archive
       files: 1,
     },
   });
@@ -1321,7 +1349,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       blogZipUpload.single("file")(req, res, (err: any) => {
         if (err) {
           return res.status(400).json({
-            error: err?.message || "Invalid ZIP archive upload (max 10 MB).",
+            error: err?.message || "Invalid ZIP archive upload (max 25 MB).",
           });
         }
         next();
@@ -1384,6 +1412,7 @@ Timestamp: ${new Date().toLocaleString()}`,
         return res.json({
           success: true,
           importedCount: sanitized.length,
+          matchedImagesCount: extraction.matchedImagesCount || 0,
           processedFiles: extraction.processedFiles,
           skippedFiles: extraction.skippedFiles,
           customBlogs: storedBlogs.customBlogs,

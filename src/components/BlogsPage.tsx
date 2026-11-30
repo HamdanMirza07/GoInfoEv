@@ -52,6 +52,7 @@ export interface BlogPost {
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string;
+  coverImage?: string;
   content: {
     introduction: string;
     sections: {
@@ -688,6 +689,20 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
                     </span>
                   </div>
 
+                  {article.coverImage && (
+                    <div
+                      onClick={() => openArticle(article.id)}
+                      className="overflow-hidden rounded-2xl border border-slate-100 bg-slate-100 cursor-pointer"
+                    >
+                      <img
+                        src={article.coverImage}
+                        alt={article.title}
+                        className="w-full h-44 object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                        loading="lazy"
+                      />
+                    </div>
+                  )}
+
                   <h3 
                     onClick={() => openArticle(article.id)}
                     className={`font-black text-slate-900 group-hover:text-blue-600 transition-colors cursor-pointer ${
@@ -823,6 +838,17 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
                   <span>{activeArticle.date}</span>
                 </div>
               </div>
+
+              {/* Cover Image */}
+              {activeArticle.coverImage && (
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
+                  <img
+                    src={activeArticle.coverImage}
+                    alt={activeArticle.title}
+                    className="w-full max-h-80 object-cover"
+                  />
+                </div>
+              )}
 
               {/* Intro Box */}
               <div className={`p-4 sm:p-5 rounded-2xl bg-blue-50/80 border border-blue-200 text-slate-800 ${
