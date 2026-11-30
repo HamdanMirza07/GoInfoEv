@@ -2877,8 +2877,8 @@ Timestamp: ${new Date().toLocaleString()}`,
   });
 
   // SEO: Dynamic sitemap.xml covering tools, guides, 40+ blogs & 150+ EV models
-  app.get("/sitemap.xml", (req, res) => {
-    const origin = getRequestOrigin(req);
+  app.get("/sitemap.xml", (_req, res) => {
+    const origin = "https://goinfoev.orinexai.com";
     const today = new Date().toISOString().split("T")[0];
 
     const publicTabKeys: SeoTabKey[] = [
