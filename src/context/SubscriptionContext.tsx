@@ -33,7 +33,7 @@ interface SubscriptionContextType {
   resetFreeUsesForDemo: () => void;
 }
 
-const MAX_FREE_USES = 7;
+const MAX_FREE_USES = 999999;
 const STORAGE_KEY_USER = 'pakev_user_sub';
 const STORAGE_KEY_USES = 'pakev_calc_free_uses';
 export const LOCAL_USERS_DB_KEY = 'pakev_local_users_db';

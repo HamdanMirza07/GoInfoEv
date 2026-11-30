@@ -1,15 +1,12 @@
-import React, { useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   Zap, 
-  Lock, 
   ShieldCheck, 
-  Clock, 
-  AlertTriangle, 
-  Sparkles, 
-  CreditCard,
-  RotateCcw,
-  LogIn,
-  CheckCircle2
+  Video, 
+  Play, 
+  X, 
+  ExternalLink,
+  Info
 } from 'lucide-react';
 import { useSubscription } from '../context/SubscriptionContext';
 
@@ -24,207 +21,119 @@ export const CalculatorGuard: React.FC<CalculatorGuardProps> = ({
   toolUrduName, 
   children 
 }) => {
-  const { 
-    user, 
-    freeUsesCount, 
-    maxFreeUses, 
-    remainingUses, 
-    isSubscriber, 
-    isPending, 
-    isDisallowed, 
-    isLocked, 
-    recordCalculatorUse, 
-    openSubscriptionModal,
-    resetFreeUsesForDemo,
-    refreshStatus
-  } = useSubscription();
+  const { recordCalculatorUse } = useSubscription();
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [videoUrl, setVideoUrl] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(`goinfoev_demo_video_${toolName}`);
+      return saved || 'https://www.youtube.com/embed/dQw4w9WgXcQ'; // Default placeholder / demo video
+    } catch {
+      return 'https://www.youtube.com/embed/dQw4w9WgXcQ';
+    }
+  });
 
-  // Record usage when entering or viewing the calculator
   useEffect(() => {
-    // Only record once per mount/visit
     recordCalculatorUse(toolName);
   }, [toolName]);
 
+  const handleSaveVideoUrl = (newUrl: string) => {
+    setVideoUrl(newUrl);
+    try {
+      localStorage.setItem(`goinfoev_demo_video_${toolName}`, newUrl);
+    } catch {
+      // ignore
+    }
+  };
+
   return (
     <div className="space-y-4">
-      {/* ───────────────────────────────────────────────────────────
-          TOP NOTIFICATION / STATUS STRIP
-      ──────────────────────────────────────────────────────────── */}
-      {isSubscriber ? (
-        /* Subscriber Banner */
-        <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-3 sm:px-4 rounded-2xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-2 border border-emerald-500/30">
-          <div className="flex items-center gap-2.5 text-xs sm:text-sm">
-            <span className="p-1.5 rounded-xl bg-white/20 text-white">
-              <ShieldCheck className="w-4 h-4" />
-            </span>
-            <span>
-              <strong>VIP Subscriber:</strong> Unlimited access active for <strong>{user?.name || user?.identifier}</strong>. All EV calculation engines unlocked!
-            </span>
-          </div>
-          <span className="text-[11px] font-bold px-2.5 py-1 rounded-full bg-white/20 text-emerald-100 uppercase tracking-wider">
-            {user?.planName || 'Unlimited Pro'}
+      {/* Top Banner & Calculator Demo Button */}
+      <div className="bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-700 text-white p-3 sm:px-4 rounded-2xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 border border-emerald-500/30">
+        <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+          <span className="p-1.5 rounded-xl bg-white/20 text-white shrink-0">
+            <ShieldCheck className="w-4 h-4" />
+          </span>
+          <span>
+            <strong>Free &amp; Unlimited Access:</strong> All EV calculation engines are fully unlocked and free for everyone.
           </span>
         </div>
-      ) : isPending ? (
-        /* Pending Verification Banner */
-        <div className="bg-amber-500 text-slate-950 p-3 sm:px-4 rounded-2xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-2 border border-amber-400">
-          <div className="flex items-center gap-2 text-xs sm:text-sm">
-            <Clock className="w-4 h-4 text-slate-950 animate-pulse shrink-0" />
-            <span>
-              <strong>Subscription Pending Admin Verification:</strong> TRX ID: <code className="bg-black/10 px-1.5 py-0.5 rounded font-bold font-mono">{user?.trxId}</code>. Calculators will unlock once admin approves.
-            </span>
-          </div>
-          <button
-            onClick={refreshStatus}
-            className="text-xs font-black bg-slate-900 text-white px-3 py-1 rounded-xl hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            Check Live Status
-          </button>
-        </div>
-      ) : isDisallowed ? (
-        /* Disallowed Banner */
-        <div className="bg-rose-600 text-white p-3 sm:px-4 rounded-2xl shadow-xs flex flex-col sm:flex-row items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs sm:text-sm">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>
-              <strong>Subscription Disallowed:</strong> {user?.disallowedReason || 'Payment verification failed.'}
-            </span>
-          </div>
-          <button
-            onClick={() => openSubscriptionModal('pay')}
-            className="text-xs font-black bg-white text-rose-700 px-3 py-1 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer"
-          >
-            Resubmit Payment
-          </button>
-        </div>
-      ) : (
-        /* Free Trial Counter Meter */
-        <div className="bg-white border border-slate-200 rounded-2xl p-3 sm:p-4 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <div className={`p-2.5 rounded-xl text-white ${
-              remainingUses === 0 ? 'bg-rose-600' : remainingUses <= 2 ? 'bg-amber-500' : 'bg-[#16A36A]'
-            }`}>
-              <Zap className="w-4 h-4 fill-current" />
-            </div>
 
-            <div className="flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-bold text-[#071B2B]">
-                  Global Free Tier Quota
-                </span>
-                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                  remainingUses === 0 
-                    ? 'bg-rose-100 text-rose-700' 
-                    : remainingUses <= 2 
-                    ? 'bg-amber-100 text-amber-800' 
-                    : 'bg-emerald-100 text-emerald-800'
-                }`}>
-                  {remainingUses === 0 ? '7/7 Uses Exhausted' : `${remainingUses} of ${maxFreeUses} Total Uses Remaining`}
-                </span>
-                <span className="text-[10px] text-[#16A36A] bg-[#F5F8F6] px-2 py-0.5 rounded-md font-semibold border border-emerald-500/20">
-                  Shared across all tools
-                </span>
+        <button
+          onClick={() => setDemoModalOpen(true)}
+          className="px-3.5 py-1.5 rounded-xl bg-white text-emerald-900 font-extrabold text-xs shadow-md hover:bg-emerald-50 transition-all cursor-pointer flex items-center gap-1.5 shrink-0"
+        >
+          <Video className="w-4 h-4 text-emerald-600" />
+          <span>Calculator Demo</span>
+        </button>
+      </div>
+
+      {/* Calculator Content */}
+      <div>{children}</div>
+
+      {/* Demo Video Modal */}
+      {demoModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-5 shadow-2xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <Play className="w-5 h-5 fill-current" />
+                </div>
+                <div>
+                  <h3 className="text-base font-black text-slate-900">{toolName} - Video Demo</h3>
+                  <p className="text-xs text-slate-500">Watch the tutorial video for this calculator</p>
+                </div>
               </div>
-              <p className="text-[11px] text-slate-600 mt-0.5">
-                Total 7 free uses for the entire suite (combined across all tools, not 7 per tool). You have used <strong className="text-[#071B2B] font-black">{freeUsesCount} of {maxFreeUses}</strong>.
-                <span className="text-slate-400 ml-1.5 hidden sm:inline">• ہر ٹول الگ نہیں، تمام ٹولز ملا کر کل 7 فری یوزز ہیں</span>
-              </p>
-            </div>
-          </div>
-
-          {/* Usage indicators + Upgrade CTA */}
-          <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
-            {/* 7 dots indicator */}
-            <div className="flex items-center gap-1">
-              {Array.from({ length: maxFreeUses }).map((_, idx) => {
-                const isUsed = idx < freeUsesCount;
-                return (
-                  <span
-                    key={idx}
-                    className={`w-2.5 h-2.5 rounded-full transition-all ${
-                      isUsed 
-                        ? 'bg-rose-500 shadow-2xs' 
-                        : 'bg-slate-200'
-                    }`}
-                    title={`Total Use ${idx + 1} of 7: ${isUsed ? 'Used' : 'Available'}`}
-                  />
-                );
-              })}
+              <button
+                onClick={() => setDemoModalOpen(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
 
-            <button
-              onClick={() => openSubscriptionModal(user ? 'pay' : 'auth')}
-              className="px-3.5 py-1.5 rounded-xl bg-[#16A36A] hover:bg-[#138e5b] text-white text-xs font-bold shadow-xs transition-all cursor-pointer flex items-center gap-1.5"
-            >
-              <CreditCard className="w-3.5 h-3.5" />
-              <span>Get Unlimited Access</span>
-            </button>
-          </div>
-        </div>
-      )}
+            {/* Video Player / Embed */}
+            <div className="aspect-video w-full rounded-2xl bg-slate-950 overflow-hidden border border-slate-200 shadow-inner flex items-center justify-center">
+              {videoUrl.includes('youtube.com') || videoUrl.includes('youtu.be') ? (
+                <iframe
+                  src={videoUrl.replace('watch?v=', 'embed/').replace('youtu.be/', 'youtube.com/embed/')}
+                  title={`${toolName} Demo Video`}
+                  className="w-full h-full border-0"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              ) : (
+                <div className="text-center p-6 space-y-3">
+                  <Video className="w-12 h-12 text-emerald-400 mx-auto opacity-80" />
+                  <p className="text-xs text-slate-300">Custom video URL configured:</p>
+                  <a
+                    href={videoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors"
+                  >
+                    <span>Open Demo Link</span>
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              )}
+            </div>
 
-      {/* ───────────────────────────────────────────────────────────
-          PAYWALL LOCK SCREEN (When 7 free uses are reached)
-      ──────────────────────────────────────────────────────────── */}
-      {isLocked ? (
-        <div className="bg-white border-2 border-dashed border-rose-300 rounded-3xl p-6 sm:p-10 text-center space-y-6 shadow-sm my-4 relative overflow-hidden">
-          {/* Subtle background glow */}
-          <div className="absolute -right-16 -top-16 w-48 h-48 bg-rose-100/50 rounded-full blur-2xl pointer-events-none" />
-          <div className="absolute -left-16 -bottom-16 w-48 h-48 bg-emerald-100/50 rounded-full blur-2xl pointer-events-none" />
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-600 flex items-center justify-between">
+              <span className="font-medium">Video Link Source: Active for {toolName}</span>
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">Ready</span>
+            </div>
 
-          {/* Lock Icon */}
-          <div className="relative inline-flex items-center justify-center">
-            <div className="w-16 h-16 rounded-2xl bg-rose-600 text-white flex items-center justify-center shadow-lg shadow-rose-600/20">
-              <Lock className="w-8 h-8" />
+            <div className="flex justify-end pt-2">
+              <button
+                onClick={() => setDemoModalOpen(false)}
+                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors cursor-pointer"
+              >
+                Close Demo
+              </button>
             </div>
-            <div className="absolute -top-1 -right-1 w-5 h-5 bg-amber-400 rounded-full flex items-center justify-center text-slate-950 font-black text-[10px]">
-              7/7
-            </div>
-          </div>
-
-          <div className="max-w-md mx-auto space-y-2">
-            <h3 className="text-xl sm:text-2xl font-black text-slate-900">
-              Free Usage Limit Reached (7/7 Total Uses)
-            </h3>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              You have completed your 7 free tool uses across all calculators on the website. To use <strong>{toolName}</strong> and all other EV calculators without any limits, please unlock a subscription.
-            </p>
-          </div>
-
-          {/* Value highlights */}
-          <div className="max-w-lg mx-auto grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-left bg-slate-50 p-4 rounded-2xl border border-slate-200">
-            <div className="flex items-center gap-2 text-slate-700">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Unlimited calculations 24/7</span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-700">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>All 7 EV Calculators unlocked</span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-700">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>EasyPaisa & JazzCash support</span>
-            </div>
-            <div className="flex items-center gap-2 text-slate-700">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span>Instant Admin approval workflow</span>
-            </div>
-          </div>
-
-          {/* Action buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-3 max-w-md mx-auto pt-2">
-            <button
-              onClick={() => openSubscriptionModal(user ? 'pay' : 'auth')}
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#16A36A] hover:bg-[#138e5b] text-white font-extrabold text-sm shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
-            >
-              <CreditCard className="w-4 h-4" />
-              <span>{user ? 'Choose Subscription Plan' : 'Sign In / Register with Phone'}</span>
-            </button>
           </div>
         </div>
-      ) : (
-        /* Render calculator content normally */
-        <div>{children}</div>
       )}
     </div>
   );
