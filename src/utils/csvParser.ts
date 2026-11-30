@@ -276,7 +276,7 @@ export function parseEVModelsCSV(
     const weightIdx = findHeaderIndex(['weight', 'curb_weight', 'net_weight']);
     const securityIdx = findHeaderIndex(['security', 'anti_theft', 'lock']);
     const colorsIdx = findHeaderIndex(['colours', 'colors', 'color_options']);
-    const imgIdx = findHeaderIndex(['image_source_url', 'image', 'image_url', 'image2', 'image_2', 'photo']);
+    const imgIdx = findHeaderIndex(['image_source_url', 'image', 'image_url', 'image_png', 'image2', 'image_2', 'photo']);
     const imgKeyIdx = findHeaderIndex(['image_key']);
     const imgFileIdx = findHeaderIndex(['image_file_white_bg_webp']);
     const descIdx = findHeaderIndex(['description', 'note', 'desc']);

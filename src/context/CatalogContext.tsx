@@ -3,8 +3,9 @@ import { EV_MODELS, EVModel } from '../data/evModels';
 import { exportModelsToCSV, getSampleCSVTemplate, normalizeBrandName } from '../utils/csvParser';
 import { clearAdminToken, getAdminAuthHeaders, setAdminToken } from '../utils/authHeaders';
 
-const STORAGE_KEY = 'pakev_custom_catalog_v5';
-const META_STORAGE_KEY = 'pakev_catalog_meta_v1';
+const STORAGE_KEY = 'pakev_custom_catalog_v6';
+const META_STORAGE_KEY = 'pakev_catalog_meta_v2';
+const LEGACY_STORAGE_KEYS = ['pakev_custom_catalog_v5', 'pakev_catalog_meta_v1'];
 
 interface CatalogLocalMeta {
   hasCustomEdits: boolean;
@@ -228,6 +229,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
   // Initialize with localStorage cached catalog if available, or factory default EV_MODELS
   const [models, setModels] = useState<EVModel[]>(() => {
     try {
+      LEGACY_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
       const cached = localStorage.getItem(STORAGE_KEY);
       if (cached !== null) {
         const parsed = JSON.parse(cached);

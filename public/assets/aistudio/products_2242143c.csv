@@ -1,0 +1,3 @@
+name,brand,category,status,price,product_url,description,motor,battery,range,top_speed,charging,load,weight,security,brakes,colours,extra_features,closest_model,image_png
+Super Star Alexa EV,Super Star,Electric Scooter,researching,"PKR 155,000",https://www.pakwheels.com/bikes/super-star/alexa-ev/,"Electric scooty — Super Star (Memon Motors, Hyderabad).",600W,60V 32Ah Graphene,65 km,55 km/h,4.5 hrs,,100 kg,,Front disc,"Beige, Black, Blue, White","Battery warranty 18 months / 12,000 km",,images/superstar-alexa-ev.png
+Super Star EV-1000W,Super Star,Electric Motorcycle,researching,"PKR 160,000",http://gari.pk/bikes/super-star/,Electric bike — Super Star (Memon Motors).,1000W,1.0 kWh Lithium,70 km,70 km/h,,,120 kg (dry),,,,,,images/superstar-ev-1000w.png

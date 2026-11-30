@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
+import { useCatalog } from '../context/CatalogContext';
 import { Gauge, RotateCcw, AlertTriangle, Check, X, ShieldCheck, Zap, Info, ArrowRight, Compass, MapPin, Sliders } from 'lucide-react';
 import { AnimatedBatteryCellSvg, AnimatedMotorHubSvg } from './EVSvgIllustrations';
 
@@ -8,12 +9,15 @@ interface RangeEstimatorProps {
 }
 
 export const RangeEstimator: React.FC<RangeEstimatorProps> = ({ initialModelId }) => {
+  const { models: catalogModels } = useCatalog();
+  const availableModels = catalogModels.length > 0 ? catalogModels : EV_MODELS;
+
   const [selectedModel, setSelectedModel] = useState<EVModel>(() => {
     if (initialModelId) {
-      const found = EV_MODELS.find(m => m.id === initialModelId);
+      const found = availableModels.find(m => m.id === initialModelId);
       if (found) return found;
     }
-    return EV_MODELS[0];
+    return availableModels[0];
   });
 
   const [brandFilter, setBrandFilter] = useState('All companies');
@@ -49,14 +53,14 @@ export const RangeEstimator: React.FC<RangeEstimatorProps> = ({ initialModelId }
 
   useEffect(() => {
     if (initialModelId) {
-      const found = EV_MODELS.find(m => m.id === initialModelId);
+      const found = availableModels.find(m => m.id === initialModelId);
       if (found) setSelectedModel(found);
     }
-  }, [initialModelId]);
+  }, [initialModelId, availableModels]);
 
-  const brands = ['All companies', ...Array.from(new Set(EV_MODELS.map(m => m.brand)))].sort();
+  const brands = ['All companies', ...Array.from(new Set(availableModels.map(m => m.brand)))].sort();
 
-  const filteredSelectorModels = EV_MODELS.filter(m => 
+  const filteredSelectorModels = availableModels.filter(m => 
     brandFilter === 'All companies' || m.brand === brandFilter
   );
 
@@ -224,7 +228,7 @@ export const RangeEstimator: React.FC<RangeEstimatorProps> = ({ initialModelId }
                 <select
                   value={selectedModel.id}
                   onChange={(e) => {
-                    const found = EV_MODELS.find(m => m.id === e.target.value);
+                    const found = availableModels.find(m => m.id === e.target.value);
                     if (found) setSelectedModel(found);
                   }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-blue-600"

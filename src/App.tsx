@@ -80,7 +80,7 @@ function parseRouteFromWindow(): ParsedRouteState {
 export default function App() {
   const initialRoute = parseRouteFromWindow();
   const [activeTab, setActiveTab] = useState<TabType>(initialRoute.tab);
-  const [activeModelId, setActiveModelId] = useState<string>(initialRoute.modelId || 'crown-flash');
+  const [activeModelId, setActiveModelId] = useState<string>(initialRoute.modelId || 'crown-electric-flash-electric-bike');
   const [activeArticleId, setActiveArticleId] = useState<string | null>(initialRoute.articleId || null);
   const [activeSeoModel, setActiveSeoModel] = useState<EVModel | null>(null);
   const [activeSeoArticle, setActiveSeoArticle] = useState<BlogPost | null>(null);

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
+import { useCatalog } from '../context/CatalogContext';
 import { Zap, Sun, DollarSign, Calendar, Sliders, Info, ShieldAlert } from 'lucide-react';
 import { AnimatedBatteryCellSvg, AnimatedMotorHubSvg } from './EVSvgIllustrations';
 
@@ -8,12 +9,15 @@ interface ChargingCostCalculatorProps {
 }
 
 export const ChargingCostCalculator: React.FC<ChargingCostCalculatorProps> = ({ initialModelId }) => {
+  const { models: catalogModels } = useCatalog();
+  const availableModels = catalogModels.length > 0 ? catalogModels : EV_MODELS;
+
   const [selectedBike, setSelectedBike] = useState<EVModel>(() => {
     if (initialModelId) {
-      const found = EV_MODELS.find(m => m.id === initialModelId);
+      const found = availableModels.find(m => m.id === initialModelId);
       if (found) return found;
     }
-    return EV_MODELS[0];
+    return availableModels[0];
   });
 
   const [brandFilter, setBrandFilter] = useState('All companies');
@@ -31,9 +35,9 @@ export const ChargingCostCalculator: React.FC<ChargingCostCalculatorProps> = ({ 
   const [solarKw, setSolarKw] = useState(2);
   const [sunHrs, setSunHrs] = useState(5);
 
-  const brands = ['All companies', ...Array.from(new Set(EV_MODELS.map(m => m.brand)))].sort();
+  const brands = ['All companies', ...Array.from(new Set(availableModels.map(m => m.brand)))].sort();
 
-  const filteredBikes = EV_MODELS.filter(m => brandFilter === 'All companies' || m.brand === brandFilter);
+  const filteredBikes = availableModels.filter(m => brandFilter === 'All companies' || m.brand === brandFilter);
 
   const capWh = selectedBike.batteryWh || 0;
   const avgRange = ((selectedBike.rangeMin || 0) + (selectedBike.rangeMax || selectedBike.rangeMin || 0)) / 2;
@@ -131,7 +135,7 @@ export const ChargingCostCalculator: React.FC<ChargingCostCalculatorProps> = ({ 
                 <select
                   value={selectedBike.id}
                   onChange={(e) => {
-                    const found = EV_MODELS.find(m => m.id === e.target.value);
+                    const found = availableModels.find(m => m.id === e.target.value);
                     if (found) setSelectedBike(found);
                   }}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-mono text-xs font-bold text-slate-800 outline-none focus:border-emerald-600"

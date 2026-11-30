@@ -703,7 +703,7 @@ KEY ECOSYSTEM FACTS & PRICING IN PAKISTAN:
     }
 
     // Default response using complete website dataset context
-    return `Hello! I am the **goinfoEV AI Assistant** ⚡. I can answer any question about our website's EV dataset (${EV_MODELS.length} EV models from Crown, MS Jaguar, Vlektra, OKLA, REVOO, Jolta, YJ Future, Yadea, Metro, Jinpeng, and United):\n\n- 🛵 **Model specs, prices, battery types & top speeds**\n- 💰 **Monthly petrol vs EV savings comparisons**\n- ⚡ **K-Electric, LESCO & IESCO charging bill calculations**\n- 🔋 **LFP vs Graphene battery health & summer heat safety**\n- 📍 **Showroom locations in Karachi, Lahore, and Islamabad**\n\nWhat would you like to know? You can ask in English or Roman Urdu!\n\n[ACTION:products]\n[ACTION:savings]`;
+    return `Hello! I am the **goinfoEV AI Assistant** ⚡. I can answer any question about our website's EV dataset (${EV_MODELS.length} EV models across 27 brands in Pakistan):\n\n- 🛵 **Model specs, prices, battery types & top speeds**\n- 💰 **Monthly petrol vs EV savings comparisons**\n- ⚡ **K-Electric, LESCO & IESCO charging bill calculations**\n- 🔋 **LFP vs Graphene battery health & summer heat safety**\n- 📍 **Showroom locations in Karachi, Lahore, and Islamabad**\n\nWhat would you like to know?\n\n[ACTION:products]\n[ACTION:savings]`;
   }
 
   // Contact Form Submission API - Sends to BOTH configured emails

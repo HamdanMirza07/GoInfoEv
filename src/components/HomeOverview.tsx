@@ -144,7 +144,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
       }
       return 0; // recommended original order
     });
-  }, [searchTerm, brandFilter, batteryFilter, priceTier, sortBy]);
+  }, [allModels, searchTerm, brandFilter, batteryFilter, priceTier, sortBy]);
 
   const resetFilters = () => {
     setSearchTerm('');

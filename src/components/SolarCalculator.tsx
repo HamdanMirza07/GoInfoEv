@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
+import { useCatalog } from '../context/CatalogContext';
 import { Sun, Zap, DollarSign, Battery, TrendingUp, Info } from 'lucide-react';
 import { AnimatedSolarPVSvg, AnimatedBatteryCellSvg } from './EVSvgIllustrations';
 
@@ -8,12 +9,15 @@ interface SolarCalculatorProps {
 }
 
 export const SolarCalculator: React.FC<SolarCalculatorProps> = ({ initialModelId }) => {
+  const { models: catalogModels } = useCatalog();
+  const availableModels = catalogModels.length > 0 ? catalogModels : EV_MODELS;
+
   const [selectedBike, setSelectedBike] = useState<EVModel>(() => {
     if (initialModelId) {
-      const found = EV_MODELS.find(m => m.id === initialModelId);
+      const found = availableModels.find(m => m.id === initialModelId);
       if (found) return found;
     }
-    return EV_MODELS[0];
+    return availableModels[0];
   });
 
   const [solarSizeKw, setSolarSizeKw] = useState(5.0); // kW
@@ -131,12 +135,12 @@ export const SolarCalculator: React.FC<SolarCalculatorProps> = ({ initialModelId
             <select
               value={selectedBike.id}
               onChange={(e) => {
-                const found = EV_MODELS.find(m => m.id === e.target.value);
+                const found = availableModels.find(m => m.id === e.target.value);
                 if (found) setSelectedBike(found);
               }}
               className="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-bold text-slate-900 outline-none focus:border-amber-600 text-xs"
             >
-              {EV_MODELS.map(m => (
+              {availableModels.map(m => (
                 <option key={m.id} value={m.id}>
                   {m.brand} - {m.model} {m.variant ? `(${m.variant}) ` : ''}({m.batteryWh} Wh Pack)
                 </option>

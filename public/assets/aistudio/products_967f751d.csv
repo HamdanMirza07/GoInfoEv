@@ -1,0 +1,5 @@
+name,brand,category,status,price,product_url,description,motor,battery,range,top_speed,charging,load,weight,security,brakes,colours,extra_features,closest_model,image_png
+OREVO B2,OREVO,Electric Scooter,researching,"PKR 165,000",https://orevo.pk/,Electric scooter — OREVO ki entry model.,2000W,60V 26Ah Graphene (1.56 kWh),75 km,45-50 km/h,5 hrs,,90 kg,,,"Black, Red, White",Battery warranty 1 year,,images/orevo-b2.png
+OREVO M7,OREVO,Electric Scooter,researching,"PKR 190,000",https://orevo.pk/,Electric scooter.,1200W,72V 26Ah Graphene,85-90 km,65 km/h,5-6 hrs,,,,Front & rear disc,,,,images/orevo-m7.png
+OREVO G5 Max,OREVO,Electric Scooter,researching,"PKR 235,000",https://orevo.pk/,Electric scooter — lambi range wali model.,1500W,2 kWh,120 km,70 km/h,,,,,,,,,images/orevo-g5-max.png
+OREVO G9,OREVO,Electric Scooter,researching,"PKR 260,000",https://orevo.pk/,Electric scooter — OREVO ki flagship model.,2000W,72V 38Ah Graphene (2.7 kWh),120 km,80 km/h,5-6 hrs,,95 kg,,Front & rear disc,Black,,,images/orevo-g9.png

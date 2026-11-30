@@ -110,21 +110,21 @@ function generateClientEVResponse(query: string): { replyText: string; suggested
 
   if (q === "haan" || q === "yes" || q === "ji" || q === "ji haan" || q === "ok" || q === "g" || q === "bolon") {
     return {
-      replyText: `Ji batayein! Aap kis brand ya model ke baare me poochna chahte hain? (Crown, MS Jaguar, Vlektra, Jolta, Okla, Revoo, YJ Future, Yadea, Metro, Jinpeng, ya United)`,
+      replyText: `Sure! Which EV brand or model would you like to explore? (Crown Electric, MS Jaguar, VLEKTRA, Jolta Electric, OKLA, REVOO, YJ Future, YADEA, Metro EV, Jinpeng, United, and more)`,
       suggestedActions: ['products', 'savings', 'charging']
     };
   }
 
   if (q.includes("shukriya") || q.includes("thanks") || q.includes("thank you") || q.includes("jazakallah")) {
     return {
-      replyText: `Aap ka bohat shukriya! ❤️\n\nAgar koi aur sawaal ho to zaroor poochiyega. Aap hamare interactive calculators bhi try kar sakte hain!`,
+      replyText: `You're very welcome! ❤️\n\nFeel free to ask any other questions about Pakistan's electric bikes or try our interactive calculators!`,
       suggestedActions: ['products', 'savings', 'charging']
     };
   }
 
   if (q.includes("best") || q.includes("achi") || q.includes("konsi loon") || q.includes("konsi achi")) {
     return {
-      replyText: `⭐ **Pakistan me Top Recommended EV Bikes:**\n\n1. **Longest Range Commuter:** Vlektra Velocity 180 (180 km range, LFP battery, PKR 339,000)\n2. **Best Family & Daily Workhorse:** Crown Raftaar Pro LFP (140-160 km, PKR 365,000)\n3. **Best Value & Warranty:** MS Jaguar E-70 (100 km, 5-yr warranty, PKR 265,000)\n4. **Best Budget Entry:** Revoo A04 / YJ Future Cargo (PKR 95,000 - 100,000)\n5. **Best Heavy Duty Streetfighter:** Vlektra Bolt (105 km/h, PKR 549,000)`,
+      replyText: `⭐ **Top Recommended EV Bikes in Pakistan:**\n\n1. **Longest Range Commuter:** VLEKTRA VELOCITY 180 (180 km range, LFP battery, PKR 339,000)\n2. **Best Family & Daily Workhorse:** Crown Electric Champion PRO (160-180 km, PKR 345,000)\n3. **Best Value & Warranty:** MS Jaguar E-70 (90-100 km, LFP, PKR 265,000)\n4. **Best Budget Entry:** REVOO A04 / YJ Future Indus\n5. **Best Heavy-Duty Streetfighter:** VLEKTRA BOLT (PKR 529,000)`,
       suggestedActions: ['products', 'comparison', 'range']
     };
   }
@@ -205,7 +205,7 @@ function generateClientEVResponse(query: string): { replyText: string; suggested
   }
 
   return {
-    replyText: `Haan bilkul! Main aap ke har sawaal ka jawab de sakta hoon! ⚡\n\nMain website me mojood **${EV_MODELS.length} EV models** (Jolta, MS Jaguar, Vlektra, OKLA, REVOO, YJ Future, Crown, Yadea, Metro, Jinpeng, United) ka poora data janta hoon. Aap mujh se pooch sakte hain:\n\n- **"MS Jaguar E-70 ki price aur range kya hai?"**\n- **"Jolta, Vlektra, ya Revoo ki sab se achi bike konsi hai?"**\n- **"Petrol bike se kitni bachat hogi?"**\n- **"Ek charge par bijli ke kitne units lagte hain?"**\n\nAap Roman Urdu ya English me jo chahein poochain!`,
+    replyText: `Sure! I can help answer your EV questions ⚡\n\nI have full specifications for all **${EV_MODELS.length} EV models** across 27 brands on our website. You can ask me:\n\n- **"What is the price and range of MS Jaguar E-70?"**\n- **"Which Jolta, VLEKTRA, or REVOO model fits my commute?"**\n- **"How much monthly savings vs a petrol bike?"**\n- **"How many electricity units does one full charge take?"**`,
     suggestedActions: ['products', 'savings', 'charging', 'range']
   };
 }
