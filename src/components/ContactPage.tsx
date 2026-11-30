@@ -460,7 +460,7 @@ _Sent via goinfoEV Contact Form_`;
                   </div>
                   
                   <p className="text-xs text-emerald-800 leading-relaxed">
-                    Agar WhatsApp chat automatically open nahi hui, to neeche diye gaye green button par click karein taake message direct Hamdan ko send ho jaye:
+                    If WhatsApp chat does not open automatically, click the green button below to send the message directly to Hamdan:
                   </p>
                 </div>
 

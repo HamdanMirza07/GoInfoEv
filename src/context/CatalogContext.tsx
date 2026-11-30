@@ -267,7 +267,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
   const refreshCatalog = useCallback(async (force = false) => {
     if (!force) {
       if (mutationInFlightRef.current > 0) return;
-      if (Date.now() - lastMutationAtRef.current < 4000) return;
+      if (Date.now() - lastMutationAtRef.current < 60000) return;
     }
 
     const versionAtStart = catalogVersionRef.current;

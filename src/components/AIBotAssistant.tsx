@@ -96,14 +96,14 @@ function generateClientEVResponse(query: string): { replyText: string; suggested
 
   if (q.includes("kaise ho") || q.includes("kya hal") || q.includes("kaisa ho") || q.includes("how are you")) {
     return {
-      replyText: `Main Alhamdulilah bilkul theek hoon! 😊\n\nAap batayein, aap ke liye konsi EV bike ki details nikaloon? Aap price, range, ya petrol savings ke baare me pooch sakte hain!`,
+      replyText: `I am doing great, thank you! 😊\n\nHow can I help you explore EV bikes today? You can ask me about prices, specifications, range, or petrol savings!`,
       suggestedActions: ['products', 'savings', 'charging']
     };
   }
 
   if (q.includes("kaam kya") || q.includes("kya kar sakte") || q.includes("what can you do") || q.includes("help me")) {
     return {
-      replyText: `Main Pakistan ki tamam **157 EV bikes** ka live data rakhta hoon! Main aap ko ye sab bata sakta hoon:\n\n1. **Kisi bhi bike ki exact price, battery, speed aur range**\n2. **Mahana kitne rupay petrol ki bachat hogi**\n3. **Ek charge par K-Electric / LESCO ka kitna bill aye ga**\n4. **Karachi, Lahore, Islamabad me showrooms kahan hain**\n5. **Bykea / Foodpanda riders ke liye sab se achi bike**`,
+      replyText: `I maintain live data for all EV bikes in Pakistan! I can help you with:\n\n1. **Exact price, battery specs, top speed, and range for any model**\n2. **Monthly petrol savings compared to fuel motorcycles**\n3. **Electricity charging cost calculation per full charge**\n4. **Showroom and dealership locations in Karachi, Lahore, Islamabad, and nationwide**\n5. **Best EV choices for Bykea and Foodpanda riders**`,
       suggestedActions: ['products', 'savings', 'charging', 'dealerships']
     };
   }

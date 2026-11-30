@@ -490,7 +490,7 @@ export const SubscriptionModal: React.FC = () => {
                     Unlimited Pro Access Active!
                   </h4>
                   <p className="text-xs text-slate-700 max-w-md mx-auto leading-relaxed">
-                    Aap ki subscription admin ne approve kar di hai. Aap tamam 7 EV calculators aur interactive tools bila kisi rukawat ke unlimited istemal kar sakte hain.
+                    Your subscription has been approved by the admin. You can now use all 7 EV calculators and interactive tools without any limits.
                   </p>
                   <div className="p-3 rounded-xl bg-white border border-emerald-200 text-xs text-slate-700 inline-block text-left space-y-1">
                     <p><strong>Plan:</strong> {user?.planName || 'Unlimited Pro'}</p>
@@ -509,7 +509,7 @@ export const SubscriptionModal: React.FC = () => {
                     Subscription Request Submitted (Pending Approval)
                   </h4>
                   <p className="text-xs text-amber-900 max-w-md mx-auto leading-relaxed">
-                    Shukriya! Aap ka payment reference (TRX ID) receive ho gaya hai. Admin dashboard me verify hote hi aap ka access foran unlock ho jaye ga.
+                    Thank you! Your payment reference (TRX ID) has been received. Once verified in the admin dashboard, your access will be unlocked instantly.
                   </p>
                   <div className="p-3 rounded-xl bg-white border border-amber-200 text-xs text-slate-700 inline-block text-left space-y-1">
                     <p><strong>User:</strong> {user?.name} ({user?.identifier})</p>

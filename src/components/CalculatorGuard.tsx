@@ -187,7 +187,7 @@ export const CalculatorGuard: React.FC<CalculatorGuardProps> = ({
               Free Usage Limit Reached (7/7 Total Uses)
             </h3>
             <p className="text-sm text-slate-600 leading-relaxed">
-              Aap ke platform-wide 7 free tool uses (tamam calculators mila kar) mukammal ho chuke hain. Har tool ke liye alag 7 dafa nahi, balkay poori website ke liye kul 7 free uses thay. <strong>{toolName}</strong> aur baqi tamam calculators bila kisi rukawat ke istemal karne ke liye subscription hasil karein.
+              You have completed your 7 free tool uses across all calculators on the website. To use <strong>{toolName}</strong> and all other EV calculators without any limits, please unlock a subscription.
             </p>
           </div>
 
