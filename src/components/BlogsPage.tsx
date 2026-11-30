@@ -50,6 +50,8 @@ export interface BlogPost {
         rows: string[][];
       };
       callout?: string;
+      image?: string;
+      imageCaption?: string;
     }[];
     takeaways: string[];
   };
@@ -407,60 +409,177 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
             </div>
           )}
 
+          {/* Infographic At-a-Glance Summary Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/90">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Topic</div>
+              <div className="text-xs sm:text-sm font-black text-slate-900 mt-1 truncate">
+                {activeArticle.category}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Reading Time</div>
+              <div className="text-xs sm:text-sm font-black text-emerald-950 mt-1">
+                {activeArticle.readTime}
+              </div>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-blue-50/70 border border-blue-200">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-blue-700">Sections &amp; Tables</div>
+              <div className="text-xs sm:text-sm font-black text-blue-950 mt-1">
+                {activeArticle.content.sections.length} Sections •{' '}
+                {activeArticle.content.sections.filter((s) => Boolean(s.table)).length} Tables
+              </div>
+            </div>
+            <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-amber-800">Key Takeaways</div>
+              <div className="text-xs sm:text-sm font-black text-amber-950 mt-1">
+                {activeArticle.content.takeaways.length} Action Points
+              </div>
+            </div>
+          </div>
+
           {/* Intro Box */}
           <div className="p-5 sm:p-6 rounded-2xl bg-blue-50/80 border border-blue-200 border-l-4 border-l-blue-600 text-slate-800 leading-relaxed">
             {activeArticle.content.introduction}
           </div>
 
           {/* Article Sections */}
-          <div className="space-y-8">
-            {activeArticle.content.sections.map((sec, idx) => (
-              <section key={idx} className="space-y-3.5">
-                <h2 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
-                  {sec.heading}
-                </h2>
+          <div className="space-y-9">
+            {activeArticle.content.sections.map((sec, idx) => {
+              const sectionNumber = String(idx + 1).padStart(2, '0');
+              const tableMaxByCol = sec.table
+                ? sec.table.headers.map((_, cIdx) => {
+                    if (cIdx === 0) return 0;
+                    const nums = sec.table!.rows
+                      .map((r) => parseFloat(String(r[cIdx] || '').replace(/[^0-9.-]/g, '')))
+                      .filter((n) => Number.isFinite(n) && n > 0);
+                    return nums.length >= 2 ? Math.max(...nums) : 0;
+                  })
+                : [];
 
-                {sec.body.map((p, pIdx) => (
-                  <p key={pIdx} className="text-slate-700 leading-relaxed">
-                    {p}
-                  </p>
-                ))}
+              return (
+                <section
+                  key={idx}
+                  className="space-y-4 pt-2 border-t border-slate-100 first:border-t-0 first:pt-0"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-600 text-white text-xs font-black shrink-0 mt-0.5 shadow-xs">
+                      {sectionNumber}
+                    </span>
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-950 tracking-tight leading-snug">
+                      {sec.heading}
+                    </h2>
+                  </div>
 
-                {sec.table && (
-                  <div className="my-5 overflow-x-auto rounded-2xl border border-slate-200 shadow-2xs">
-                    <table className="w-full text-xs sm:text-sm border-collapse">
-                      <thead>
-                        <tr className="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
-                          {sec.table.headers.map((h, hIdx) => (
-                            <th key={hIdx} className="p-3.5 text-left">
-                              {h}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-200">
-                        {sec.table.rows.map((row, rIdx) => (
-                          <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}>
-                            {row.map((cell, cIdx) => (
-                              <td key={cIdx} className="p-3.5 text-slate-800 font-medium text-left">
-                                {cell}
-                              </td>
+                  {sec.image && (
+                    <figure className="rounded-2xl border border-slate-200 bg-slate-50/80 p-3 sm:p-4 space-y-2">
+                      <img
+                        src={sec.image}
+                        alt={sec.imageCaption || sec.heading}
+                        className="w-full h-auto max-h-[500px] object-contain rounded-xl mx-auto"
+                        loading="lazy"
+                      />
+                      {sec.imageCaption && (
+                        <figcaption className="text-center text-xs font-semibold text-slate-500">
+                          {sec.imageCaption}
+                        </figcaption>
+                      )}
+                    </figure>
+                  )}
+
+                  {sec.body.length > 0 && (
+                    <div className="space-y-3">
+                      {sec.body.map((p, pIdx) => {
+                        const trimmed = p.trim();
+                        if (trimmed.startsWith('• ') || trimmed.startsWith('- ')) {
+                          const bulletText = trimmed.replace(/^[•-]\s+/, '');
+                          return (
+                            <div
+                              key={pIdx}
+                              className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 text-slate-800"
+                            >
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                              <span className="leading-relaxed font-medium">{bulletText}</span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <p key={pIdx} className="text-slate-700 leading-relaxed">
+                            {p}
+                          </p>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {sec.table && (
+                    <div className="my-5 rounded-2xl border border-slate-200 overflow-hidden shadow-xs bg-white">
+                      <div className="px-4 py-2.5 bg-slate-900 text-white text-xs font-bold flex items-center justify-between">
+                        <span>Data Infographic &amp; Comparison Table</span>
+                        <span className="text-emerald-300 font-semibold">
+                          {sec.table.rows.length} Rows
+                        </span>
+                      </div>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs sm:text-sm border-collapse">
+                          <thead>
+                            <tr className="bg-slate-100 text-slate-800 font-bold border-b border-slate-200">
+                              {sec.table.headers.map((h, hIdx) => (
+                                <th key={hIdx} className="p-3.5 text-left">
+                                  {h}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200">
+                            {sec.table.rows.map((row, rIdx) => (
+                              <tr key={rIdx} className={rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/70'}>
+                                {row.map((cell, cIdx) => {
+                                  const colMax = tableMaxByCol[cIdx] || 0;
+                                  const numVal = parseFloat(String(cell || '').replace(/[^0-9.-]/g, ''));
+                                  const showBar =
+                                    colMax > 0 &&
+                                    Number.isFinite(numVal) &&
+                                    numVal > 0 &&
+                                    String(cell).length <= 18;
+                                  const pct = showBar ? Math.min(100, Math.round((numVal / colMax) * 100)) : 0;
+
+                                  return (
+                                    <td
+                                      key={cIdx}
+                                      className={`p-3.5 text-left ${
+                                        cIdx === 0 ? 'font-bold text-slate-900' : 'text-slate-800 font-medium'
+                                      }`}
+                                    >
+                                      <div>{cell}</div>
+                                      {showBar && (
+                                        <progress
+                                          value={pct}
+                                          max={100}
+                                          aria-label={`${cell} proportion`}
+                                          className="mt-1.5 block h-1.5 w-24 rounded-full overflow-hidden appearance-none bg-slate-200 [&::-webkit-progress-bar]:bg-slate-200 [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-value]:bg-emerald-600 [&::-webkit-progress-value]:rounded-full [&::-moz-progress-bar]:bg-emerald-600 [&::-moz-progress-bar]:rounded-full"
+                                        />
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                              </tr>
                             ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
 
-                {sec.callout && (
-                  <div className="p-4 sm:p-5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs sm:text-sm font-medium flex items-start gap-2.5">
-                    <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                    <span>{sec.callout}</span>
-                  </div>
-                )}
-              </section>
-            ))}
+                  {sec.callout && (
+                    <div className="p-4 sm:p-5 rounded-xl bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 text-amber-950 text-xs sm:text-sm font-medium flex items-start gap-2.5">
+                      <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                      <span>{sec.callout}</span>
+                    </div>
+                  )}
+                </section>
+              );
+            })}
           </div>
 
           {/* Key Takeaways */}

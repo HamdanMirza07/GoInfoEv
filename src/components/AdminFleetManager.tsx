@@ -25,7 +25,8 @@ import {
   ChevronRight,
   SlidersHorizontal,
   X,
-  FileArchive
+  FileArchive,
+  HardDrive
 } from 'lucide-react';
 import { useCatalog } from '../context/CatalogContext';
 import { EVModel, formatPKR } from '../data/evModels';
@@ -35,7 +36,11 @@ import { SmartCSVConverterModal } from './SmartCSVConverterModal';
 import { convertArbitraryCSVToEVModels } from '../utils/csvConverter';
 import { processFleetZipFile } from '../utils/zipFleetImporter';
 
-export const AdminFleetManager: React.FC = () => {
+interface AdminFleetManagerProps {
+  onOpenGoogleDrive?: () => void;
+}
+
+export const AdminFleetManager: React.FC<AdminFleetManagerProps> = ({ onOpenGoogleDrive }) => {
   const {
     models,
     totalCount,
@@ -701,6 +706,17 @@ export const AdminFleetManager: React.FC = () => {
               <Download className="w-4 h-4 text-blue-400" />
               <span>Export Live Fleet</span>
             </button>
+            {onOpenGoogleDrive && (
+              <button
+                type="button"
+                onClick={onOpenGoogleDrive}
+                className="px-3 py-2 rounded-xl border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Import CSV/JSON or back up catalog to Google Drive"
+              >
+                <HardDrive className="w-4 h-4 text-blue-600" />
+                <span>Google Drive</span>
+              </button>
+            )}
           </div>
         </div>
 

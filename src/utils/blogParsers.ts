@@ -112,9 +112,31 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
   const sections: BlogPost['content']['sections'] = [];
   const takeaways: string[] = [];
 
-  let currentSection: { heading: string; body: string[]; callout?: string } | null = null;
+  let currentSection: {
+    heading: string;
+    body: string[];
+    callout?: string;
+    table?: { headers: string[]; rows: string[][] };
+    image?: string;
+    imageCaption?: string;
+  } | null = null;
   let inTakeaways = false;
   let paragraphBuffer: string[] = [];
+
+  const splitMdTableRow = (rowLine: string): string[] =>
+    rowLine
+      .trim()
+      .replace(/^\|/, '')
+      .replace(/\|$/, '')
+      .split('|')
+      .map((cell) => cell.trim());
+
+  const isMdTableSeparator = (rowLine: string): boolean => {
+    const trimmed = rowLine.trim();
+    if (!trimmed.includes('|')) return false;
+    const cells = splitMdTableRow(trimmed);
+    return cells.length >= 2 && cells.every((c) => /^:?-{2,}:?$/.test(c));
+  };
 
   const flushParagraph = () => {
     if (paragraphBuffer.length === 0) return;
@@ -130,11 +152,47 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
     }
   };
 
-  for (const rawLine of lines) {
-    const line = rawLine.trim();
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].trim();
 
     if (!line) {
       flushParagraph();
+      continue;
+    }
+
+    // Markdown pipe table detection: header line + separator line (|---|---|)
+    if (
+      line.includes('|') &&
+      i + 1 < lines.length &&
+      isMdTableSeparator(lines[i + 1])
+    ) {
+      flushParagraph();
+      const headers = splitMdTableRow(line);
+      const rows: string[][] = [];
+      let j = i + 2;
+      while (j < lines.length && lines[j].trim().includes('|')) {
+        const parsedRow = splitMdTableRow(lines[j]);
+        if (parsedRow.some((cell) => cell.length > 0)) {
+          rows.push(parsedRow);
+        }
+        j += 1;
+      }
+      if (headers.length > 0 && rows.length > 0) {
+        if (!currentSection) {
+          currentSection = { heading: 'Comparison & Data Breakdown', body: [] };
+        }
+        if (!currentSection.table) {
+          currentSection.table = { headers, rows };
+        } else {
+          sections.push({ ...currentSection });
+          currentSection = {
+            heading: `${currentSection.heading} — Data Table`,
+            body: [],
+            table: { headers, rows },
+          };
+        }
+      }
+      i = j - 1;
       continue;
     }
 
@@ -154,9 +212,18 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
     }
 
     // Markdown image line: ![alt](url)
-    const mdImgMatch = line.match(/^!\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/);
+    const mdImgMatch = line.match(/^!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)$/);
     if (mdImgMatch) {
-      if (!meta.image) meta.image = mdImgMatch[1].trim();
+      const altText = mdImgMatch[1]?.trim();
+      const imgSrc = mdImgMatch[2]?.trim();
+      if (!meta.image && !currentSection) {
+        meta.image = imgSrc;
+      } else if (currentSection && !currentSection.image) {
+        currentSection.image = imgSrc;
+        if (altText) currentSection.imageCaption = altText;
+      } else if (!meta.image) {
+        meta.image = imgSrc;
+      }
       continue;
     }
 
@@ -166,7 +233,9 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
       if (!title) {
         title = line.replace(/^#\s+/, '').trim();
       } else {
-        if (currentSection && currentSection.body.length > 0) sections.push(currentSection);
+        if (currentSection && (currentSection.body.length > 0 || currentSection.table || currentSection.image)) {
+          sections.push(currentSection);
+        }
         currentSection = { heading: line.replace(/^#\s+/, '').trim(), body: [] };
         inTakeaways = false;
       }
@@ -178,12 +247,14 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
       flushParagraph();
       const headingText = line.replace(/^#{2,3}\s+/, '').trim();
       if (/^(key\s+takeaways|takeaways|summary\s+points)/i.test(headingText)) {
-        if (currentSection && currentSection.body.length > 0) sections.push(currentSection);
+        if (currentSection && (currentSection.body.length > 0 || currentSection.callout || currentSection.table || currentSection.image)) {
+          sections.push(currentSection);
+        }
         currentSection = null;
         inTakeaways = true;
       } else {
         inTakeaways = false;
-        if (currentSection && (currentSection.body.length > 0 || currentSection.callout)) {
+        if (currentSection && (currentSection.body.length > 0 || currentSection.callout || currentSection.table || currentSection.image)) {
           sections.push(currentSection);
         }
         currentSection = { heading: headingText, body: [] };
@@ -194,7 +265,7 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
     // Plain-text Takeaways marker (e.g. "Key Takeaways:")
     if (/^(key\s+takeaways|takeaways)\s*:?$/i.test(line)) {
       flushParagraph();
-      if (currentSection && (currentSection.body.length > 0 || currentSection.callout)) {
+      if (currentSection && (currentSection.body.length > 0 || currentSection.callout || currentSection.table || currentSection.image)) {
         sections.push(currentSection);
       }
       currentSection = null;
@@ -239,7 +310,7 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
     ) {
       flushParagraph();
       inTakeaways = false;
-      if (currentSection && (currentSection.body.length > 0 || currentSection.callout)) {
+      if (currentSection && (currentSection.body.length > 0 || currentSection.callout || currentSection.table || currentSection.image)) {
         sections.push(currentSection);
       }
       currentSection = { heading: line, body: [] };
@@ -256,7 +327,7 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
   }
 
   flushParagraph();
-  if (currentSection && (currentSection.body.length > 0 || currentSection.callout)) {
+  if (currentSection && (currentSection.body.length > 0 || currentSection.callout || currentSection.table || currentSection.image)) {
     sections.push(currentSection);
   }
 
@@ -292,8 +363,11 @@ function parseSingleSeoTextBlock(block: string, opts: SeoTextParseOptions = {}):
     sections.length > 0
       ? sections.map((sec) => ({
           heading: sec.heading,
-          body: sec.body.length > 0 ? sec.body : [introText],
+          body: sec.body.length > 0 ? sec.body : sec.table || sec.image ? [] : [introText],
           ...(sec.callout ? { callout: sec.callout } : {}),
+          ...(sec.table ? { table: sec.table } : {}),
+          ...(sec.image ? { image: sec.image } : {}),
+          ...(sec.image && sec.imageCaption ? { imageCaption: sec.imageCaption } : {}),
         }))
       : [
           {
@@ -379,8 +453,35 @@ export function parseHtmlFileToBlog(rawHtml: string, opts: SeoTextParseOptions =
     cleaned.match(/<meta[^>]+name=["']twitter:image["'][^>]+content=["']([^"']+)["']/i);
   const firstImgMatch = cleaned.match(/<img[^>]+src=["']([^"']+)["']/i);
 
+  // Convert HTML tables & images into structured Markdown before stripping remaining tags
+  const withTablesAndImages = cleaned
+    .replace(/<table[^>]*>([\s\S]*?)<\/table>/gi, (_, tableInner) => {
+      const trMatches = Array.from(tableInner.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi));
+      if (trMatches.length === 0) return '\n';
+      const parsedRows = trMatches
+        .map((m) => {
+          const cells = Array.from(m[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/gi)).map((c) =>
+            stripHtmlTags(c[1]).replace(/\|/g, '/')
+          );
+          return cells;
+        })
+        .filter((r) => r.length > 0);
+      if (parsedRows.length < 2) return '\n';
+      const colCount = Math.max(...parsedRows.map((r) => r.length));
+      const padRow = (r: string[]) => Array.from({ length: colCount }, (_, i) => r[i] || '');
+      const headerLine = `| ${padRow(parsedRows[0]).join(' | ')} |`;
+      const sepLine = `| ${Array.from({ length: colCount }, () => '---').join(' | ')} |`;
+      const bodyLines = parsedRows.slice(1).map((r) => `| ${padRow(r).join(' | ')} |`);
+      return `\n\n${headerLine}\n${sepLine}\n${bodyLines.join('\n')}\n\n`;
+    })
+    .replace(/<img[^>]+src=["']([^"']+)["'][^>]*>/gi, (fullTag, src) => {
+      const altMatch = fullTag.match(/alt=["']([^"']*)["']/i);
+      const alt = altMatch ? stripHtmlTags(altMatch[1]) : 'EV Infographic';
+      return `\n![${alt}](${src})\n`;
+    });
+
   // Convert structural tags to safe Markdown-like lines before stripping tags
-  const pseudoMd = cleaned
+  const pseudoMd = withTablesAndImages
     .replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, (_, inner) => `\n# ${stripHtmlTags(inner)}\n\n`)
     .replace(/<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi, (_, inner) => `\n## ${stripHtmlTags(inner)}\n\n`)
     .replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (_, inner) => `\n- ${stripHtmlTags(inner)}\n`)
@@ -506,6 +607,8 @@ export function normalizeBlogObject(raw: Record<string, any>, fallbackCategory?:
         : [String(s.body || s.content || intro).trim()],
       ...(s.callout ? { callout: String(s.callout).trim() } : {}),
       ...(s.table ? { table: s.table } : {}),
+      ...(s.image ? { image: String(s.image).trim() } : {}),
+      ...(s.imageCaption ? { imageCaption: String(s.imageCaption).trim() } : {}),
     }));
   } else if (Array.isArray(raw.sections) && raw.sections.length > 0) {
     sections = raw.sections.map((s: any) => ({
@@ -514,6 +617,9 @@ export function normalizeBlogObject(raw: Record<string, any>, fallbackCategory?:
         ? s.body.map((p: any) => String(p).trim()).filter(Boolean)
         : [String(s.body || s.content || intro).trim()],
       ...(s.callout ? { callout: String(s.callout).trim() } : {}),
+      ...(s.table ? { table: s.table } : {}),
+      ...(s.image ? { image: String(s.image).trim() } : {}),
+      ...(s.imageCaption ? { imageCaption: String(s.imageCaption).trim() } : {}),
     }));
   } else {
     const h1 = String(raw.section1Heading || raw.sectionHeading || 'Detailed Breakdown').trim();
@@ -717,31 +823,65 @@ export async function extractBlogsFromZipData(
 
   let matchedImagesCount = 0;
 
-  const attachZipCoverImage = (post: BlogPost, fileStem?: string): BlogPost => {
-    let resolved: string | undefined;
-    const rawRef = post.coverImage;
-    if (rawRef && !/^https?:\/\//i.test(rawRef) && !rawRef.startsWith('data:') && !rawRef.startsWith('/uploads/')) {
+  const resolveZipImageRef = (rawRef?: string, fallbackStem?: string): string | undefined => {
+    if (rawRef) {
+      if (/^https?:\/\//i.test(rawRef) || rawRef.startsWith('data:') || rawRef.startsWith('/uploads/')) {
+        return rawRef;
+      }
       const normRef = normalizeZipRelPath(rawRef);
       const refBase = normRef.split('/').pop() || normRef;
       const refDot = refBase.lastIndexOf('.');
       const refStem = slugifyBlogId(refDot >= 0 ? refBase.slice(0, refDot) : refBase, 'img');
-      resolved = imagesByPath.get(normRef) || imagesByFilename.get(refBase) || imagesByStem.get(refStem);
+      const hit = imagesByPath.get(normRef) || imagesByFilename.get(refBase) || imagesByStem.get(refStem);
+      if (hit) return hit;
     }
-    if (!resolved) {
-      resolved =
-        imagesByStem.get(slugifyBlogId(post.id, 'img')) ||
-        (fileStem ? imagesByStem.get(slugifyBlogId(fileStem, 'img')) : undefined);
+    if (fallbackStem) {
+      return imagesByStem.get(slugifyBlogId(fallbackStem, 'img'));
     }
-    if (resolved) {
+    return undefined;
+  };
+
+  const attachZipCoverImage = (post: BlogPost, fileStem?: string): BlogPost => {
+    const resolvedCover =
+      resolveZipImageRef(post.coverImage, post.id) ||
+      (fileStem ? resolveZipImageRef(undefined, fileStem) : undefined);
+    if (resolvedCover) {
       matchedImagesCount += 1;
-      return { ...post, coverImage: resolved };
+    }
+
+    const updatedSections = post.content.sections.map((sec) => {
+      if (!sec.image) return sec;
+      const resolvedSec = resolveZipImageRef(sec.image);
+      if (resolvedSec) {
+        if (resolvedSec !== sec.image) matchedImagesCount += 1;
+        return { ...sec, image: resolvedSec };
+      }
+      const { image: _dropped, imageCaption: _droppedCap, ...restSec } = sec;
+      return restSec;
+    });
+
+    const nextPost: BlogPost = {
+      ...post,
+      content: {
+        ...post.content,
+        sections: updatedSections,
+      },
+    };
+
+    if (resolvedCover) {
+      return { ...nextPost, coverImage: resolvedCover };
     }
     // Strip unresolved relative local file paths like "images/foo.png" that wouldn't resolve on the web server
-    if (rawRef && !/^https?:\/\//i.test(rawRef) && !rawRef.startsWith('data:') && !rawRef.startsWith('/')) {
-      const { coverImage: _unused, ...rest } = post;
+    if (
+      nextPost.coverImage &&
+      !/^https?:\/\//i.test(nextPost.coverImage) &&
+      !nextPost.coverImage.startsWith('data:') &&
+      !nextPost.coverImage.startsWith('/')
+    ) {
+      const { coverImage: _unused, ...rest } = nextPost;
       return rest;
     }
-    return post;
+    return nextPost;
   };
 
   for (const { entry, entryName, baseName, ext } of entriesToProcess) {

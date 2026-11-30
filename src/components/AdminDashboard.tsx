@@ -34,13 +34,15 @@ import {
   Send,
   BookOpen,
   FileText,
-  Wallet
+  Wallet,
+  HardDrive
 } from 'lucide-react';
 import { UserSubscription, SubscriptionStats, PaymentConfig } from '../types/subscription';
 import { AdminFleetManager } from './AdminFleetManager';
 import { AdminCallRequestsPanel } from './admin/AdminCallRequestsPanel';
 import { AdminBlogsPanel } from './admin/AdminBlogsPanel';
 import { AdminGuidesPanel } from './admin/AdminGuidesPanel';
+import { AdminGoogleDrivePanel } from './admin/AdminGoogleDrivePanel';
 import { useCatalog } from '../context/CatalogContext';
 import { ErrorBoundary } from './ErrorBoundary';
 import {
@@ -120,7 +122,8 @@ export const AdminDashboard: React.FC = () => {
     | 'call-requests'
     | 'payment-system'
     | 'blogs-panel'
-    | 'guides-panel';
+    | 'guides-panel'
+    | 'drive-workspace';
 
   const [adminTab, setAdminTab] = useState<AdminSidebarTab>(() => {
     if (typeof window !== 'undefined') {
@@ -132,6 +135,7 @@ export const AdminDashboard: React.FC = () => {
       }
       if (sub === 'blogs') return 'blogs-panel';
       if (sub === 'guides') return 'guides-panel';
+      if (sub === 'drive' || sub === 'google-drive') return 'drive-workspace';
     }
     return 'fleet-csv';
   });
@@ -1236,6 +1240,12 @@ export const AdminDashboard: React.FC = () => {
       badge: liveGuidesCount > 0 ? liveGuidesCount : undefined,
       badgeTone: 'neutral',
     },
+    {
+      id: 'drive-workspace',
+      label: 'Google Drive',
+      subtitle: 'Browse, backup & sync files',
+      icon: <HardDrive className="w-4 h-4" />,
+    },
   ];
 
   const activeSectionMeta = {
@@ -1263,6 +1273,11 @@ export const AdminDashboard: React.FC = () => {
       breadcrumb: 'Guides Upload Panel',
       title: 'EV Owner & Technical Guides Manager',
       description: 'Create, bulk import, edit, or hide Battery Master Guides and Maintenance Troubleshooting articles.',
+    },
+    'drive-workspace': {
+      breadcrumb: 'Google Drive',
+      title: 'Google Drive Cloud Workspace',
+      description: 'Connect your Google Drive to browse folders, back up EV catalogs & blogs, or import CSV/JSON fleets.',
     },
   }[adminTab];
 
@@ -1454,7 +1469,7 @@ export const AdminDashboard: React.FC = () => {
           {/* 1. FLEET DATA MANAGEMENT */}
           {adminTab === 'fleet-csv' && (
             <ErrorBoundary fallbackTitle="EV Fleet Manager Error">
-              <AdminFleetManager />
+              <AdminFleetManager onOpenGoogleDrive={() => setAdminTab('drive-workspace')} />
             </ErrorBoundary>
           )}
 
@@ -2221,6 +2236,13 @@ export const AdminDashboard: React.FC = () => {
                 onTotalCountChange={setLiveGuidesCount}
                 onAuthExpired={handleAdminUnauthorized}
               />
+            </ErrorBoundary>
+          )}
+
+          {/* 6. GOOGLE DRIVE WORKSPACE */}
+          {adminTab === 'drive-workspace' && (
+            <ErrorBoundary fallbackTitle="Google Drive Panel Error">
+              <AdminGoogleDrivePanel />
             </ErrorBoundary>
           )}
         </div>

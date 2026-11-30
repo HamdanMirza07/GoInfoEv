@@ -1091,12 +1091,25 @@ Timestamp: ${new Date().toLocaleString()}`,
               ),
           };
         }
-        if (!heading && body.length === 0) return null;
+        let secImage: string | undefined;
+        const rawSecImg = typeof sec.image === "string" ? sec.image.trim() : "";
+        if (rawSecImg) {
+          if (rawSecImg.startsWith("data:image/")) {
+            const imgCheck = validateSafeImageUpload(rawSecImg);
+            if (imgCheck.valid) secImage = rawSecImg;
+          } else if (/^(\/uploads\/|\/assets\/|https?:\/\/)/i.test(rawSecImg)) {
+            secImage = rawSecImg.slice(0, 500);
+          }
+        }
+        const secImageCaption = sanitizeText(sec.imageCaption, 180) || undefined;
+        if (!heading && body.length === 0 && !table && !secImage) return null;
         return {
           heading: heading || "Detailed Breakdown",
           body: body.length > 0 ? body : [introduction],
           ...(callout ? { callout } : {}),
           ...(table ? { table } : {}),
+          ...(secImage ? { image: secImage } : {}),
+          ...(secImage && secImageCaption ? { imageCaption: secImageCaption } : {}),
         };
       })
       .filter(Boolean);
