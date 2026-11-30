@@ -302,9 +302,7 @@ export default function App() {
           )}
 
           {activeTab === 'comparison' && (
-            <CalculatorGuard toolName="Side-by-Side EV Bike Comparison">
-              <ProductComparison onSelectModelForTool={handleSelectModelForTool} />
-            </CalculatorGuard>
+            <ProductComparison onSelectModelForTool={handleSelectModelForTool} />
           )}
 
           {activeTab === 'about' && (

@@ -47,7 +47,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
     { id: 'savings', label: 'Fuel Savings Calculator', icon: <TrendingUp className="w-3.5 h-3.5 text-[#16A36A]" /> },
     { id: 'solar', label: 'Solar Charging Calc', icon: <Sun className="w-3.5 h-3.5 text-[#F0B429]" /> },
     { id: 'rider', label: 'Rider Profit Engine', icon: <Bike className="w-3.5 h-3.5 text-amber-400" /> },
-    { id: 'products', label: 'Pakistan EV Fleet (38+)', icon: <Calculator className="w-3.5 h-3.5 text-cyan-400" /> },
+    { id: 'products', label: 'Pakistan EV Fleet (164)', icon: <Calculator className="w-3.5 h-3.5 text-cyan-400" /> },
     { id: 'comparison', label: 'Side-by-Side Comparison', icon: <Sparkles className="w-3.5 h-3.5 text-[#F0B429]" /> },
   ];
 
@@ -92,7 +92,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </div>
               <div className="flex items-center gap-1.5 bg-white border border-slate-200 px-3 py-1.5 rounded-xl font-semibold shadow-2xs">
                 <span className="h-2 w-2 rounded-full bg-[#F0B429]"></span>
-                <span>38+ EV Scooter & Bike Models</span>
+                <span>164 EV Scooter & Bike Models</span>
               </div>
             </div>
           </div>

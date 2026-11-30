@@ -306,7 +306,7 @@ export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({
 
           <div className="p-4 rounded-2xl bg-blue-600 text-white flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-xs">
-              <span className="font-bold">Ready to compare models?</span> Browse verified specs of 38+ Pakistani electric bikes.
+              <span className="font-bold">Ready to compare models?</span> Browse verified specs of 164 Pakistani electric bikes.
             </div>
             <button
               onClick={() => onNavigate('products')}

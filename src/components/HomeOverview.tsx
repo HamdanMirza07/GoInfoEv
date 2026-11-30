@@ -351,7 +351,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
       title: 'Compare Bikes',
       category: 'EV Research',
       tag: 'Side-by-Side',
-      badge: '38 Bikes',
+      badge: '164 Bikes',
       description: 'Compare battery capacities, top speed, motor power, warranties, and pricing across multiple models.',
       icon: <Sliders className="w-5 h-5 text-violet-600" />,
       accent: 'violet',
