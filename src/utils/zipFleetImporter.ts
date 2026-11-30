@@ -81,6 +81,40 @@ function uint8ToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
+async function compressImageDataUrlForJson(dataUrl: string, maxBytes = 900_000): Promise<string> {
+  if (typeof document === 'undefined' || dataUrl.length <= maxBytes) return dataUrl;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = reject;
+      el.src = dataUrl;
+    });
+    const maxDim = 1280;
+    let w = img.naturalWidth || img.width;
+    let h = img.naturalHeight || img.height;
+    if (w > maxDim || h > maxDim) {
+      const ratio = Math.min(maxDim / w, maxDim / h);
+      w = Math.max(1, Math.round(w * ratio));
+      h = Math.max(1, Math.round(h * ratio));
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return dataUrl;
+    ctx.drawImage(img, 0, 0, w, h);
+    const webp = canvas.toDataURL('image/webp', 0.82);
+    if (webp.startsWith('data:image/webp') && webp.length < dataUrl.length) {
+      return webp;
+    }
+    const jpeg = canvas.toDataURL('image/jpeg', 0.82);
+    return jpeg.length < dataUrl.length ? jpeg : dataUrl;
+  } catch {
+    return dataUrl;
+  }
+}
+
 async function uploadZipImageEntry(
   entry: JSZip.JSZipObject,
   fileName: string
@@ -89,7 +123,12 @@ async function uploadZipImageEntry(
   const ext = getExt(fileName);
   const mime = detectMimeFromBytes(bytes, ext);
   const base64 = uint8ToBase64(bytes);
-  const dataUrl = `data:${mime};base64,${base64}`;
+  let dataUrl = `data:${mime};base64,${base64}`;
+
+  // Keep payload safely under serverless 4.5 MB limit if direct JSON upload is needed
+  if (dataUrl.length > 2_500_000) {
+    dataUrl = await compressImageDataUrlForJson(dataUrl, 1_200_000);
+  }
 
   try {
     const payload = JSON.stringify({
@@ -121,14 +160,18 @@ async function uploadZipImageEntry(
     if (res.ok) {
       const data = await res.json();
       if (data?.url) {
-        return data.url;
+        const returnedUrl = String(data.url);
+        if (returnedUrl.startsWith('data:') && returnedUrl.length > 900_000) {
+          return await compressImageDataUrlForJson(returnedUrl, 800_000);
+        }
+        return returnedUrl;
       }
     }
   } catch {
     // Fallback to embedded dataUrl if backend unavailable
   }
 
-  return dataUrl;
+  return dataUrl.length > 900_000 ? await compressImageDataUrlForJson(dataUrl, 800_000) : dataUrl;
 }
 
 /**

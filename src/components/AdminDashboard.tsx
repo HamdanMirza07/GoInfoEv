@@ -102,7 +102,7 @@ export const AdminDashboard: React.FC = () => {
   const [resendCooldown, setResendCooldown] = useState(0);
 
   // Authenticated Admin Security Modal states
-  const [hasCustomPasscode, setHasCustomPasscode] = useState(false);
+  const [hasCustomPasscode, setHasCustomPasscode] = useState(true);
   const [securityModalOpen, setSecurityModalOpen] = useState(false);
   const [secCurrentPasscode, setSecCurrentPasscode] = useState('');
   const [secNewPasscode, setSecNewPasscode] = useState('');
@@ -211,7 +211,7 @@ export const AdminDashboard: React.FC = () => {
   useEffect(() => {
     let active = true;
     const verifySession = async () => {
-      const localConfigured = hasLocalAdminPasscode();
+      hasLocalAdminPasscode();
       try {
         const res = await fetch('/api/admin/session', {
           headers: getAdminAuthHeaders(),
@@ -221,8 +221,7 @@ export const AdminDashboard: React.FC = () => {
         if (res.ok && isJson) {
           const data = await res.json();
           if (active) {
-            const configured = Boolean(data.passcodeConfigured) || localConfigured;
-            setHasCustomPasscode(configured);
+            setHasCustomPasscode(true);
             if (data.authenticated) {
               if (data.token) {
                 setAdminToken(data.token);
@@ -231,19 +230,12 @@ export const AdminDashboard: React.FC = () => {
               setCheckingSession(false);
               return;
             }
-            if (!configured) {
-              setAdminToken('local-admin-session');
-              setIsAuthenticated(true);
-              setCheckingSession(false);
-              return;
-            }
           }
         } else if (!isJson) {
-          // Static / Vercel hosting fallback when /api/admin/session is not mounted
+          // Static hosting fallback when /api/admin/session is not mounted
           if (active) {
-            setHasCustomPasscode(localConfigured);
-            if (!localConfigured || Boolean(getAdminToken())) {
-              setAdminToken(getAdminToken() || 'local-admin-session');
+            setHasCustomPasscode(true);
+            if (Boolean(getAdminToken())) {
               setIsAuthenticated(true);
               setCheckingSession(false);
               return;
@@ -253,9 +245,8 @@ export const AdminDashboard: React.FC = () => {
       } catch {
         // Offline / static fallback
         if (active) {
-          setHasCustomPasscode(localConfigured);
-          if (!localConfigured || Boolean(getAdminToken())) {
-            setAdminToken(getAdminToken() || 'local-admin-session');
+          setHasCustomPasscode(true);
+          if (Boolean(getAdminToken())) {
             setIsAuthenticated(true);
             setCheckingSession(false);
             return;
@@ -421,13 +412,15 @@ export const AdminDashboard: React.FC = () => {
         return;
       }
 
-      // Also check local SHA-256 hash (supports Vercel static deployment & locally saved custom passcode)
-      const localMatch = await verifyLocalAdminPasscode(adminPin);
-      if (localMatch) {
-        setAdminToken(data.token || 'local-admin-session');
-        setIsAuthenticated(true);
-        setAdminPin('');
-        return;
+      // Only fall back to local SHA-256 verification when /api/admin/login is not mounted (static hosting)
+      if (!isJson) {
+        const localMatch = await verifyLocalAdminPasscode(adminPin);
+        if (localMatch) {
+          setAdminToken('local-admin-session');
+          setIsAuthenticated(true);
+          setAdminPin('');
+          return;
+        }
       }
 
       setPinError(data.error || 'Invalid admin passcode.');
@@ -685,10 +678,6 @@ export const AdminDashboard: React.FC = () => {
   };
 
   const handleLogout = async () => {
-    if (!hasCustomPasscode) {
-      openSecurityModal('Lock karne se pehle apna Admin Password select karein.');
-      return;
-    }
     try {
       await fetch('/api/admin/logout', { method: 'POST', credentials: 'include' });
     } catch {
@@ -1282,31 +1271,6 @@ export const AdminDashboard: React.FC = () => {
   // ────────────────────────────────────────────────────────────
   return (
     <div className="space-y-5 pb-16">
-      {/* First-Time Password Selection Banner */}
-      {!hasCustomPasscode && (
-        <div className="p-4 sm:p-5 rounded-2xl bg-slate-900 text-white border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600/20 border border-blue-500/30 flex items-center justify-center shrink-0">
-              <KeyRound className="w-5 h-5 text-blue-400" />
-            </div>
-            <div>
-              <h3 className="text-sm sm:text-base font-black">
-                First-Time Admin Access — Select Your Admin Password
-              </h3>
-              <p className="text-xs text-slate-300 mt-0.5">
-                Admin Dashboard abhi first-time setup ke liye open hai. Yahan se apna Admin Password aur Recovery Gmail set karein.
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={() => openSecurityModal()}
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs transition-all cursor-pointer shrink-0 flex items-center gap-1.5"
-          >
-            <KeyRound className="w-4 h-4" />
-            <span>Select Admin Password Now</span>
-          </button>
-        </div>
-      )}
 
       {/* Mobile Horizontal Quick Tab Bar (< lg) */}
       <div className="lg:hidden bg-white border border-slate-200 rounded-2xl p-2 flex items-center gap-1.5 overflow-x-auto scrollbar-none">

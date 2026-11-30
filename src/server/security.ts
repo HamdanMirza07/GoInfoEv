@@ -88,15 +88,10 @@ export function verifyAdminPasscode(input: string): boolean {
   if (store.passcodeHash && store.passcodeHash.startsWith("scrypt:")) {
     return verifyPassword(trimmed, store.passcodeHash);
   }
-  const candidates = new Set<string>([getConfiguredAdminPasscode(), "123456", "admin786"]);
+  const configured = getConfiguredAdminPasscode();
   const a = crypto.createHash("sha256").update(trimmed).digest();
-  for (const candidate of candidates) {
-    const b = crypto.createHash("sha256").update(candidate).digest();
-    if (crypto.timingSafeEqual(a, b)) {
-      return true;
-    }
-  }
-  return false;
+  const b = crypto.createHash("sha256").update(configured).digest();
+  return crypto.timingSafeEqual(a, b);
 }
 
 export function updateAdminPasscode(newPasscode: string): void {
@@ -339,23 +334,8 @@ export function requireAdminAuth(
   res: express.Response,
   next: express.NextFunction
 ) {
-  const bearerHeader = req.headers.authorization;
-  let verified = null;
-  if (typeof bearerHeader === "string" && bearerHeader.toLowerCase().startsWith("bearer ")) {
-    const val = bearerHeader.slice(7).trim();
-    if (val === "123456" || val === "local-admin-session") {
-      return next();
-    }
-    verified = verifyAuthToken(val);
-  }
-  if (!verified) {
-    const cookies = parseCookieHeader(req.headers.cookie);
-    const cookieVal = cookies[ADMIN_COOKIE_NAME] || null;
-    if (cookieVal === "123456" || cookieVal === "local-admin-session") {
-      return next();
-    }
-    verified = verifyAuthToken(cookieVal);
-  }
+  const token = extractAuthToken(req, ADMIN_COOKIE_NAME);
+  const verified = verifyAuthToken(token);
   if (!verified || verified.role !== "admin") {
     return res.status(401).json({
       error: "Admin authentication required. Please sign in to the Admin Portal.",
@@ -490,11 +470,11 @@ export function validateSafeImageBuffer(
   ext?: string;
   error?: string;
 } {
-  const MAX_BYTES = 5 * 1024 * 1024; // 5 MB
+  const MAX_BYTES = 50 * 1024 * 1024; // 50 MB
   if (!buffer || buffer.length === 0 || buffer.length > MAX_BYTES) {
     return {
       valid: false,
-      error: "Image size must be under 5 MB.",
+      error: "Image size must be under 50 MB.",
     };
   }
 

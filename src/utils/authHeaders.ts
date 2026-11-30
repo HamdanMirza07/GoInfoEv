@@ -64,14 +64,13 @@ export function getUserAuthHeaders(extra: Record<string, string> = {}): Record<s
     : { ...extra };
 }
 
-const ADMIN_PASS_HASH_KEY = 'goinfoev_admin_pass_sha256';
+const LEGACY_ADMIN_PASS_HASH_KEY = 'goinfoev_admin_pass_sha256';
+const ADMIN_PASS_HASH_KEY = 'goinfoev_admin_pass_v2_sha256';
 const ADMIN_RECOVERY_EMAIL_KEY = 'goinfoev_admin_recovery_email';
 
-// Precomputed SHA-256 hex digests for default initial passcodes (no plaintext stored)
+// Precomputed SHA-256 hex digest for default admin secret code (123456)
 const DEFAULT_PASS_HASHES = new Set<string>([
   '8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92', // 123456
-  '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', // 1234
-  '47a2fb0ff88557c0f14e577e208b90aa8f91fd12f486d0a480d3d00e1cf198c2', // admin786
 ]);
 
 export async function sha256Hex(input: string): Promise<string> {
@@ -88,14 +87,16 @@ export async function sha256Hex(input: string): Promise<string> {
 
 export function hasLocalAdminPasscode(): boolean {
   try {
-    return Boolean(localStorage.getItem(ADMIN_PASS_HASH_KEY));
+    localStorage.removeItem(LEGACY_ADMIN_PASS_HASH_KEY);
   } catch {
-    return false;
+    // ignore storage errors
   }
+  return true;
 }
 
 export async function saveLocalAdminPasscode(passcode: string): Promise<void> {
   try {
+    localStorage.removeItem(LEGACY_ADMIN_PASS_HASH_KEY);
     const digest = await sha256Hex(passcode);
     localStorage.setItem(ADMIN_PASS_HASH_KEY, digest);
   } catch {
@@ -107,6 +108,7 @@ export async function verifyLocalAdminPasscode(input: string): Promise<boolean> 
   if (!input || !input.trim()) return false;
   const digest = await sha256Hex(input);
   try {
+    localStorage.removeItem(LEGACY_ADMIN_PASS_HASH_KEY);
     const storedHash = localStorage.getItem(ADMIN_PASS_HASH_KEY);
     if (storedHash) {
       return digest === storedHash;

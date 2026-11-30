@@ -34,7 +34,6 @@ import { EditProductModal } from './EditProductModal';
 import { SmartCSVConverterModal } from './SmartCSVConverterModal';
 import { convertArbitraryCSVToEVModels } from '../utils/csvConverter';
 import { processFleetZipFile } from '../utils/zipFleetImporter';
-import { AdminPlatformSync } from './AdminPlatformSync';
 
 export const AdminFleetManager: React.FC = () => {
   const {
@@ -658,25 +657,6 @@ export const AdminFleetManager: React.FC = () => {
         </div>
       )}
 
-      {/* PLATFORM SYNC & COMPANY-WISE API CONNECTOR */}
-      <AdminPlatformSync
-        availableBrands={allAvailableUploadBrands}
-        onStageModels={(syncedModels, detectedBrand) => {
-          setStagedModels(syncedModels);
-          setParseResult({
-            success: true,
-            models: syncedModels,
-            detectedBrand,
-            totalRows: syncedModels.length,
-            isScraperFormat: false,
-          });
-          setStatusMessage({
-            type: 'success',
-            text: `Loaded ${syncedModels.length} synced models into Step 2 review table.`,
-          });
-        }}
-      />
-
       {/* SECTION 1: UPLOAD CSV FLEET */}
       <div className="bg-white border border-slate-200 rounded-3xl p-6 sm:p-8 shadow-xs space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -686,7 +666,7 @@ export const AdminFleetManager: React.FC = () => {
               <span>Step 1: Upload Products via CSV or ZIP</span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Drag and drop a CSV file or a ZIP archive containing your CSV + product images (Crown, Jinpeng, Metro, Yadea, etc.)
+              Drag and drop a CSV file or a ZIP archive up to 50 MB containing your CSV + product images (Crown, Jinpeng, Metro, Yadea, etc.)
             </p>
           </div>
 

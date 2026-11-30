@@ -972,7 +972,7 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
             <div className="text-xs font-extrabold text-slate-800">
               {zipFile
                 ? `Selected Archive: ${zipFile.name} (${(zipFile.size / 1024).toFixed(1)} KB)`
-                : 'Click to Select a .ZIP Archive of Blog Posts (Max 25 MB / 250 files)'}
+                : 'Click to Select a .ZIP Archive of Blog Posts (Max 50 MB / 1,000 files)'}
             </div>
             <div className="text-[11px] text-slate-500 mt-1">
               Supports nested folders containing .md, .txt, .csv, .json, .html files + .png/.jpg/.webp cover images

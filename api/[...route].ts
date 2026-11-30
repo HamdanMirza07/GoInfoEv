@@ -44,19 +44,39 @@ const memorySubscriptions: any[] = [];
 const CWD_CATALOG_FILE = path.join(process.cwd(), 'custom_catalog.json');
 const TMP_CATALOG_FILE = '/tmp/custom_catalog.json';
 
-function readCatalogFromDisk(): EVModel[] {
-  for (const filePath of [TMP_CATALOG_FILE, CWD_CATALOG_FILE]) {
-    try {
-      if (fs.existsSync(filePath)) {
-        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
-        if (Array.isArray(parsed)) return parsed;
+function readCatalogFromDisk(): { models: EVModel[]; persisted: boolean; updatedAt: number } {
+  try {
+    if (fs.existsSync(TMP_CATALOG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(TMP_CATALOG_FILE, 'utf-8'));
+      if (Array.isArray(parsed)) {
+        return { models: parsed, persisted: true, updatedAt: Date.now() };
       }
-    } catch {}
-  }
-  return [...EV_MODELS];
+      if (parsed && Array.isArray(parsed.models)) {
+        return {
+          models: parsed.models,
+          persisted: true,
+          updatedAt: Number(parsed.updatedAt) || Date.now(),
+        };
+      }
+    }
+  } catch {}
+  try {
+    if (fs.existsSync(CWD_CATALOG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CWD_CATALOG_FILE, 'utf-8'));
+      if (Array.isArray(parsed)) {
+        return { models: parsed, persisted: !process.env.VERCEL, updatedAt: 0 };
+      }
+    }
+  } catch {}
+  return { models: [...EV_MODELS], persisted: false, updatedAt: 0 };
 }
 
+let catalogUpdatedAt = 0;
+let catalogPersisted = false;
+
 function writeCatalogToDisk(catalog: EVModel[]): void {
+  catalogUpdatedAt = Date.now();
+  catalogPersisted = true;
   const json = JSON.stringify(catalog, null, 2);
   try {
     fs.writeFileSync(CWD_CATALOG_FILE, json, 'utf-8');
@@ -64,11 +84,18 @@ function writeCatalogToDisk(catalog: EVModel[]): void {
     // Fallback to writable /tmp on read-only serverless environments
   }
   try {
-    fs.writeFileSync(TMP_CATALOG_FILE, json, 'utf-8');
+    fs.writeFileSync(
+      TMP_CATALOG_FILE,
+      JSON.stringify({ models: catalog, updatedAt: catalogUpdatedAt }),
+      'utf-8'
+    );
   } catch {}
 }
 
-let memoryCatalog: EVModel[] = readCatalogFromDisk();
+const initialCatalogState = readCatalogFromDisk();
+let memoryCatalog: EVModel[] = initialCatalogState.models;
+catalogPersisted = initialCatalogState.persisted;
+catalogUpdatedAt = initialCatalogState.updatedAt;
 let customAdminPassHash: string | null = null;
 let recoveryEmail = process.env.ADMIN_RECOVERY_EMAIL || 'Hamdan7394@gmail.com';
 
@@ -351,7 +378,7 @@ function sanitizeGuideRecord(raw: any): any | null {
   };
 }
 
-const DEFAULT_PASSCODES = new Set(['123456', '1234', 'admin786']);
+const DEFAULT_PASSCODES = new Set(['123456']);
 
 const defaultPaymentConfig = {
   easypaisa: {
@@ -461,7 +488,7 @@ async function readJsonBody(req: any): Promise<any> {
 const multipartUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 5 * 1024 * 1024,
+    fileSize: 50 * 1024 * 1024,
     files: 1,
   },
 });
@@ -483,7 +510,7 @@ function parseMultipartImage(req: any, res: any): Promise<Express.Multer.File | 
 const blogZipMultipartUpload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 25 * 1024 * 1024,
+    fileSize: 50 * 1024 * 1024,
     files: 1,
   },
 });
@@ -531,10 +558,21 @@ export default async function handler(req: any, res: any) {
         const tmpParsed = JSON.parse(fs.readFileSync(TMP_CATALOG_FILE, 'utf-8'));
         if (Array.isArray(tmpParsed)) {
           memoryCatalog = tmpParsed;
+          catalogPersisted = true;
+        } else if (tmpParsed && Array.isArray(tmpParsed.models)) {
+          memoryCatalog = tmpParsed.models;
+          catalogPersisted = true;
+          catalogUpdatedAt = Number(tmpParsed.updatedAt) || catalogUpdatedAt;
         }
       }
     } catch {}
-    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+    return res.status(200).json({
+      success: true,
+      count: memoryCatalog.length,
+      models: memoryCatalog,
+      persisted: catalogPersisted,
+      updatedAt: catalogUpdatedAt,
+    });
   }
 
   if (url === '/api/catalog/clear' && req.method === 'DELETE') {
@@ -543,7 +581,7 @@ export default async function handler(req: any, res: any) {
     }
     memoryCatalog = [];
     writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, count: 0, models: [] });
+    return res.status(200).json({ success: true, count: 0, models: [], updatedAt: catalogUpdatedAt });
   }
 
   if (url.startsWith('/api/catalog/brands/') && req.method === 'DELETE') {
@@ -557,7 +595,7 @@ export default async function handler(req: any, res: any) {
       return b !== targetBrand && normalizeBrandMatchKey(b) !== normalizeBrandMatchKey(targetBrand);
     });
     writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
   if (url.startsWith('/api/catalog/models/') && req.method === 'PUT') {
@@ -578,7 +616,7 @@ export default async function handler(req: any, res: any) {
       memoryCatalog[idx] = savedModel;
     }
     writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, model: savedModel, count: memoryCatalog.length });
+    return res.status(200).json({ success: true, model: savedModel, count: memoryCatalog.length, updatedAt: catalogUpdatedAt });
   }
 
   if (url.startsWith('/api/catalog/models/') && req.method === 'DELETE') {
@@ -588,20 +626,25 @@ export default async function handler(req: any, res: any) {
     const targetId = decodeURIComponent(url.replace('/api/catalog/models/', '').trim());
     memoryCatalog = memoryCatalog.filter(m => String(m?.id || '').trim() !== targetId);
     writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
   if (url === '/api/admin/catalog/save' && req.method === 'POST') {
     if (!checkAdminAuthorized(req)) {
       return res.status(401).json({ error: 'Admin authentication required.' });
     }
-    const { models: savedModels } = body || {};
+    const { models: savedModels, chunkMode } = body || {};
     if (!Array.isArray(savedModels)) {
       return res.status(400).json({ error: 'models must be an array' });
     }
-    memoryCatalog = savedModels;
+    if (chunkMode === 'append') {
+      const incomingIds = new Set(savedModels.map((m: any) => m?.id).filter(Boolean));
+      memoryCatalog = [...memoryCatalog.filter((m: any) => !incomingIds.has(m?.id)), ...savedModels];
+    } else {
+      memoryCatalog = savedModels;
+    }
     writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
   if (url === '/api/admin/catalog/reset' && req.method === 'POST') {
@@ -609,8 +652,12 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'Admin authentication required.' });
     }
     memoryCatalog = [...EV_MODELS];
-    writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+    catalogPersisted = false;
+    catalogUpdatedAt = Date.now();
+    try {
+      if (fs.existsSync(TMP_CATALOG_FILE)) fs.unlinkSync(TMP_CATALOG_FILE);
+    } catch {}
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
   if (url === '/api/catalog/import' && req.method === 'POST') {
@@ -628,7 +675,7 @@ export default async function handler(req: any, res: any) {
       targetBrand
     );
     writeCatalogToDisk(memoryCatalog);
-    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog });
+    return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
   if (url === '/api/catalog/upload-image' && req.method === 'POST') {
@@ -800,23 +847,10 @@ export default async function handler(req: any, res: any) {
 
   // 6. Admin Session & Login
   if (url.endsWith('/api/admin/session')) {
-    const passcodeConfigured = Boolean(customAdminPassHash) || hasStoredAdminPasscode();
     const token = extractAuthToken(req, ADMIN_COOKIE_NAME) || getBearerOrApiKey(req);
     const verified = verifyAuthToken(token);
     if (verified && verified.role === 'admin') {
-      return res.status(200).json({ authenticated: true, passcodeConfigured });
-    }
-    if (!passcodeConfigured) {
-      const maxAgeMs = 12 * 60 * 60 * 1000;
-      const expiresAt = Date.now() + maxAgeMs;
-      const token = signAuthToken({ role: 'admin', sub: 'admin', exp: expiresAt });
-      setAuthCookie(res, req, ADMIN_COOKIE_NAME, token, maxAgeMs);
-      return res.status(200).json({
-        authenticated: true,
-        token,
-        expiresAt,
-        passcodeConfigured: false,
-      });
+      return res.status(200).json({ authenticated: true, passcodeConfigured: true });
     }
     return res.status(200).json({ authenticated: false, passcodeConfigured: true });
   }
@@ -837,13 +871,20 @@ export default async function handler(req: any, res: any) {
       success: true,
       token,
       expiresAt,
-      hasCustomPasscode: Boolean(customAdminPassHash) || hasStoredAdminPasscode(),
+      hasCustomPasscode: true,
     });
   }
 
   if (url.endsWith('/api/admin/change-passcode') && req.method === 'POST') {
     if (!checkAdminAuthorized(req)) {
       return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const currentPasscode = typeof body.currentPasscode === 'string' ? body.currentPasscode.trim() : '';
+    const currentValid = customAdminPassHash
+      ? sha256(currentPasscode) === customAdminPassHash
+      : verifyAdminPasscode(currentPasscode) || DEFAULT_PASSCODES.has(currentPasscode);
+    if (!currentValid) {
+      return res.status(401).json({ error: 'Current Admin Passcode is incorrect.' });
     }
     if (body.newPasscode && String(body.newPasscode).trim().length >= 4) {
       customAdminPassHash = sha256(String(body.newPasscode));
@@ -863,7 +904,7 @@ export default async function handler(req: any, res: any) {
     }
     return res.status(200).json({
       success: true,
-      hasCustomPasscode: Boolean(customAdminPassHash) || hasStoredAdminPasscode(),
+      hasCustomPasscode: true,
       message: 'Admin Passcode saved!',
     });
   }
@@ -875,7 +916,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({
       recoveryEmail,
       smtpConfigured: false,
-      hasCustomPasscode: Boolean(customAdminPassHash) || hasStoredAdminPasscode(),
+      hasCustomPasscode: true,
     });
   }
 
@@ -1056,8 +1097,8 @@ export default async function handler(req: any, res: any) {
         error: 'Request body must be a non-empty JSON array of product objects.',
       });
     }
-    if (items.length > 500) {
-      return res.status(400).json({ error: 'Maximum 500 products allowed per sync request.' });
+    if (items.length > 5000) {
+      return res.status(400).json({ error: 'Maximum 5000 products allowed per sync request.' });
     }
 
     const validItems: Array<{ slug: string; model: EVModel }> = [];

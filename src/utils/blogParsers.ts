@@ -571,10 +571,10 @@ export interface ZipBlogExtractionResult {
   error?: string;
 }
 
-const MAX_ZIP_FILES = 250;
-const MAX_ENTRY_BYTES = 2 * 1024 * 1024; // 2 MB per text file
-const MAX_IMAGE_ENTRY_BYTES = 5 * 1024 * 1024; // 5 MB per image file
-const MAX_TOTAL_UNCOMPRESSED_BYTES = 40 * 1024 * 1024; // 40 MB total
+const MAX_ZIP_FILES = 1000;
+const MAX_ENTRY_BYTES = 50 * 1024 * 1024; // 50 MB per text file
+const MAX_IMAGE_ENTRY_BYTES = 50 * 1024 * 1024; // 50 MB per image file
+const MAX_TOTAL_UNCOMPRESSED_BYTES = 150 * 1024 * 1024; // 150 MB total
 const ALLOWED_ZIP_EXTENSIONS = new Set(['.txt', '.md', '.markdown', '.json', '.csv', '.html', '.htm']);
 const ALLOWED_ZIP_IMAGE_EXTENSIONS = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 
@@ -667,7 +667,7 @@ export async function extractBlogsFromZipData(
     if (ALLOWED_ZIP_IMAGE_EXTENSIONS.has(ext)) {
       const imgBytes = await entry.async('uint8array');
       if (imgBytes.byteLength > MAX_IMAGE_ENTRY_BYTES) {
-        skippedFiles.push({ name: entryName, reason: 'Image exceeds 5 MB limit' });
+        skippedFiles.push({ name: entryName, reason: 'Image exceeds 50 MB limit' });
         continue;
       }
       totalBytes += imgBytes.byteLength;
@@ -677,10 +677,10 @@ export async function extractBlogsFromZipData(
           processedFiles,
           skippedFiles: [
             ...skippedFiles,
-            { name: entryName, reason: 'Archive uncompressed size exceeds 40 MB safety limit' },
+            { name: entryName, reason: 'Archive uncompressed size exceeds 150 MB safety limit' },
           ],
           matchedImagesCount: 0,
-          error: 'ZIP archive exceeds 40 MB uncompressed safety limit.',
+          error: 'ZIP archive exceeds 150 MB uncompressed safety limit.',
         };
       }
       const dataUrl = `data:${extToImageMime(ext)};base64,${uint8ToBase64(imgBytes)}`;
@@ -752,7 +752,7 @@ export async function extractBlogsFromZipData(
 
     const contentBytes = await entry.async('uint8array');
     if (contentBytes.byteLength > MAX_ENTRY_BYTES) {
-      skippedFiles.push({ name: entryName, reason: 'File exceeds 2 MB limit' });
+      skippedFiles.push({ name: entryName, reason: 'File exceeds 50 MB limit' });
       continue;
     }
     totalBytes += contentBytes.byteLength;
@@ -762,10 +762,10 @@ export async function extractBlogsFromZipData(
         processedFiles,
         skippedFiles: [
           ...skippedFiles,
-          { name: entryName, reason: 'Archive uncompressed size exceeds 40 MB safety limit' },
+          { name: entryName, reason: 'Archive uncompressed size exceeds 150 MB safety limit' },
         ],
         matchedImagesCount,
-        error: 'ZIP archive exceeds 40 MB uncompressed safety limit.',
+        error: 'ZIP archive exceeds 150 MB uncompressed safety limit.',
       };
     }
 

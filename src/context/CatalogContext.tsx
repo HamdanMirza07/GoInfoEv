@@ -4,6 +4,91 @@ import { exportModelsToCSV, getSampleCSVTemplate, normalizeBrandName } from '../
 import { clearAdminToken, getAdminAuthHeaders, setAdminToken } from '../utils/authHeaders';
 
 const STORAGE_KEY = 'pakev_custom_catalog_v5';
+const META_STORAGE_KEY = 'pakev_catalog_meta_v1';
+
+interface CatalogLocalMeta {
+  hasCustomEdits: boolean;
+  clearedAllAt: number;
+  deletedIds: string[];
+  deletedBrands: string[];
+  lastMutationAt: number;
+}
+
+const DEFAULT_META: CatalogLocalMeta = {
+  hasCustomEdits: false,
+  clearedAllAt: 0,
+  deletedIds: [],
+  deletedBrands: [],
+  lastMutationAt: 0,
+};
+
+function loadCatalogMeta(): CatalogLocalMeta {
+  try {
+    const raw = localStorage.getItem(META_STORAGE_KEY);
+    if (!raw) return { ...DEFAULT_META };
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      return {
+        hasCustomEdits: Boolean(parsed.hasCustomEdits),
+        clearedAllAt: Number(parsed.clearedAllAt) || 0,
+        deletedIds: Array.isArray(parsed.deletedIds) ? parsed.deletedIds.map(String) : [],
+        deletedBrands: Array.isArray(parsed.deletedBrands) ? parsed.deletedBrands.map(String) : [],
+        lastMutationAt: Number(parsed.lastMutationAt) || 0,
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { ...DEFAULT_META };
+}
+
+function saveCatalogMeta(meta: CatalogLocalMeta): void {
+  try {
+    localStorage.setItem(META_STORAGE_KEY, JSON.stringify(meta));
+  } catch {
+    // ignore
+  }
+}
+
+function clearCatalogMeta(): void {
+  try {
+    localStorage.removeItem(META_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function hasCachedCatalog(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function applyCatalogMetaToList(
+  serverModels: EVModel[],
+  meta: CatalogLocalMeta,
+  serverUpdatedAt: number
+): EVModel[] {
+  if (!meta.hasCustomEdits) return serverModels;
+  if (meta.clearedAllAt > 0 && serverUpdatedAt <= meta.clearedAllAt) {
+    return [];
+  }
+  if (serverUpdatedAt > 0 && serverUpdatedAt >= meta.lastMutationAt) {
+    return serverModels;
+  }
+  const deletedIdSet = new Set(meta.deletedIds);
+  const deletedBrandSet = new Set(meta.deletedBrands.map((b) => normalizeBrandName(b).toLowerCase().trim()));
+  return serverModels.filter((m) => {
+    if (!m) return false;
+    const id = String(m.id || '').trim();
+    if (id && deletedIdSet.has(id)) return false;
+    const bNorm = normalizeBrandName(m.brand || '').toLowerCase().trim();
+    if (bNorm && deletedBrandSet.has(bNorm)) return false;
+    return true;
+  });
+}
 
 const STALE_IMAGE_PATTERNS = [
   'crownelectricmobility.com/_next/image',
@@ -40,8 +125,18 @@ function hydrateCatalogImages(list: EVModel[]): EVModel[] {
 function saveCatalogToLocalStorage(list: EVModel[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch (e) {
-    console.warn('Failed to cache models in localStorage:', e);
+  } catch {
+    try {
+      // If inline base64 images exceed ~5MB localStorage quota, keep full text/specs without oversized data URLs
+      const compact = list.map((m) =>
+        m && typeof m.image === 'string' && m.image.startsWith('data:') && m.image.length > 40_000
+          ? { ...m, image: '' }
+          : m
+      );
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+    } catch (e) {
+      console.warn('Failed to cache models in localStorage:', e);
+    }
   }
 }
 
@@ -192,7 +287,18 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
           if (!force && (mutationInFlightRef.current > 0 || catalogVersionRef.current !== versionAtStart)) {
             return;
           }
-          const hydrated = hydrateCatalogImages(data.models);
+          const meta = loadCatalogMeta();
+          const serverPersisted = data.persisted !== false;
+          const serverUpdatedAt = Number(data.updatedAt || 0);
+
+          // On serverless cold starts where the server only has unpersisted factory defaults,
+          // NEVER overwrite the user's locally deleted or customized catalog.
+          if (!serverPersisted && (meta.hasCustomEdits || hasCachedCatalog())) {
+            return;
+          }
+
+          const reconciled = applyCatalogMetaToList(data.models, meta, serverUpdatedAt);
+          const hydrated = hydrateCatalogImages(reconciled);
           setModels(hydrated);
           saveCatalogToLocalStorage(hydrated);
         }
@@ -240,7 +346,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     };
   }, [refreshCatalog]);
 
-  // Save models to both localStorage and backend, strictly verifying persistence
+  // Save models to both localStorage and backend, automatically chunking large catalogs so 50 MB / multi-batch uploads never hit 413
   const persistModels = async (
     updatedList: EVModel[],
     previousList: EVModel[]
@@ -249,34 +355,89 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     saveCatalogToLocalStorage(updatedList);
 
     try {
-      const res = await adminFetch('/api/admin/catalog/save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ models: updatedList }),
-      });
+      const approxTotalBytes = JSON.stringify({ models: updatedList }).length;
+      const MAX_CHUNK_BYTES = 1_800_000;
 
-      const contentType = res.headers.get('content-type') || '';
-      if (res.ok) {
-        if (contentType.includes('application/json')) {
+      if (approxTotalBytes <= MAX_CHUNK_BYTES || updatedList.length === 0) {
+        const res = await adminFetch('/api/admin/catalog/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ models: updatedList }),
+        });
+
+        const contentType = res.headers.get('content-type') || '';
+        if (res.ok) {
+          if (contentType.includes('application/json')) {
+            const data = await res.json().catch(() => null);
+            if (data && Array.isArray(data.models)) {
+              const hydrated = hydrateCatalogImages(data.models);
+              setModels(hydrated);
+              saveCatalogToLocalStorage(hydrated);
+            }
+          }
+          return { success: true };
+        }
+
+        if (res.status === 404 && !contentType.includes('application/json')) {
+          return { success: true };
+        }
+
+        const errorMsg = await extractBackendError(res, 'Failed to save catalog to server');
+        setModels(previousList);
+        saveCatalogToLocalStorage(previousList);
+        return { success: false, error: errorMsg };
+      }
+
+      // Split into <= 1.8 MB JSON chunks
+      const chunks: EVModel[][] = [];
+      let currentChunk: EVModel[] = [];
+      let currentBytes = 0;
+      for (const m of updatedList) {
+        const itemBytes = JSON.stringify(m).length + 2;
+        if (currentChunk.length > 0 && currentBytes + itemBytes > MAX_CHUNK_BYTES) {
+          chunks.push(currentChunk);
+          currentChunk = [];
+          currentBytes = 0;
+        }
+        currentChunk.push(m);
+        currentBytes += itemBytes;
+      }
+      if (currentChunk.length > 0) chunks.push(currentChunk);
+
+      let finalModels: EVModel[] | null = null;
+      for (let idx = 0; idx < chunks.length; idx += 1) {
+        const res = await adminFetch('/api/admin/catalog/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            models: chunks[idx],
+            chunkMode: idx === 0 ? 'start' : 'append',
+          }),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok) {
+          if (res.status === 404 && !contentType.includes('application/json')) {
+            return { success: true };
+          }
+          const errorMsg = await extractBackendError(res, 'Failed to save catalog batch to server');
+          setModels(previousList);
+          saveCatalogToLocalStorage(previousList);
+          return { success: false, error: errorMsg };
+        }
+        if (idx === chunks.length - 1 && contentType.includes('application/json')) {
           const data = await res.json().catch(() => null);
           if (data && Array.isArray(data.models)) {
-            const hydrated = hydrateCatalogImages(data.models);
-            setModels(hydrated);
-            saveCatalogToLocalStorage(hydrated);
+            finalModels = data.models;
           }
         }
-        return { success: true };
       }
 
-      // If static hosting without backend API (HTML 404), keep localStorage copy
-      if (res.status === 404 && !contentType.includes('application/json')) {
-        return { success: true };
+      if (finalModels) {
+        const hydrated = hydrateCatalogImages(finalModels);
+        setModels(hydrated);
+        saveCatalogToLocalStorage(hydrated);
       }
-
-      const errorMsg = await extractBackendError(res, 'Failed to save catalog to server');
-      setModels(previousList);
-      saveCatalogToLocalStorage(previousList);
-      return { success: false, error: errorMsg };
+      return { success: true };
     } catch (e: any) {
       const errorMsg = e?.message || 'Network error while saving catalog to server.';
       setModels(previousList);
@@ -297,14 +458,19 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
 
     const previousList = modelsRef.current || [];
     let updatedList: EVModel[] = [];
+    const replacedIds: string[] = [];
 
     if (mode === 'replace') {
       const brandToReplace = normalizeBrandName(targetBrand || newModels[0]?.brand || '').toLowerCase().trim();
       if (brandToReplace && brandToReplace !== 'custom ev') {
-        // Filter out all models belonging to this brand (normalized for variants like Crown vs Crown Electric)
-        const remaining = previousList.filter(
-          m => normalizeBrandName(m?.brand || '').toLowerCase().trim() !== brandToReplace
-        );
+        const remaining: EVModel[] = [];
+        for (const m of previousList) {
+          if (normalizeBrandName(m?.brand || '').toLowerCase().trim() === brandToReplace) {
+            if (m?.id) replacedIds.push(String(m.id).trim());
+          } else {
+            remaining.push(m);
+          }
+        }
         updatedList = [...remaining, ...newModels];
       } else {
         updatedList = [...previousList, ...newModels];
@@ -316,10 +482,32 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
       updatedList = [...remaining, ...newModels];
     }
 
+    const incomingIdSet = new Set(newModels.map((m) => String(m?.id || '').trim()).filter(Boolean));
+    const incomingBrandSet = new Set(
+      newModels.map((m) => normalizeBrandName(m?.brand || '').toLowerCase().trim()).filter(Boolean)
+    );
+    const prevMeta = loadCatalogMeta();
+    const nextDeletedIds = Array.from(
+      new Set([
+        ...prevMeta.deletedIds.filter((id) => !incomingIdSet.has(id)),
+        ...replacedIds.filter((id) => !incomingIdSet.has(id)),
+      ])
+    );
+    saveCatalogMeta({
+      hasCustomEdits: true,
+      clearedAllAt: 0,
+      deletedIds: nextDeletedIds,
+      deletedBrands: prevMeta.deletedBrands.filter(
+        (b) => !incomingBrandSet.has(normalizeBrandName(b).toLowerCase().trim())
+      ),
+      lastMutationAt: Date.now(),
+    });
+
     beginMutation();
     try {
       const result = await persistModels(updatedList, previousList);
       if (!result.success) {
+        saveCatalogMeta(prevMeta);
         return { success: false, count: 0, error: result.error || 'Failed to persist imported models to server.' };
       }
       return { success: true, count: newModels.length };
@@ -341,7 +529,19 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
         updatedList[index] = { ...updatedModel };
       }
 
-      // Update local state and localStorage immediately
+      // Update local state, localStorage, and meta tombstones immediately
+      const prevMeta = loadCatalogMeta();
+      const updatedId = String(updatedModel.id || '').trim();
+      const updatedBrand = normalizeBrandName(updatedModel.brand || '').toLowerCase().trim();
+      saveCatalogMeta({
+        hasCustomEdits: true,
+        clearedAllAt: 0,
+        deletedIds: prevMeta.deletedIds.filter((id) => id !== updatedId),
+        deletedBrands: prevMeta.deletedBrands.filter(
+          (b) => normalizeBrandName(b).toLowerCase().trim() !== updatedBrand
+        ),
+        lastMutationAt: Date.now(),
+      });
       setModels(updatedList);
       saveCatalogToLocalStorage(updatedList);
 
@@ -392,14 +592,47 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   // Upload image file to server (or client fallback)
   const uploadImageFile = async (file: File): Promise<{ success: boolean; url?: string; error?: string }> => {
+    const compressIfOversized = async (rawDataUrl: string, maxLen = 1_200_000): Promise<string> => {
+      if (typeof document === 'undefined' || rawDataUrl.length <= maxLen) return rawDataUrl;
+      try {
+        const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = reject;
+          el.src = rawDataUrl;
+        });
+        const maxDim = 1280;
+        let w = img.naturalWidth || img.width;
+        let h = img.naturalHeight || img.height;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.max(1, Math.round(w * ratio));
+          h = Math.max(1, Math.round(h * ratio));
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return rawDataUrl;
+        ctx.drawImage(img, 0, 0, w, h);
+        const webp = canvas.toDataURL('image/webp', 0.84);
+        if (webp.startsWith('data:image/webp') && webp.length < rawDataUrl.length) return webp;
+        const jpeg = canvas.toDataURL('image/jpeg', 0.84);
+        return jpeg.length < rawDataUrl.length ? jpeg : rawDataUrl;
+      } catch {
+        return rawDataUrl;
+      }
+    };
+
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = async (e) => {
-        const dataUrl = e.target?.result as string;
-        if (!dataUrl) {
+        const rawDataUrl = e.target?.result as string;
+        if (!rawDataUrl) {
           resolve({ success: false, error: 'Failed to read image file' });
           return;
         }
+        const dataUrl = rawDataUrl.length > 2_500_000 ? await compressIfOversized(rawDataUrl, 1_200_000) : rawDataUrl;
 
         try {
           const res = await adminFetch('/api/catalog/upload-image', {
@@ -414,15 +647,19 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
           if (res.ok) {
             const data = await res.json();
             if (data.url) {
-              resolve({ success: true, url: data.url });
+              const returned = String(data.url);
+              const safeUrl = returned.startsWith('data:') && returned.length > 900_000
+                ? await compressIfOversized(returned, 800_000)
+                : returned;
+              resolve({ success: true, url: safeUrl });
               return;
             }
           }
-          // Server returned non-ok or no url, use dataUrl fallback
-          resolve({ success: true, url: dataUrl });
+          const safeFallback = await compressIfOversized(dataUrl, 800_000);
+          resolve({ success: true, url: safeFallback });
         } catch {
-          // Fallback to dataUrl in offline/local situations
-          resolve({ success: true, url: dataUrl });
+          const safeFallback = await compressIfOversized(dataUrl, 800_000);
+          resolve({ success: true, url: safeFallback });
         }
       };
 
@@ -440,6 +677,14 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     const previousList = modelsRef.current || [];
     const updated = previousList.filter(m => String(m?.id || '').trim() !== targetId);
 
+    const prevMeta = loadCatalogMeta();
+    saveCatalogMeta({
+      ...prevMeta,
+      hasCustomEdits: true,
+      deletedIds: Array.from(new Set([...prevMeta.deletedIds, targetId])),
+      lastMutationAt: Date.now(),
+    });
+
     beginMutation();
     setModels(updated);
     saveCatalogToLocalStorage(updated);
@@ -452,10 +697,12 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
         return true;
       }
       const fallback = await persistModels(updated, previousList);
+      if (!fallback.success) saveCatalogMeta(prevMeta);
       return fallback.success;
     } catch (err) {
       console.warn('Backend DELETE route failed, falling back to full save:', err);
       const fallback = await persistModels(updated, previousList);
+      if (!fallback.success) saveCatalogMeta(prevMeta);
       return fallback.success;
     } finally {
       endMutation();
@@ -467,9 +714,21 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     const cleanBrand = String(brandName || '').toLowerCase().trim();
     const cleanNorm = normalizeBrandName(cleanBrand).toLowerCase().trim();
     const previousList = modelsRef.current || [];
+    const removedIds: string[] = [];
     const updated = previousList.filter(m => {
       const b = (m?.brand || '').toLowerCase().trim();
-      return b !== cleanBrand && normalizeBrandName(b).toLowerCase().trim() !== cleanNorm;
+      const isTarget = b === cleanBrand || normalizeBrandName(b).toLowerCase().trim() === cleanNorm;
+      if (isTarget && m?.id) removedIds.push(String(m.id).trim());
+      return !isTarget;
+    });
+
+    const prevMeta = loadCatalogMeta();
+    saveCatalogMeta({
+      ...prevMeta,
+      hasCustomEdits: true,
+      deletedIds: Array.from(new Set([...prevMeta.deletedIds, ...removedIds])),
+      deletedBrands: Array.from(new Set([...prevMeta.deletedBrands, cleanNorm])),
+      lastMutationAt: Date.now(),
     });
 
     beginMutation();
@@ -484,10 +743,12 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
         return true;
       }
       const fallback = await persistModels(updated, previousList);
+      if (!fallback.success) saveCatalogMeta(prevMeta);
       return fallback.success;
     } catch (err) {
       console.warn('Backend DELETE brand route failed, falling back to full save:', err);
       const fallback = await persistModels(updated, previousList);
+      if (!fallback.success) saveCatalogMeta(prevMeta);
       return fallback.success;
     } finally {
       endMutation();
@@ -497,6 +758,16 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
   // Delete ALL brand fleets / clear catalog
   const deleteAllBrands = async (): Promise<boolean> => {
     const previousList = modelsRef.current || [];
+    const allIds = previousList.map((m) => String(m?.id || '').trim()).filter(Boolean);
+    const prevMeta = loadCatalogMeta();
+    saveCatalogMeta({
+      hasCustomEdits: true,
+      clearedAllAt: Date.now(),
+      deletedIds: Array.from(new Set([...prevMeta.deletedIds, ...allIds])),
+      deletedBrands: prevMeta.deletedBrands,
+      lastMutationAt: Date.now(),
+    });
+
     beginMutation();
     setModels([]);
     saveCatalogToLocalStorage([]);
@@ -509,10 +780,12 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
         return true;
       }
       const fallback = await persistModels([], previousList);
+      if (!fallback.success) saveCatalogMeta(prevMeta);
       return fallback.success;
     } catch (err) {
       console.warn('Backend clear route failed, falling back to full save:', err);
       const fallback = await persistModels([], previousList);
+      if (!fallback.success) saveCatalogMeta(prevMeta);
       return fallback.success;
     } finally {
       endMutation();
@@ -525,6 +798,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     beginMutation();
     try {
       localStorage.removeItem(STORAGE_KEY);
+      clearCatalogMeta();
     } catch (e) {
       console.warn(e);
     }

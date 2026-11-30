@@ -216,8 +216,8 @@ async function startServer() {
   app.set("trust proxy", 1);
   app.use(securityHeadersMiddleware);
 
-  app.use(express.json({ limit: "25mb" }));
-  app.use(express.urlencoded({ limit: "25mb", extended: true }));
+  app.use(express.json({ limit: "60mb" }));
+  app.use(express.urlencoded({ limit: "60mb", extended: true }));
 
   const generalApiLimiter = createRateLimiter({
     windowMs: 60 * 1000,
@@ -301,29 +301,14 @@ async function startServer() {
   });
 
   app.get("/api/admin/session", (req, res) => {
-    const passcodeConfigured = hasStoredAdminPasscode();
     const token = extractAuthToken(req, ADMIN_COOKIE_NAME);
     const verified = verifyAuthToken(token);
 
     if (verified && verified.role === "admin") {
-      return res.json({ authenticated: true, passcodeConfigured });
+      return res.json({ authenticated: true, passcodeConfigured: true });
     }
 
-    // First-time access: if admin has not selected a passcode inside the portal yet, auto-issue session
-    if (!passcodeConfigured) {
-      const maxAgeMs = 12 * 60 * 60 * 1000;
-      const expiresAt = Date.now() + maxAgeMs;
-      const newToken = signAuthToken({ role: "admin", sub: "admin", exp: expiresAt });
-      setAuthCookie(res, req, ADMIN_COOKIE_NAME, newToken, maxAgeMs);
-      return res.json({
-        authenticated: true,
-        token: newToken,
-        expiresAt,
-        passcodeConfigured: false,
-      });
-    }
-
-    res.json({ authenticated: false, passcodeConfigured: true });
+    return res.json({ authenticated: false, passcodeConfigured: true });
   });
 
   app.post("/api/admin/logout", (req, res) => {
@@ -519,7 +504,7 @@ If you did not request this reset, ignore this email — your Admin Passcode has
     res.json({
       recoveryEmail: getAdminRecoveryEmail(),
       smtpConfigured: mailConfig.configured,
-      hasCustomPasscode: hasStoredAdminPasscode(),
+      hasCustomPasscode: true,
     });
   });
 
@@ -528,8 +513,7 @@ If you did not request this reset, ignore this email — your Admin Passcode has
     const newPasscode = typeof req.body?.newPasscode === "string" ? req.body.newPasscode.trim() : "";
     const recoveryEmail = typeof req.body?.recoveryEmail === "string" ? req.body.recoveryEmail.trim() : "";
 
-    // Only require currentPasscode if a custom passcode was already set previously
-    if (hasStoredAdminPasscode() && !verifyAdminPasscode(currentPasscode)) {
+    if (!verifyAdminPasscode(currentPasscode)) {
       return res.status(401).json({ error: "Current Admin Passcode is incorrect." });
     }
 
@@ -544,7 +528,7 @@ If you did not request this reset, ignore this email — your Admin Passcode has
       return res.json({
         success: true,
         recoveryEmail: savedEmail,
-        hasCustomPasscode: hasStoredAdminPasscode(),
+        hasCustomPasscode: true,
         message: newPasscode
           ? "Admin Passcode saved! Next time you lock or sign in, this passcode will be required."
           : "Admin recovery email updated successfully.",
@@ -1337,7 +1321,7 @@ Timestamp: ${new Date().toLocaleString()}`,
   const blogZipUpload = multer({
     storage: multer.memoryStorage(),
     limits: {
-      fileSize: 25 * 1024 * 1024, // 25 MB max zip archive
+      fileSize: 50 * 1024 * 1024, // 50 MB max zip archive
       files: 1,
     },
   });
@@ -1349,7 +1333,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       blogZipUpload.single("file")(req, res, (err: any) => {
         if (err) {
           return res.status(400).json({
-            error: err?.message || "Invalid ZIP archive upload (max 25 MB).",
+            error: err?.message || "Invalid ZIP archive upload (max 50 MB).",
           });
         }
         next();
@@ -2251,6 +2235,7 @@ Timestamp: ${new Date().toLocaleString()}`,
   // ==========================================
   const catalogFile = path.join(process.cwd(), "custom_catalog.json");
   let liveCatalog: EVModel[] = [...EV_MODELS];
+  let catalogUpdatedAt = 0;
 
   try {
     if (fs.existsSync(catalogFile)) {
@@ -2258,10 +2243,12 @@ Timestamp: ${new Date().toLocaleString()}`,
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed)) {
         liveCatalog = parsed;
+        catalogUpdatedAt = Math.floor(fs.statSync(catalogFile).mtimeMs || Date.now());
         console.log(`[Catalog] Loaded ${liveCatalog.length} models from custom_catalog.json`);
       }
     } else {
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      catalogUpdatedAt = Date.now();
     }
   } catch (err) {
     console.warn("[Catalog] Could not load custom_catalog.json, using default EV_MODELS:", err);
@@ -2272,7 +2259,13 @@ Timestamp: ${new Date().toLocaleString()}`,
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
     res.setHeader("Pragma", "no-cache");
     res.setHeader("Expires", "0");
-    res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
+    res.json({
+      success: true,
+      count: liveCatalog.length,
+      models: liveCatalog,
+      persisted: true,
+      updatedAt: catalogUpdatedAt,
+    });
   });
 
   // 1b. Update or upsert individual catalog model (Admin only)
@@ -2301,6 +2294,7 @@ Timestamp: ${new Date().toLocaleString()}`,
     }
 
     try {
+      catalogUpdatedAt = Date.now();
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] ${index === -1 ? "Added" : "Updated"} product '${id}' (${savedModel.brand} ${savedModel.model}) in custom_catalog.json`);
     } catch (e: any) {
@@ -2308,7 +2302,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       return res.status(500).json({ error: `Failed to persist catalog to disk: ${e?.message || "Write error"}` });
     }
 
-    res.json({ success: true, model: savedModel, count: liveCatalog.length });
+    res.json({ success: true, model: savedModel, count: liveCatalog.length, updatedAt: catalogUpdatedAt });
   });
 
   // 1c. Delete individual catalog model (Admin only)
@@ -2319,6 +2313,7 @@ Timestamp: ${new Date().toLocaleString()}`,
     liveCatalog = liveCatalog.filter(m => String(m?.id || '').trim() !== targetId);
     
     try {
+      catalogUpdatedAt = Date.now();
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] Deleted product '${targetId}'. Count: ${prevCount} -> ${liveCatalog.length}`);
     } catch (e: any) {
@@ -2326,7 +2321,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       return res.status(500).json({ error: `Failed to persist catalog deletion: ${e?.message || "Write error"}` });
     }
 
-    res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
+    res.json({ success: true, count: liveCatalog.length, models: liveCatalog, updatedAt: catalogUpdatedAt });
   });
 
   // 1d. Delete entire brand fleet (Admin only)
@@ -2342,6 +2337,7 @@ Timestamp: ${new Date().toLocaleString()}`,
     const removedCount = prevCount - liveCatalog.length;
 
     try {
+      catalogUpdatedAt = Date.now();
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] Deleted brand fleet '${brand}' (${removedCount} models removed). Count: ${liveCatalog.length}`);
     } catch (e: any) {
@@ -2349,20 +2345,21 @@ Timestamp: ${new Date().toLocaleString()}`,
       return res.status(500).json({ error: `Failed to persist brand fleet deletion: ${e?.message || "Write error"}` });
     }
 
-    res.json({ success: true, removedCount, count: liveCatalog.length, models: liveCatalog });
+    res.json({ success: true, removedCount, count: liveCatalog.length, models: liveCatalog, updatedAt: catalogUpdatedAt });
   });
 
   // 1e. Delete ALL brand fleets / Clear catalog (Admin only)
   app.delete("/api/catalog/clear", requireAdminAuth, (req, res) => {
     liveCatalog = [];
     try {
+      catalogUpdatedAt = Date.now();
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] Cleared all models from custom_catalog.json`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
       return res.status(500).json({ error: `Failed to persist catalog clear: ${e?.message || "Write error"}` });
     }
-    res.json({ success: true, count: 0, models: [] });
+    res.json({ success: true, count: 0, models: [], updatedAt: catalogUpdatedAt });
   });
 
   // 1c. Direct Image File Upload API (Admin only, raster formats & magic-byte verified)
@@ -2395,26 +2392,33 @@ Timestamp: ${new Date().toLocaleString()}`,
     }
   });
 
-  // 2. Admin save full catalog models list
+  // 2. Admin save full catalog models list (supports chunkMode: 'start' | 'append' for large fleets)
   app.post("/api/admin/catalog/save", requireAdminAuth, (req, res) => {
-    const { models } = req.body;
+    const { models, chunkMode } = req.body;
     if (!Array.isArray(models)) {
       return res.status(400).json({ error: "models must be an array" });
     }
-    liveCatalog = models;
+    if (chunkMode === "append") {
+      const incomingIds = new Set(models.map((m: any) => m?.id).filter(Boolean));
+      liveCatalog = [...liveCatalog.filter((m: any) => !incomingIds.has(m?.id)), ...models];
+    } else {
+      liveCatalog = models;
+    }
     try {
+      catalogUpdatedAt = Date.now();
       fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
       console.log(`[Catalog] Saved ${liveCatalog.length} models to custom_catalog.json`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
       return res.status(500).json({ error: `Failed to persist catalog to disk: ${e?.message || "Write error"}` });
     }
-    res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
+    res.json({ success: true, count: liveCatalog.length, models: liveCatalog, updatedAt: catalogUpdatedAt });
   });
 
   // 3. Admin reset catalog to baseline
   app.post("/api/admin/catalog/reset", requireAdminAuth, (req, res) => {
     liveCatalog = [...EV_MODELS];
+    catalogUpdatedAt = Date.now();
     try {
       if (fs.existsSync(catalogFile)) {
         fs.unlinkSync(catalogFile);
@@ -2424,7 +2428,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       console.error("[Catalog] Failed to unlink custom_catalog.json:", e);
       return res.status(500).json({ error: `Failed to reset catalog: ${e?.message || "Write error"}` });
     }
-    res.json({ success: true, count: liveCatalog.length, models: liveCatalog });
+    res.json({ success: true, count: liveCatalog.length, models: liveCatalog, updatedAt: catalogUpdatedAt });
   });
 
   // ==========================================
@@ -2724,7 +2728,7 @@ Timestamp: ${new Date().toLocaleString()}`,
   const productImageUpload = multer({
     storage: multer.memoryStorage(),
     limits: {
-      fileSize: 5 * 1024 * 1024, // 5 MB max
+      fileSize: 50 * 1024 * 1024, // 50 MB max
       files: 1,
     },
   });
@@ -2746,9 +2750,9 @@ Timestamp: ${new Date().toLocaleString()}`,
         });
       }
 
-      if (items.length > 500) {
+      if (items.length > 5000) {
         return res.status(400).json({
-          error: "Maximum 500 products allowed per sync request.",
+          error: "Maximum 5000 products allowed per sync request.",
         });
       }
 
