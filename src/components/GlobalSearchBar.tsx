@@ -344,7 +344,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative ${variant === 'desktop' ? 'w-44 xl:w-56 2xl:w-64' : 'w-full'}`}
+      className={`relative ${variant === 'desktop' ? 'w-40 xl:w-52 2xl:w-60' : 'w-full'}`}
     >
       {/* Search Input */}
       <div

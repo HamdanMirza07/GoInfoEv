@@ -309,11 +309,13 @@ export default function App() {
           )}
 
           {activeTab === 'comparison' && (
-            <ProductComparison
-              onSelectModelForTool={handleSelectModelForTool}
-              initialModelId={comparisonRequest?.modelId}
-              requestNonce={comparisonRequest?.nonce}
-            />
+            <ErrorBoundary fallbackTitle="EV Comparison Tool Error">
+              <ProductComparison
+                onSelectModelForTool={handleSelectModelForTool}
+                initialModelId={comparisonRequest?.modelId}
+                requestNonce={comparisonRequest?.nonce}
+              />
+            </ErrorBoundary>
           )}
 
           {activeTab === 'about' && (

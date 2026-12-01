@@ -190,9 +190,12 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
   // Calculated Stats per model
   const modelStats = useMemo(() => {
     return selectedModels.map(m => {
-      const avgRange = ((m.rangeMin || 0) + (m.rangeMax || m.rangeMin || 0)) / 2;
+      const rangeMin = Number(m.rangeMin) || 0;
+      const rangeMax = Number(m.rangeMax) || rangeMin;
+      const avgRange = (rangeMin + rangeMax) / 2;
       const realRange = avgRange * 0.9; // 90% real world efficiency factor
-      const unitsToFull = ((m.batteryWh || 0) / 1000) / 0.85; // 85% charger efficiency
+      const batteryWh = Number(m.batteryWh) || 0;
+      const unitsToFull = (batteryWh / 1000) / 0.85; // 85% charger efficiency
       const costPerFullCharge = unitsToFull * electricityRate;
       const costPerKm = realRange > 0 ? costPerFullCharge / realRange : 0;
       
@@ -205,8 +208,9 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
         ? Math.ceil((m.price as number) / monthlySavings)
         : null;
 
-      // Extract numerical speed
-      const speedMatch = m.topSpeed ? m.topSpeed.match(/(\d+)/) : null;
+      // Extract numerical speed safely even if topSpeed was stored as a number
+      const speedText = m.topSpeed !== undefined && m.topSpeed !== null ? String(m.topSpeed) : '';
+      const speedMatch = speedText ? speedText.match(/(\d+)/) : null;
       const numericSpeed = speedMatch ? parseInt(speedMatch[1], 10) : 60;
 
       return {
@@ -228,31 +232,36 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
     .map((m) => m.price)
     .filter((p): p is number => typeof p === 'number' && p > 0);
   const bestPrice = validPrices.length > 0 ? Math.min(...validPrices) : Infinity;
-  const bestBattery = Math.max(...selectedModels.map(m => m.batteryWh || 0));
-  const bestRange = Math.max(...modelStats.map(s => s.realRange));
-  const bestSpeed = Math.max(...modelStats.map(s => s.numericSpeed));
-  const lowestCostPerKm = Math.min(...modelStats.map(s => s.costPerKm));
+  const bestBattery = selectedModels.length > 0 ? Math.max(...selectedModels.map(m => Number(m.batteryWh) || 0)) : 0;
+  const bestRange = modelStats.length > 0 ? Math.max(...modelStats.map(s => s.realRange)) : 0;
+  const bestSpeed = modelStats.length > 0 ? Math.max(...modelStats.map(s => s.numericSpeed)) : 0;
+  const lowestCostPerKm = modelStats.length > 0 ? Math.min(...modelStats.map(s => s.costPerKm)) : 0;
 
   // Buying Recommendations
   const bestBudgetModel = useMemo(() => {
+    if (modelStats.length === 0) return null;
     const pricedStats = modelStats.filter((s) => typeof s.model.price === 'number' && s.model.price > 0);
     const pool = pricedStats.length > 0 ? pricedStats : modelStats;
     return pool.reduce((best, curr) => (curr.model.price || Infinity) < (best.model.price || Infinity) ? curr : best, pool[0]);
   }, [modelStats]);
 
   const bestRangeModel = useMemo(() => {
+    if (modelStats.length === 0) return null;
     return modelStats.reduce((best, curr) => curr.realRange > best.realRange ? curr : best, modelStats[0]);
   }, [modelStats]);
 
   const bestPerformanceModel = useMemo(() => {
+    if (modelStats.length === 0) return null;
     return modelStats.reduce((best, curr) => curr.numericSpeed > best.numericSpeed ? curr : best, modelStats[0]);
   }, [modelStats]);
 
   const bestBatteryModel = useMemo(() => {
-    return modelStats.reduce((best, curr) => curr.model.batteryWh > best.model.batteryWh ? curr : best, modelStats[0]);
+    if (modelStats.length === 0) return null;
+    return modelStats.reduce((best, curr) => (Number(curr.model.batteryWh) || 0) > (Number(best.model.batteryWh) || 0) ? curr : best, modelStats[0]);
   }, [modelStats]);
 
   const bestCommuterModel = useMemo(() => {
+    if (modelStats.length === 0) return null;
     const pricedStats = modelStats.filter((s) => typeof s.model.price === 'number' && s.model.price > 0);
     const pool = pricedStats.length > 0 ? pricedStats : modelStats;
     return pool.reduce((best, curr) => {
@@ -263,6 +272,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
   }, [modelStats]);
 
   const lowestCostModel = useMemo(() => {
+    if (modelStats.length === 0) return null;
     return modelStats.reduce((best, curr) => curr.costPerKm < best.costPerKm ? curr : best, modelStats[0]);
   }, [modelStats]);
 
@@ -1132,6 +1142,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
       {/* ───────────────────────────────────────────────────────────
           4. BUYING RECOMMENDATIONS CARDS
       ──────────────────────────────────────────────────────────── */}
+      {bestBudgetModel && bestRangeModel && bestPerformanceModel && bestBatteryModel && bestCommuterModel && lowestCostModel && (
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-xl font-extrabold text-[#071B2B] tracking-tight flex items-center gap-2">
@@ -1193,7 +1204,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
               {getFullName(bestPerformanceModel.model)}
             </h3>
             <div className="flex items-baseline gap-2 pt-1">
-              <span className="text-lg font-black text-[#071B2B]">{bestPerformanceModel.model.topSpeed}</span>
+              <span className="text-lg font-black text-[#071B2B]">{bestPerformanceModel.model.topSpeed || `${bestPerformanceModel.numericSpeed} km/h`}</span>
               <span className="text-xs text-slate-500 font-medium">{bestPerformanceModel.model.motor}</span>
             </div>
           </div>
@@ -1251,6 +1262,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
 
         </div>
       </section>
+      )}
 
       {/* ───────────────────────────────────────────────────────────
           5. COMPARISON CHARTS (VISUAL BARS)
@@ -1596,7 +1608,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
                 <input
                   type="text"
                   readOnly
-                  value={window.location.href}
+                  value={typeof window !== 'undefined' ? window.location.href : ''}
                   className="flex-1 p-2.5 bg-[#F5F8F6] border border-slate-300 rounded-xl text-xs font-semibold text-[#071B2B] outline-none select-all"
                 />
                 <button

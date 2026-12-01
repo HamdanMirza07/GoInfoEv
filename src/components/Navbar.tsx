@@ -89,7 +89,6 @@ const CALCULATOR_TABS: TabType[] = [
   'battery',
   'solar',
   'rider',
-  'comparison',
   'charging-stations'
 ];
 
@@ -268,6 +267,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }[] = [
     { id: 'home', label: 'Home', shortLabel: 'Home' },
     { id: 'products', label: 'Fleet Catalog', shortLabel: 'Fleet', badge: `${totalCount}`, megaMenu: 'fleet' },
+    { id: 'comparison', label: 'Compare Bikes', shortLabel: 'Compare' },
     { id: 'calculators', label: 'Calculators', shortLabel: 'Calculators', megaMenu: 'calculators' },
     { id: 'content', label: 'EV Guides', shortLabel: 'Guides', megaMenu: 'guides' },
     { id: 'blogs', label: 'Blogs & Insights', shortLabel: 'Blogs', badge: '40+', megaMenu: 'blogs' },
@@ -279,6 +279,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'home', label: 'Home', icon: <Home className="w-3.5 h-3.5 text-[#16A36A]" /> },
     { id: 'user-dashboard', label: user ? 'Dashboard' : 'Login', icon: <User className="w-3.5 h-3.5 text-[#16A36A]" />, badge: user ? 'My' : 'Sign In' },
     { id: 'products', label: 'Catalog', icon: <Database className="w-3.5 h-3.5 text-emerald-400" />, badge: `${totalCount}` },
+    { id: 'comparison', label: 'Compare', icon: <SlidersHorizontal className="w-3.5 h-3.5 text-[#16A36A]" /> },
     { id: 'savings', label: 'Calculators', icon: <Calculator className="w-3.5 h-3.5 text-[#16A36A]" /> },
     { id: 'content', label: 'Guides', icon: <BookOpen className="w-3.5 h-3.5 text-emerald-300" /> },
     { id: 'blogs', label: 'Blogs', icon: <FileText className="w-3.5 h-3.5 text-cyan-300" />, badge: '40+' },
@@ -293,6 +294,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }[] = [
     { id: 'home', label: 'Home', desc: 'Main welcome dashboard & fleet overview', icon: <Home className="w-4 h-4 text-[#16A36A]" /> },
     { id: 'products', label: 'Fleet Catalog', desc: `Browse ${totalCount}+ verified EV motorcycle models in Pakistan`, icon: <Database className="w-4 h-4 text-[#16A36A]" />, badge: `${totalCount} Models` },
+    { id: 'comparison', label: 'Compare Bikes', desc: 'Compare up to 6 EV bikes side-by-side', icon: <SlidersHorizontal className="w-4 h-4 text-[#16A36A]" />, badge: 'VS' },
     { id: 'content', label: 'EV Buyer Guides & FAQs', desc: 'Pre-purchase checklist, battery tips & home wiring', icon: <BookOpen className="w-4 h-4 text-emerald-400" /> },
     { id: 'blogs', label: 'Blogs & Insights', desc: '40+ in-depth EV technology, repair & tariff articles', icon: <FileText className="w-4 h-4 text-cyan-400" />, badge: '40+' },
     { id: 'about', label: 'About Us & Creator', desc: 'Hamdan Mirza & OrinexAI partnership details', icon: <Info className="w-4 h-4 text-slate-300" /> },
@@ -400,9 +402,9 @@ export const Navbar: React.FC<NavbarProps> = ({
             }
           }}
           aria-expanded={item.megaMenu ? isMenuOpen : undefined}
-          className={`group relative flex items-center gap-1.5 px-2.5 xl:px-3 py-2 rounded-lg text-[13px] xl:text-sm transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap ${
+          className={`group relative flex items-center gap-1 px-2 xl:px-2.5 py-2 rounded-lg text-[12px] xl:text-[13px] transition-all duration-150 cursor-pointer shrink-0 whitespace-nowrap ${
             isActive
-              ? 'text-[#16A36A] font-bold bg-[#16A36A]/[0.07] after:content-[""] after:absolute after:bottom-0 after:left-2.5 after:right-2.5 after:h-0.5 after:bg-[#16A36A] after:rounded-full'
+              ? 'text-[#16A36A] font-bold bg-[#16A36A]/[0.07] after:content-[""] after:absolute after:bottom-0 after:left-2 after:right-2 after:h-0.5 after:bg-[#16A36A] after:rounded-full'
               : isMenuOpen
               ? 'text-[#16A36A] font-semibold bg-slate-100/80'
               : 'text-slate-700 font-semibold hover:text-[#071B2B] hover:bg-slate-100/60'
@@ -502,7 +504,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         <div className="max-w-7xl mx-auto w-full">
 
           {/* Desktop Layout (lg: 1024px+) */}
-          <div className="hidden lg:flex items-center justify-between gap-6 xl:gap-8 w-full min-h-[46px]">
+          <div className="hidden lg:flex items-center justify-between gap-3 xl:gap-5 2xl:gap-6 w-full min-h-[46px]">
             {/* Left: Brand Logo */}
             <div className="flex items-center shrink-0">
               <button
@@ -520,7 +522,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Center: Spacious Modern Navigation Links */}
-            <nav className="flex items-center justify-center gap-1.5 lg:gap-2.5 xl:gap-4 2xl:gap-6 flex-nowrap">
+            <nav className="flex items-center justify-center gap-0.5 lg:gap-1 xl:gap-2 2xl:gap-3.5 flex-nowrap">
               {desktopNavItems.map((item) => renderDesktopNavButton(item))}
             </nav>
 
