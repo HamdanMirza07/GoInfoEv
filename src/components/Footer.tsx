@@ -168,7 +168,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
                 onClick={() => handleNavClick('comparison')}
                 className="block w-full text-slate-700 hover:text-[#071B2B] transition-colors cursor-pointer text-left font-medium whitespace-nowrap"
               >
-                Compare Fleet
+                Side-by-Side Comparison
               </button>
               <button
                 onClick={() => handleNavClick('admin')}

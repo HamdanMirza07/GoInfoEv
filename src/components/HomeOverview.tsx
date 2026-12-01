@@ -349,7 +349,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
     },
     {
       id: 'comparison' as TabType,
-      title: 'Compare Bikes',
+      title: 'Side-by-Side Comparison',
       category: 'EV Research',
       tag: 'Side-by-Side',
       badge: `${totalModelsCount} Bikes`,
@@ -451,7 +451,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                 className="px-7 py-3.5 rounded-full bg-white hover:bg-slate-50 text-[#071B2B] border border-slate-200 shadow-xs hover:border-[#16A36A]/40 text-sm sm:text-base font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Zap className="w-4 h-4 text-[#16A36A]" />
-                <span>Compare Bikes</span>
+                <span>Side-by-Side Comparison</span>
               </button>
             </div>
 
@@ -1369,7 +1369,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
             { id: 'solar' as TabType, label: 'Solar EV Sizing', href: '/solar' },
             { id: 'battery' as TabType, label: 'Battery SOH Health', href: '/battery' },
             { id: 'rider' as TabType, label: 'Rider Profit ROI', href: '/rider' },
-            { id: 'comparison' as TabType, label: 'Compare EV Bikes', href: '/comparison' },
+            { id: 'comparison' as TabType, label: 'Side-by-Side Comparison', href: '/comparison' },
           ].map((link) => (
             <a
               key={link.id}

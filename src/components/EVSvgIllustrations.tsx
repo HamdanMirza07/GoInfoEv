@@ -26,7 +26,7 @@ export const AnimatedBatteryCellSvg: React.FC<{ className?: string }> = ({ class
     </rect>
     {/* Lightning Bolt */}
     <path d="M53 36L41 52H51L47 68L59 52H49L53 36Z" fill="#FFFFFF" stroke="#065F46" strokeWidth="1">
-      <animate attributeName="transform" type="scale" values="1;1.08;1" transform-origin="50 50" dur="1.8s" repeatCount="indefinite" />
+      <animate attributeName="transform" type="scale" values="1;1.08;1" dur="1.8s" repeatCount="indefinite" />
     </path>
     {/* Energy Rings */}
     <circle cx="50" cy="52.5" r="30" stroke="#10B981" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.4" fill="none" className="animate-spin-slow" />
@@ -127,13 +127,13 @@ export const AnimatedEVBikeSvg: React.FC<{ className?: string; color?: string }>
     </line>
 
     {/* Front & Rear Wheels */}
-    <g className="animate-spin-slow" transform-origin="55 95">
+    <g className="animate-spin-slow">
       <circle cx="55" cy="95" r="26" stroke="#1E293B" strokeWidth="5" fill="#F8FAFC" />
       <circle cx="55" cy="95" r="16" stroke="#0EA5E9" strokeWidth="2" strokeDasharray="6 3" />
       <circle cx="55" cy="95" r="6" fill="#1E293B" />
     </g>
 
-    <g className="animate-spin-slow" transform-origin="185 95">
+    <g className="animate-spin-slow">
       <circle cx="185" cy="95" r="26" stroke="#1E293B" strokeWidth="5" fill="#F8FAFC" />
       <circle cx="185" cy="95" r="16" stroke="#0EA5E9" strokeWidth="2" strokeDasharray="6 3" />
       <circle cx="185" cy="95" r="6" fill="#1E293B" />

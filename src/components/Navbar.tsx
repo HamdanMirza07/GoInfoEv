@@ -89,6 +89,7 @@ const CALCULATOR_TABS: TabType[] = [
   'battery',
   'solar',
   'rider',
+  'comparison',
   'charging-stations'
 ];
 
@@ -267,7 +268,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   }[] = [
     { id: 'home', label: 'Home', shortLabel: 'Home' },
     { id: 'products', label: 'Fleet Catalog', shortLabel: 'Fleet', badge: `${totalCount}`, megaMenu: 'fleet' },
-    { id: 'comparison', label: 'Compare Bikes', shortLabel: 'Compare' },
     { id: 'calculators', label: 'Calculators', shortLabel: 'Calculators', megaMenu: 'calculators' },
     { id: 'content', label: 'EV Guides', shortLabel: 'Guides', megaMenu: 'guides' },
     { id: 'blogs', label: 'Blogs & Insights', shortLabel: 'Blogs', badge: '40+', megaMenu: 'blogs' },
@@ -279,7 +279,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'home', label: 'Home', icon: <Home className="w-3.5 h-3.5 text-[#16A36A]" /> },
     { id: 'user-dashboard', label: user ? 'Dashboard' : 'Login', icon: <User className="w-3.5 h-3.5 text-[#16A36A]" />, badge: user ? 'My' : 'Sign In' },
     { id: 'products', label: 'Catalog', icon: <Database className="w-3.5 h-3.5 text-emerald-400" />, badge: `${totalCount}` },
-    { id: 'comparison', label: 'Compare', icon: <SlidersHorizontal className="w-3.5 h-3.5 text-[#16A36A]" /> },
     { id: 'savings', label: 'Calculators', icon: <Calculator className="w-3.5 h-3.5 text-[#16A36A]" /> },
     { id: 'content', label: 'Guides', icon: <BookOpen className="w-3.5 h-3.5 text-emerald-300" /> },
     { id: 'blogs', label: 'Blogs', icon: <FileText className="w-3.5 h-3.5 text-cyan-300" />, badge: '40+' },
@@ -294,7 +293,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   }[] = [
     { id: 'home', label: 'Home', desc: 'Main welcome dashboard & fleet overview', icon: <Home className="w-4 h-4 text-[#16A36A]" /> },
     { id: 'products', label: 'Fleet Catalog', desc: `Browse ${totalCount}+ verified EV motorcycle models in Pakistan`, icon: <Database className="w-4 h-4 text-[#16A36A]" />, badge: `${totalCount} Models` },
-    { id: 'comparison', label: 'Compare Bikes', desc: 'Compare up to 6 EV bikes side-by-side', icon: <SlidersHorizontal className="w-4 h-4 text-[#16A36A]" />, badge: 'VS' },
     { id: 'content', label: 'EV Buyer Guides & FAQs', desc: 'Pre-purchase checklist, battery tips & home wiring', icon: <BookOpen className="w-4 h-4 text-emerald-400" /> },
     { id: 'blogs', label: 'Blogs & Insights', desc: '40+ in-depth EV technology, repair & tariff articles', icon: <FileText className="w-4 h-4 text-cyan-400" />, badge: '40+' },
     { id: 'about', label: 'About Us & Creator', desc: 'Hamdan Mirza & OrinexAI partnership details', icon: <Info className="w-4 h-4 text-slate-300" /> },
@@ -726,7 +724,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         onClick={() => handleTabClick('comparison')}
                         className="w-full px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#071B2B] text-xs font-extrabold flex items-center justify-between transition-colors cursor-pointer"
                       >
-                        <span>Compare Bikes Side-by-Side</span>
+                        <span>Side-by-Side Comparison</span>
                         <SlidersHorizontal className="w-3.5 h-3.5 text-[#16A36A]" />
                       </button>
                       <button

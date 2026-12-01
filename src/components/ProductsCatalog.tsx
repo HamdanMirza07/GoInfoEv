@@ -271,7 +271,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
                 className="inline-flex items-center gap-1.5 text-xs font-extrabold text-white bg-[#16A36A] hover:bg-[#138e5b] px-3.5 py-2 rounded-xl transition-colors shadow-xs cursor-pointer"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
-                <span>Compare Bikes</span>
+                <span>Side-by-Side Comparison</span>
               </button>
             )}
             {activeFilterCount > 0 && (

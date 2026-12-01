@@ -82,7 +82,7 @@ const SEARCHABLE_TOOLS: ToolSearchEntry[] = [
   },
   {
     id: 'comparison',
-    label: 'Compare Bikes Side-by-Side',
+    label: 'Side-by-Side Comparison',
     category: 'Tool',
     description: 'Compare battery, top speed, motor power & prices',
     keywords: ['compare', 'comparison', 'vs', 'side by side', 'specs', 'difference'],

@@ -52,7 +52,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, set
   const isMoreActive = ['blogs', 'content', 'about', 'contact', 'admin', 'user-dashboard'].includes(activeTab) || moreSheetOpen;
 
   const toolItems: { id: TabType; label: string; desc: string; icon: React.ReactNode; badge?: string }[] = [
-    { id: 'comparison', label: 'Compare Bikes Side-by-Side', desc: 'Compare up to 6 EV bikes specs, battery & price', icon: <SlidersHorizontal className="w-4 h-4 text-[#16A36A]" />, badge: 'VS' },
+    { id: 'comparison', label: 'Side-by-Side Comparison', desc: 'Compare up to 6 EV bikes specs, battery & price', icon: <SlidersHorizontal className="w-4 h-4 text-[#16A36A]" />, badge: 'VS' },
     { id: 'savings', label: 'Fuel Savings ROI', desc: 'EV vs Petrol Fuel Savings', icon: <Calculator className="w-4 h-4 text-[#16A36A]" />, badge: 'ROI' },
     { id: 'range', label: 'Range & Maps Estimator', desc: 'Real-world Range & Google Maps Route', icon: <Gauge className="w-4 h-4 text-emerald-400" /> },
     { id: 'charging', label: 'Charging Cost & Tariff', desc: 'WAPDA Tariffs, Slabs & Charging Bill', icon: <Zap className="w-4 h-4 text-[#F0B429]" /> },
