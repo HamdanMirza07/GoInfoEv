@@ -50,7 +50,7 @@ export const RangeVsPriceChart: React.FC<RangeVsPriceChartProps> = ({ items }) =
       const isDuplicate = (nameCounts.get(baseName) || 0) > 1;
       const shortLabel = isDuplicate ? `#${idx + 1} ${baseName}` : baseName;
       const officialRange = it.model.rangeMax || it.model.rangeMin || it.avgRange || 0;
-      const price = it.model.price || 0;
+      const price = typeof it.model.price === 'number' && it.model.price > 0 ? it.model.price : 0;
       const activeRange = rangeMode === 'real' ? it.realRange : officialRange;
       return {
         slotKey: `${idx}-${it.model.id}`,

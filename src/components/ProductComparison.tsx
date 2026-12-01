@@ -1,6 +1,7 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
 import { useCatalog } from '../context/CatalogContext';
+import type { TabType } from './Navbar';
 import { AnimatedEVBikeSvg } from './EVSvgIllustrations';
 import { RangeVsPriceChart } from './RangeVsPriceChart';
 import jsPDF from 'jspdf';
@@ -38,18 +39,34 @@ import {
 } from 'lucide-react';
 
 interface ProductComparisonProps {
-  onSelectModelForTool?: (modelId: string, tool: string) => void;
+  onSelectModelForTool?: (modelId: string, tool: TabType) => void;
+  initialModelId?: string;
+  requestNonce?: number;
 }
 
-export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectModelForTool }) => {
+export const ProductComparison: React.FC<ProductComparisonProps> = ({
+  onSelectModelForTool,
+  initialModelId,
+  requestNonce,
+}) => {
   const { models } = useCatalog();
+  const catalogModels = useMemo(() => (models && models.length > 0 ? models : EV_MODELS), [models]);
 
-  // Default to 2 bike selections
-  const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() => {
-    const default1 = models[0]?.id || EV_MODELS[0]?.id || '';
-    const default2 = models[1]?.id || EV_MODELS[1]?.id || '';
-    return [default1, default2];
-  });
+  const getDefaultPair = (list: EVModel[], preferredFirstId?: string): string[] => {
+    if (list.length === 0) return [];
+    const first =
+      (preferredFirstId && list.find((m) => m.id === preferredFirstId)?.id) || list[0].id;
+    const second =
+      list.find((m) => m.id !== first && typeof m.price === 'number' && m.price > 0)?.id ||
+      list.find((m) => m.id !== first)?.id ||
+      first;
+    return [first, second];
+  };
+
+  // Default to 2 distinct bike selections
+  const [selectedModelIds, setSelectedModelIds] = useState<string[]>(() =>
+    getDefaultPair(catalogModels, initialModelId)
+  );
 
   const [electricityRate, setElectricityRate] = useState<number>(50); // PKR / unit
   const [highlightDifferences, setHighlightDifferences] = useState<boolean>(true);
@@ -65,19 +82,72 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
 
   const matrixContainerRef = useRef<HTMLDivElement>(null);
 
+  // Keep selectedModelIds valid whenever live catalog updates (e.g. from /api/catalog/models or admin import)
+  useEffect(() => {
+    if (catalogModels.length === 0) return;
+    const validIds = new Set(catalogModels.map((m) => m.id));
+    setSelectedModelIds((prev) => {
+      const cleaned = prev.map((id) => (validIds.has(id) ? id : ''));
+      const seen = new Set<string>(cleaned.filter(Boolean));
+      const fixed = cleaned.map((id) => {
+        if (id) return id;
+        const replacement = catalogModels.find((m) => !seen.has(m.id)) || catalogModels[0];
+        seen.add(replacement.id);
+        return replacement.id;
+      });
+      if (fixed.length < 2) {
+        return getDefaultPair(catalogModels, fixed[0]);
+      }
+      const changed =
+        fixed.length !== prev.length || fixed.some((id, index) => id !== prev[index]);
+      return changed ? fixed : prev;
+    });
+  }, [catalogModels]);
+
+  // Apply external Compare navigation request when user clicks Compare on a specific bike
+  useEffect(() => {
+    if (!requestNonce || !initialModelId) return;
+    const exists = catalogModels.some((m) => m.id === initialModelId);
+    if (!exists) return;
+    setSelectedModelIds((prev) => {
+      const existingOthers = prev.filter((id) => id !== initialModelId);
+      const partner =
+        existingOthers[0] ||
+        catalogModels.find((m) => m.id !== initialModelId)?.id ||
+        initialModelId;
+      return [initialModelId, partner, ...existingOthers.slice(1)].slice(0, 6);
+    });
+  }, [requestNonce, initialModelId, catalogModels]);
+
+  // Close picker or share modal on Escape
+  useEffect(() => {
+    if (pickerModalIndex === null && !showShareModal) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setPickerModalIndex(null);
+        setShowShareModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [pickerModalIndex, showShareModal]);
+
   // Helper to change a slot
   const handleModelChange = (index: number, newId: string) => {
     const updated = [...selectedModelIds];
     updated[index] = newId;
     setSelectedModelIds(updated);
     setPickerModalIndex(null);
+    setPickerSearchTerm('');
   };
 
   // Add a comparison slot
   const handleAddSlot = () => {
-    if (selectedModelIds.length >= 6) return;
-    const unused = models.find(m => !selectedModelIds.includes(m.id));
-    const nextId = unused ? unused.id : models[selectedModelIds.length % models.length]?.id || '';
+    if (selectedModelIds.length >= 6 || catalogModels.length === 0) return;
+    const unused = catalogModels.find((m) => !selectedModelIds.includes(m.id));
+    const nextId = unused
+      ? unused.id
+      : catalogModels[selectedModelIds.length % catalogModels.length]?.id || catalogModels[0].id;
     setSelectedModelIds([...selectedModelIds, nextId]);
   };
 
@@ -90,9 +160,9 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
 
   // Clear all selections (resets to default 2)
   const handleClearAll = () => {
-    const default1 = models[0]?.id || EV_MODELS[0]?.id || '';
-    const default2 = models[1]?.id || EV_MODELS[1]?.id || '';
-    setSelectedModelIds([default1, default2]);
+    setSelectedModelIds(getDefaultPair(catalogModels));
+    setPickerSearchTerm('');
+    setPickerBrandFilter('all');
   };
 
   // Swap positions of two adjacent slots
@@ -107,17 +177,22 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
 
   // Selected Model Objects
   const selectedModels: EVModel[] = useMemo(() => {
-    return selectedModelIds.map(id => {
-      return models.find(m => m.id === id) || models[0] || EV_MODELS[0];
+    if (catalogModels.length === 0) return [];
+    return selectedModelIds.map((id, idx) => {
+      return (
+        catalogModels.find((m) => m.id === id) ||
+        catalogModels[idx % catalogModels.length] ||
+        catalogModels[0]
+      );
     });
-  }, [selectedModelIds, models]);
+  }, [selectedModelIds, catalogModels]);
 
   // Calculated Stats per model
   const modelStats = useMemo(() => {
     return selectedModels.map(m => {
       const avgRange = ((m.rangeMin || 0) + (m.rangeMax || m.rangeMin || 0)) / 2;
       const realRange = avgRange * 0.9; // 90% real world efficiency factor
-      const unitsToFull = (m.batteryWh / 1000) / 0.85; // 85% charger efficiency
+      const unitsToFull = ((m.batteryWh || 0) / 1000) / 0.85; // 85% charger efficiency
       const costPerFullCharge = unitsToFull * electricityRate;
       const costPerKm = realRange > 0 ? costPerFullCharge / realRange : 0;
       
@@ -125,7 +200,10 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
       const petrolMonthlyCost = (1500 / 45) * 280;
       const evMonthlyCost = 1500 * costPerKm;
       const monthlySavings = Math.max(0, petrolMonthlyCost - evMonthlyCost);
-      const breakevenMonths = monthlySavings > 0 ? Math.ceil((m.price || 250000) / monthlySavings) : 999;
+      const hasValidPrice = typeof m.price === 'number' && m.price > 0;
+      const breakevenMonths = hasValidPrice && monthlySavings > 0
+        ? Math.ceil((m.price as number) / monthlySavings)
+        : null;
 
       // Extract numerical speed
       const speedMatch = m.topSpeed ? m.topSpeed.match(/(\d+)/) : null;
@@ -146,15 +224,20 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
   }, [selectedModels, electricityRate]);
 
   // Metric Winners
-  const bestPrice = Math.min(...selectedModels.map(m => m.price || Infinity));
-  const bestBattery = Math.max(...selectedModels.map(m => m.batteryWh));
+  const validPrices = selectedModels
+    .map((m) => m.price)
+    .filter((p): p is number => typeof p === 'number' && p > 0);
+  const bestPrice = validPrices.length > 0 ? Math.min(...validPrices) : Infinity;
+  const bestBattery = Math.max(...selectedModels.map(m => m.batteryWh || 0));
   const bestRange = Math.max(...modelStats.map(s => s.realRange));
   const bestSpeed = Math.max(...modelStats.map(s => s.numericSpeed));
   const lowestCostPerKm = Math.min(...modelStats.map(s => s.costPerKm));
 
   // Buying Recommendations
   const bestBudgetModel = useMemo(() => {
-    return modelStats.reduce((best, curr) => (curr.model.price || Infinity) < (best.model.price || Infinity) ? curr : best, modelStats[0]);
+    const pricedStats = modelStats.filter((s) => typeof s.model.price === 'number' && s.model.price > 0);
+    const pool = pricedStats.length > 0 ? pricedStats : modelStats;
+    return pool.reduce((best, curr) => (curr.model.price || Infinity) < (best.model.price || Infinity) ? curr : best, pool[0]);
   }, [modelStats]);
 
   const bestRangeModel = useMemo(() => {
@@ -170,11 +253,13 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
   }, [modelStats]);
 
   const bestCommuterModel = useMemo(() => {
-    return modelStats.reduce((best, curr) => {
+    const pricedStats = modelStats.filter((s) => typeof s.model.price === 'number' && s.model.price > 0);
+    const pool = pricedStats.length > 0 ? pricedStats : modelStats;
+    return pool.reduce((best, curr) => {
       const scoreCurr = (curr.realRange / Math.max(1, (curr.model.price || 250000) / 100000));
       const scoreBest = (best.realRange / Math.max(1, (best.model.price || 250000) / 100000));
       return scoreCurr > scoreBest ? curr : best;
-    }, modelStats[0]);
+    }, pool[0]);
   }, [modelStats]);
 
   const lowestCostModel = useMemo(() => {
@@ -183,21 +268,28 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
 
   // Search & Filtered catalog for slot selection modal
   const pickerFilteredModels = useMemo(() => {
-    return models.filter(m => {
+    const q = pickerSearchTerm.toLowerCase().trim();
+    const tokens = q.split(/\s+/).filter(Boolean);
+    return catalogModels.filter(m => {
       const matchesBrand = pickerBrandFilter === 'all' || m.brand === pickerBrandFilter;
-      const q = pickerSearchTerm.toLowerCase().trim();
-      const matchesSearch = !q || 
-        m.brand.toLowerCase().includes(q) ||
-        m.model.toLowerCase().includes(q) ||
-        (m.variant && m.variant.toLowerCase().includes(q)) ||
-        (m.category && m.category.toLowerCase().includes(q));
-      return matchesBrand && matchesSearch;
+      if (!matchesBrand) return false;
+      if (tokens.length === 0) return true;
+      const searchable = [
+        m.brand,
+        m.model,
+        m.variant || '',
+        m.category || '',
+        m.batteryLabel || '',
+        m.batteryType || '',
+        m.motor || '',
+      ].join(' ').toLowerCase();
+      return tokens.every((tok) => searchable.includes(tok));
     });
-  }, [models, pickerSearchTerm, pickerBrandFilter]);
+  }, [catalogModels, pickerSearchTerm, pickerBrandFilter]);
 
   const uniqueBrands = useMemo(() => {
-    return ['all', ...Array.from(new Set(models.map(m => m.brand)))].sort();
-  }, [models]);
+    return ['all', ...Array.from(new Set(catalogModels.map(m => m.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b))];
+  }, [catalogModels]);
 
   // Direct High-Resolution PDF Download Function
   const handleDownloadPDF = async () => {
@@ -359,7 +451,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
                 EV Bike Comparison Matrix
               </h1>
               <p className="text-slate-600 text-xs sm:text-sm max-w-2xl font-normal leading-relaxed">
-                Compare verified specifications, real-world range simulations, battery chemistry, WAPDA charging bills, and petrol savings for up to 6 Pakistani electric bikes simultaneously.
+                Compare verified specifications, real-world range simulations, battery chemistry, WAPDA charging bills, and petrol savings across {catalogModels.length} Pakistani electric bikes &amp; scooties ({Math.max(1, uniqueBrands.length - 1)} brands) simultaneously.
               </p>
             </div>
 
@@ -374,7 +466,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
                 }`}
                 title="Toggle highlighting best metrics in each category"
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#16A36A]" />
+                <Sparkles className={`w-3.5 h-3.5 ${highlightDifferences ? 'text-white' : 'text-[#16A36A]'}`} />
                 <span>{highlightDifferences ? 'Highlight Best Specs ON' : 'Highlight Best Specs'}</span>
               </button>
 
@@ -431,24 +523,25 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
           {/* Config Controls Strip */}
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2 text-xs">
             <div className="flex items-center gap-3">
-              <label className="font-bold text-slate-200 flex items-center gap-1.5">
+              <label className="font-bold text-[#071B2B] flex items-center gap-1.5">
                 <Zap className="w-4 h-4 text-[#F0B429]" />
                 <span>WAPDA Tariff Rate (PKR / Unit):</span>
               </label>
               <div className="flex items-center gap-2">
                 <input
                   type="number"
+                  min={1}
                   value={electricityRate}
-                  onChange={(e) => setElectricityRate(Math.max(1, Number(e.target.value)))}
-                  className="w-20 p-2 bg-[#172B3A] border border-slate-700 rounded-xl font-black text-white text-center outline-none focus:border-[#16A36A]"
+                  onChange={(e) => setElectricityRate(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-20 p-2 bg-white border border-slate-300 rounded-xl font-black text-[#071B2B] text-center outline-none focus:border-[#16A36A] shadow-2xs"
                 />
-                <span className="text-slate-400 text-[11px]">PKR/kWh</span>
+                <span className="text-slate-600 font-semibold text-[11px]">PKR/kWh</span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-slate-300 text-[11px] font-medium">
+            <div className="flex items-center gap-2 text-slate-700 text-[11px] font-semibold">
               <span className="h-2 w-2 rounded-full bg-[#16A36A] animate-pulse"></span>
-              <span>Showing {selectedModels.length} models • Live 2026 NEPRA Tariff &amp; Vehicle Specs</span>
+              <span>Comparing {selectedModels.length} of {catalogModels.length} fleet models • Live 2026 NEPRA Tariff &amp; Specs</span>
             </div>
           </div>
 
@@ -697,7 +790,11 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
                     <div className="col-span-3 font-bold text-slate-600">Official Retail Price</div>
                     <div className="col-span-9 grid gap-4 text-center" style={{ gridTemplateColumns: `repeat(${selectedModels.length}, minmax(0, 1fr))` }}>
                       {selectedModels.map((m, idx) => {
-                        const isBest = m.price === bestPrice;
+                        const isBest =
+                          bestPrice !== Infinity &&
+                          typeof m.price === 'number' &&
+                          m.price > 0 &&
+                          m.price === bestPrice;
                         return (
                           <div key={`price-${idx}`} className={`p-2 rounded-xl border ${
                             highlightDifferences && isBest
@@ -974,7 +1071,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
                     <div className="col-span-9 grid gap-4 text-center" style={{ gridTemplateColumns: `repeat(${selectedModels.length}, minmax(0, 1fr))` }}>
                       {modelStats.map((st, idx) => (
                         <div key={`be-spec-${idx}`} className="font-extrabold text-[#071B2B]">
-                          {st.breakevenMonths} Months
+                          {st.breakevenMonths !== null ? `${st.breakevenMonths} Months` : 'Price On Request'}
                         </div>
                       ))}
                     </div>
@@ -1061,7 +1158,9 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
             </h3>
             <div className="flex items-baseline gap-2 pt-1">
               <span className="text-lg font-black text-[#071B2B]">{formatPKR(bestBudgetModel.model.price)}</span>
-              <span className="text-xs text-slate-500 font-medium">Lowest purchase price</span>
+              <span className="text-xs text-slate-500 font-medium">
+                {bestBudgetModel.model.price ? 'Lowest purchase price' : 'Price available at showroom'}
+              </span>
             </div>
           </div>
 
@@ -1179,9 +1278,13 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
             </h3>
             <div className="space-y-3 bg-[#F5F8F6] p-5 rounded-2xl border border-slate-200/90">
               {modelStats.map((s, i) => {
-                const maxVal = Math.max(...selectedModels.map(m => m.price || 1));
-                const pct = Math.max(10, Math.round(((s.model.price || 0) / maxVal) * 100));
-                const isBest = s.model.price === bestPrice;
+                const maxVal = Math.max(1, ...selectedModels.map(m => m.price || 0));
+                const pct = s.model.price ? Math.max(10, Math.round((s.model.price / maxVal) * 100)) : 8;
+                const isBest =
+                  bestPrice !== Infinity &&
+                  typeof s.model.price === 'number' &&
+                  s.model.price > 0 &&
+                  s.model.price === bestPrice;
 
                 return (
                   <div key={`chart-price-${i}`} className="space-y-1.5">
@@ -1295,14 +1398,20 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
           MODAL 1: SEARCHABLE VEHICLE SELECTOR
       ──────────────────────────────────────────────────────────── */}
       {pickerModalIndex !== null && (
-        <div className="fixed inset-0 z-50 bg-[#071B2B]/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+        <div
+          className="fixed inset-0 z-50 bg-[#071B2B]/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setPickerModalIndex(null)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
             
             {/* Modal Header */}
             <div className="bg-[#071B2B] text-white p-5 flex items-center justify-between border-b border-[#172B3A]">
               <div>
                 <h3 className="font-extrabold text-lg">Select Bike for Slot #{pickerModalIndex + 1}</h3>
-                <p className="text-xs text-slate-300">Browse verified EV models in Pakistan</p>
+                <p className="text-xs text-slate-300">Browse {catalogModels.length} verified EV models in Pakistan</p>
               </div>
               <button
                 onClick={() => setPickerModalIndex(null)}
@@ -1354,12 +1463,23 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
                     }`}
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center p-1 shrink-0 border border-slate-200">
+                      <div className="w-12 h-12 bg-slate-100 rounded-xl overflow-hidden flex items-center justify-center p-1 shrink-0 border border-slate-200 relative">
                         {m.image ? (
-                          <img src={m.image} alt={getFullName(m)} className="max-h-full max-w-full object-contain" referrerPolicy="no-referrer" />
-                        ) : (
+                          <img
+                            src={m.image}
+                            alt={getFullName(m)}
+                            className="max-h-full max-w-full object-contain"
+                            referrerPolicy="no-referrer"
+                            onError={(e) => {
+                              e.currentTarget.style.display = 'none';
+                              const fallback = e.currentTarget.parentElement?.querySelector('.picker-svg-fallback');
+                              if (fallback) fallback.classList.remove('hidden');
+                            }}
+                          />
+                        ) : null}
+                        <div className={`picker-svg-fallback ${m.image ? 'hidden' : 'flex'} items-center justify-center w-full h-full`}>
                           <Bike className="w-6 h-6 text-[#16A36A]" />
-                        )}
+                        </div>
                       </div>
                       <div>
                         <div className="text-[10px] font-black uppercase text-[#16A36A]">{m.brand}</div>
@@ -1397,8 +1517,14 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({ onSelectMo
           MODAL 2: INTERACTIVE SHARE OPTIONS
       ──────────────────────────────────────────────────────────── */}
       {showShareModal && (
-        <div className="fixed inset-0 z-50 bg-[#071B2B]/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-          <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden space-y-4 p-6">
+        <div
+          className="fixed inset-0 z-50 bg-[#071B2B]/75 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200"
+          onClick={() => setShowShareModal(false)}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden space-y-4 p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2">

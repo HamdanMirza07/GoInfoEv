@@ -111,7 +111,7 @@ export function buildBaseSchemas(origin: string): Record<string, unknown>[] {
       operatingSystem: 'All',
       inLanguage: ['en', 'ur'],
       description:
-        'Compare 150+ electric bikes & scooters, estimate real-world EV range, charging costs, petrol fuel savings, solar sizing, and battery health.',
+        'Compare 200+ electric bikes & scooters, estimate real-world EV range, charging costs, petrol fuel savings, solar sizing, and battery health.',
       offers: {
         '@type': 'Offer',
         price: '0',
@@ -145,7 +145,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
   home: {
     title: 'goinfoEV – EV Calculators, Range & Fleet Guide',
     description:
-      'Compare 150+ EV bikes & scooters in Pakistan and worldwide. Calculate EV vs petrol savings, charging costs, range & solar sizing free.',
+      'Compare 200+ EV bikes & scooters in Pakistan and worldwide. Calculate EV vs petrol savings, charging costs, range & solar sizing free.',
     keywords:
       'goinfoEV, electric bike price in Pakistan, EV vs petrol savings calculator, EV charging cost calculator, EV range estimator, solar EV charging, LFP electric scooter',
     canonicalPath: '/',
@@ -155,9 +155,9 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
   products: {
     title: 'EV Bikes & Scooters Catalog | Specs – goinfoEV',
     description:
-      'Browse 150+ electric bikes and scooters with verified prices, LFP & graphene battery specs, real-world range, and motor power on goinfoEV.',
+      'Browse 200+ electric bikes and scooters with verified prices, LFP & graphene battery specs, real-world range, and motor power on goinfoEV.',
     keywords:
-      'Pakistan EV bikes catalog, Crown electric scooter price, Vlektra price, MS Jaguar EV, Yadea Pakistan, Revoo electric bike, Jolta EV, OKLA electric scooter',
+      'Pakistan EV bikes catalog, Crown Electric scooter price, VLEKTRA price, MS Jaguar EV, YADEA Pakistan, REVOO electric bike, Jolta EV, OKLA electric scooter, Metro EV',
     canonicalPath: '/products',
     robots: 'index, follow',
     ogType: 'website',

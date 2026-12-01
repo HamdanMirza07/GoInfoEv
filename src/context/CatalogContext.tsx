@@ -3,9 +3,14 @@ import { EV_MODELS, EVModel } from '../data/evModels';
 import { exportModelsToCSV, getSampleCSVTemplate, normalizeBrandName } from '../utils/csvParser';
 import { clearAdminToken, getAdminAuthHeaders, setAdminToken } from '../utils/authHeaders';
 
-const STORAGE_KEY = 'pakev_custom_catalog_v6';
-const META_STORAGE_KEY = 'pakev_catalog_meta_v2';
-const LEGACY_STORAGE_KEYS = ['pakev_custom_catalog_v5', 'pakev_catalog_meta_v1'];
+const STORAGE_KEY = 'pakev_custom_catalog_v7';
+const META_STORAGE_KEY = 'pakev_catalog_meta_v3';
+const LEGACY_STORAGE_KEYS = [
+  'pakev_custom_catalog_v5',
+  'pakev_custom_catalog_v6',
+  'pakev_catalog_meta_v1',
+  'pakev_catalog_meta_v2',
+];
 
 interface CatalogLocalMeta {
   hasCustomEdits: boolean;
@@ -931,7 +936,7 @@ export const useCatalog = (): CatalogContextType => {
       loading: false,
       refreshCatalog: async () => {},
       totalCount: EV_MODELS.length,
-      brands: ['Crown', 'Jinpeng', 'Metro', 'Yadea'],
+      brands: Array.from(new Set(EV_MODELS.map((m) => m.brand).filter(Boolean))).sort((a, b) => a.localeCompare(b)),
       brandCounts: {},
       importModels: async () => ({ success: false, count: 0 }),
       updateModel: async () => ({ success: false, error: 'Context not found' }),

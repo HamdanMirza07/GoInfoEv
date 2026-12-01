@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { TabType, GuideTabType } from './Navbar';
 import { GuideArticleList } from './guides/GuideArticleList';
+import { useCatalog } from '../context/CatalogContext';
 import {
   CONTENT_UPDATED_EVENT,
   fetchGuidesStateFromServer,
@@ -39,6 +40,7 @@ export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({
   initialGuideTab,
   requestNonce,
 }) => {
+  const { totalCount } = useCatalog();
   const [activeTab, setActiveTab] = useState<GuideTabType>(initialGuideTab || 'battery');
   const [expandedFaq, setExpandedFaq] = useState<number | null>(0);
   const [guidesState, setGuidesState] = useState<StoredGuidesState>(() => readLocalGuidesState());
@@ -306,7 +308,7 @@ export const ContentGuidePage: React.FC<ContentGuidePageProps> = ({
 
           <div className="p-4 rounded-2xl bg-blue-600 text-white flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="text-xs">
-              <span className="font-bold">Ready to compare models?</span> Browse verified specs of 164 Pakistani electric bikes.
+              <span className="font-bold">Ready to compare models?</span> Browse verified specs of {totalCount} Pakistani electric bikes.
             </div>
             <button
               onClick={() => onNavigate('products')}

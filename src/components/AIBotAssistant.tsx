@@ -21,7 +21,8 @@ import {
   BookOpen
 } from 'lucide-react';
 import { TabType } from './Navbar';
-import { EV_MODELS, formatPKR } from '../data/evModels';
+import { EV_MODELS, EVModel, formatPKR } from '../data/evModels';
+import { useCatalog } from '../context/CatalogContext';
 
 export const EvScootyIcon: React.FC<{
   className?: string;
@@ -72,7 +73,12 @@ export const triggerEVBot = (query?: string) => {
   window.dispatchEvent(new CustomEvent('open-ev-bot', { detail: { query } }));
 };
 
-function generateClientEVResponse(query: string): { replyText: string; suggestedActions: string[] } {
+function generateClientEVResponse(
+  query: string,
+  catalogModels: EVModel[],
+  brandCount: number
+): { replyText: string; suggestedActions: string[] } {
+  const modelsList = catalogModels.length > 0 ? catalogModels : EV_MODELS;
   const q = query.toLowerCase().trim();
 
   if (
@@ -130,7 +136,7 @@ function generateClientEVResponse(query: string): { replyText: string; suggested
   }
 
   const tokens = q.split(/\s+/).filter(t => t.length > 2);
-  const matchedModels = EV_MODELS.filter(m => {
+  const matchedModels = modelsList.filter(m => {
     const fullStr = `${m.brand} ${m.model} ${m.variant || ''} ${m.category || ''} ${m.batteryType}`.toLowerCase();
     return q.includes(m.brand.toLowerCase()) || 
            q.includes(m.model.toLowerCase()) ||
@@ -151,18 +157,18 @@ function generateClientEVResponse(query: string): { replyText: string; suggested
   }
 
   if (q.includes("sasti") || q.includes("cheapest") || q.includes("budget") || q.includes("price") || q.includes("rate") || q.includes("qeemat") || q.includes("qemat") || q.includes("paisa")) {
-    const pricedModels = EV_MODELS.filter(m => m.price !== null).sort((a, b) => (a.price || 0) - (b.price || 0));
+    const pricedModels = modelsList.filter(m => typeof m.price === 'number' && m.price > 0).sort((a, b) => (a.price || 0) - (b.price || 0));
     const cheapest3 = pricedModels.slice(0, 4);
     const mid3 = pricedModels.filter(m => (m.price || 0) >= 200000 && (m.price || 0) <= 300000).slice(0, 3);
     
     return {
-      replyText: `🏷️ **EV Bike Price Tiers in Pakistan (Live Website Catalog):**\n\n**1. Most Affordable Entry Models:**\n${cheapest3.map(m => `• **${m.brand} ${m.model}**: ${formatPKR(m.price)} (${m.batteryLabel}, ${m.rangeMin}-${m.rangeMax} km)`).join('\n')}\n\n**2. Top Mid-Range Choices (Rs. 200k - 300k):**\n${mid3.map(m => `• **${m.brand} ${m.model}**: ${formatPKR(m.price)} (${m.batteryLabel}, ${m.rangeMin}-${m.rangeMax} km)`).join('\n')}\n\nTotal **${EV_MODELS.length} models** listed in our live database.`,
+      replyText: `🏷️ **EV Bike Price Tiers in Pakistan (Live Website Catalog):**\n\n**1. Most Affordable Entry Models:**\n${cheapest3.map(m => `• **${m.brand} ${m.model}**: ${formatPKR(m.price)} (${m.batteryLabel}, ${m.rangeMin}-${m.rangeMax} km)`).join('\n')}\n\n**2. Top Mid-Range Choices (Rs. 200k - 300k):**\n${mid3.map(m => `• **${m.brand} ${m.model}**: ${formatPKR(m.price)} (${m.batteryLabel}, ${m.rangeMin}-${m.rangeMax} km)`).join('\n')}\n\nTotal **${modelsList.length} models** listed in our live database.`,
       suggestedActions: ['products', 'comparison', 'savings']
     };
   }
 
   if (q.includes("range") || q.includes("km") || q.includes("kitne km") || q.includes("longest") || q.includes("chalti")) {
-    const highRange = [...EV_MODELS].sort((a, b) => b.rangeMax - a.rangeMax).slice(0, 5);
+    const highRange = [...modelsList].sort((a, b) => (b.rangeMax || 0) - (a.rangeMax || 0)).slice(0, 5);
     return {
       replyText: `⚡ **Top Long-Range EV Bikes in Pakistan (Database Ranking):**\n\n${highRange.map((m, i) => `${i + 1}. **${m.brand} ${m.model}** ${m.variant ? `(${m.variant})` : ''}\n   - **Max Range:** ${m.rangeMax} km\n   - **Battery:** ${m.batteryLabel}\n   - **Price:** ${formatPKR(m.price)}`).join('\n\n')}\n\n💡 Real-world range depends on rider weight, speed mode, and tyre pressure.`,
       suggestedActions: ['range', 'products', 'charging']
@@ -205,12 +211,13 @@ function generateClientEVResponse(query: string): { replyText: string; suggested
   }
 
   return {
-    replyText: `Sure! I can help answer your EV questions ⚡\n\nI have full specifications for all **${EV_MODELS.length} EV models** across 27 brands on our website. You can ask me:\n\n- **"What is the price and range of MS Jaguar E-70?"**\n- **"Which Jolta, VLEKTRA, or REVOO model fits my commute?"**\n- **"How much monthly savings vs a petrol bike?"**\n- **"How many electricity units does one full charge take?"**`,
+    replyText: `Sure! I can help answer your EV questions ⚡\n\nI have full specifications for all **${modelsList.length} EV models** across ${brandCount} brands on our website. You can ask me:\n\n- **"What is the price and range of MS Jaguar E-70?"**\n- **"Which Jolta, VLEKTRA, or REVOO model fits my commute?"**\n- **"How much monthly savings vs a petrol bike?"**\n- **"How many electricity units does one full charge take?"**`,
     suggestedActions: ['products', 'savings', 'charging', 'range']
   };
 }
 
 export const AIBotAssistant: React.FC<AIBotAssistantProps> = ({ onNavigate, defaultOpen = false }) => {
+  const { models: catalogModels, brands } = useCatalog();
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [isExpanded, setIsExpanded] = useState(false);
   const [inputValue, setInputValue] = useState('');
@@ -268,7 +275,11 @@ export const AIBotAssistant: React.FC<AIBotAssistantProps> = ({ onNavigate, defa
     setIsLoading(true);
 
     setTimeout(() => {
-      const { replyText, suggestedActions } = generateClientEVResponse(query);
+      const { replyText, suggestedActions } = generateClientEVResponse(
+        query,
+        catalogModels,
+        Math.max(1, brands.length)
+      );
 
       const botResponse: ChatMessage = {
         id: `bot-${Date.now()}`,

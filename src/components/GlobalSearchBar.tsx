@@ -560,7 +560,7 @@ export const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({
                   No EV models or tools found for &ldquo;{query.trim()}&rdquo;
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Try searching a brand (Yadea, Crown, Vlektra, Revoo), battery type (LFP, Graphene), or tool (Savings, Solar, WAPDA).
+                  Try searching a brand (YADEA, Crown Electric, VLEKTRA, REVOO, Metro EV), battery type (LFP, Graphene), or tool (Savings, Solar, WAPDA).
                 </p>
               </div>
             )}

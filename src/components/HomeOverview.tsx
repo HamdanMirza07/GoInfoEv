@@ -43,7 +43,8 @@ import {
   ChevronRight,
   ChevronsLeft,
   ChevronsRight,
-  CreditCard
+  CreditCard,
+  ArrowLeftRight
 } from 'lucide-react';
 
 interface HomeOverviewProps {
@@ -196,7 +197,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
       specs: 'PKR 185,000 – 260,000 • 80–100 km Range',
       alt: 'Matte sage retro electric scooty with round LED headlight',
       image: retroScootyImg,
-      targetBrand: 'Yadea'
+      targetBrand: 'YADEA'
     },
     {
       id: 'slide-sport-ebike',
@@ -205,7 +206,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
       specs: 'PKR 295,000 – 450,000 • 120–180 km Range',
       alt: 'Performance electric street sport motorcycle in deep navy carbon finish',
       image: sportEbikeImg,
-      targetBrand: 'Vlektra'
+      targetBrand: 'VLEKTRA'
     },
     {
       id: 'slide-smart-moped',
@@ -273,7 +274,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
     return [...allModels].sort((a, b) => (b.rangeMax || 0) - (a.rangeMax || 0))[0];
   }, [allModels]);
 
-  const toolCards = [
+  const toolCards = useMemo(() => [
     {
       id: 'savings' as TabType,
       title: 'Fuel Savings',
@@ -351,7 +352,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
       title: 'Compare Bikes',
       category: 'EV Research',
       tag: 'Side-by-Side',
-      badge: '164 Bikes',
+      badge: `${totalModelsCount} Bikes`,
       description: 'Compare battery capacities, top speed, motor power, warranties, and pricing across multiple models.',
       icon: <Sliders className="w-5 h-5 text-violet-600" />,
       accent: 'violet',
@@ -370,7 +371,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
       bgGlow: 'from-cyan-500/10 to-transparent',
       borderColor: 'hover:border-cyan-500/60'
     }
-  ];
+  ], [totalModelsCount]);
 
   const [toolSearch, setToolSearch] = useState('');
   const [activeToolCategory, setActiveToolCategory] = useState('All Tools');
@@ -395,7 +396,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
         tool.badge.toLowerCase().includes(query);
       return matchesCategory && matchesSearch;
     });
-  }, [toolSearch, activeToolCategory]);
+  }, [toolCards, toolSearch, activeToolCategory]);
 
   return (
     <div className="space-y-12 pb-16">
@@ -863,7 +864,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
               <span className="text-[10px] font-black uppercase text-slate-600 tracking-wider mr-1 shrink-0">
                 Top Brands:
               </span>
-              {['all', 'Crown Electric', 'Yadea', 'Metro E&V', 'Jinpeng', 'Evee', 'MS Jaguar'].map((brand) => (
+              {['all', 'Crown Electric', 'YADEA', 'Metro EV', 'REVOO', 'VLEKTRA', 'Jinpeng', 'Evee', 'MS Jaguar'].map((brand) => (
                 <button
                   key={brand}
                   onClick={() => setBrandFilter(brand)}
@@ -922,7 +923,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
               const unitsPerKm = unitsToFull / Math.max(1, realRange);
               const evMonthlyCost = monthlyKm * unitsPerKm * elecRate;
               const monthlySavings = Math.max(0, petrolMonthlyCost - evMonthlyCost);
-              const breakevenMonths = monthlySavings > 0 ? Math.ceil((ev.price || 250000) / monthlySavings) : 999;
+              const breakevenMonths = ev.price && monthlySavings > 0 ? Math.ceil(ev.price / monthlySavings) : null;
 
               // Color badge by chemistry
               const isLFP = ev.batteryType.toLowerCase().includes('lfp') || ev.chemistry === 'lfp';
@@ -1028,19 +1029,21 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                       </div>
                       <div className="text-right">
                         <span className="text-[9px] font-bold text-emerald-600 block">Breakeven</span>
-                        <span className="text-xs font-extrabold text-emerald-800">{breakevenMonths} Months</span>
+                        <span className="text-xs font-extrabold text-emerald-800">
+                          {breakevenMonths !== null ? `${breakevenMonths} Months` : 'On Request'}
+                        </span>
                       </div>
                     </div>
                   </div>
 
                   {/* Actions Bar */}
-                  <div className="pt-2 border-t border-slate-100 grid grid-cols-2 gap-2">
+                  <div className="pt-2 border-t border-slate-100 grid grid-cols-3 gap-1.5">
                     <button
                       onClick={() => {
                         if (onSelectModelForTool) onSelectModelForTool(ev.id, 'range');
                         else onNavigate('range');
                       }}
-                      className="w-full py-2 px-2 rounded-xl bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 text-xs font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                      className="w-full py-2 px-1.5 rounded-xl bg-blue-50 hover:bg-blue-600 hover:text-white text-blue-700 text-[11px] font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Gauge className="w-3.5 h-3.5" />
                       <span>Simulate</span>
@@ -1048,13 +1051,24 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
 
                     <button
                       onClick={() => {
+                        if (onSelectModelForTool) onSelectModelForTool(ev.id, 'comparison');
+                        else onNavigate('comparison');
+                      }}
+                      className="w-full py-2 px-1.5 rounded-xl bg-emerald-50 hover:bg-[#16A36A] hover:text-white text-[#16A36A] text-[11px] font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                    >
+                      <ArrowLeftRight className="w-3.5 h-3.5" />
+                      <span>Compare</span>
+                    </button>
+
+                    <button
+                      onClick={() => {
                         if (onSelectModelForTool) onSelectModelForTool(ev.id, 'savings');
                         else onNavigate('savings');
                       }}
-                      className="w-full py-2 px-2 rounded-xl bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 text-xs font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
+                      className="w-full py-2 px-1.5 rounded-xl bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 text-[11px] font-bold transition-colors flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Calculator className="w-3.5 h-3.5" />
-                      <span>ROI Savings</span>
+                      <span>Savings</span>
                     </button>
                   </div>
 
@@ -1091,8 +1105,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                   const unitsPerKm = unitsToFull / Math.max(1, realRange);
                   const evMonthlyCost = monthlyKm * unitsPerKm * elecRate;
                   const savings = Math.max(0, petrolMonthlyCost - evMonthlyCost);
-                  const price = ev.price || 250000;
-                  const breakevenMonths = savings > 0 ? Math.ceil(price / savings) : 999;
+                  const breakevenMonths = ev.price && savings > 0 ? Math.ceil(ev.price / savings) : null;
 
                   return (
                     <tr key={ev.id} className="hover:bg-blue-50/40 transition-colors">
@@ -1112,7 +1125,9 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                       <td className="p-3.5 font-black text-emerald-600">
                         Rs {Math.round(savings).toLocaleString('en-PK')}
                       </td>
-                      <td className="p-3.5 font-bold text-amber-700">{breakevenMonths} Mo</td>
+                      <td className="p-3.5 font-bold text-amber-700">
+                        {breakevenMonths !== null ? `${breakevenMonths} Mo` : '—'}
+                      </td>
                       <td className="p-3.5 text-right">
                         <div className="flex items-center justify-end gap-1.5">
                           <button
@@ -1124,6 +1139,16 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                             title="Simulate Range"
                           >
                             Range
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (onSelectModelForTool) onSelectModelForTool(ev.id, 'comparison');
+                              else onNavigate('comparison');
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200 text-[10px] font-bold hover:bg-[#071B2B] hover:text-white transition-colors cursor-pointer"
+                            title="Compare Side-by-Side"
+                          >
+                            Compare
                           </button>
                           <button
                             onClick={() => {

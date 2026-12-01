@@ -552,16 +552,19 @@ If you did not request this reset, ignore this email — your Admin Passcode has
       const userText = message.trim();
       const client = getGeminiClient();
 
+      const activeFleet = liveCatalog.length > 0 ? liveCatalog : EV_MODELS;
+      const activeBrandCount = new Set(activeFleet.map(m => m.brand).filter(Boolean)).size;
+
       // Dynamic dataset summary for full catalog grounding
-      const modelSummaryText = EV_MODELS.map(m => 
+      const modelSummaryText = activeFleet.map(m => 
         `- ${m.brand} ${m.model} ${m.variant ? `(${m.variant})` : ''}: Price PKR ${m.price ? m.price.toLocaleString('en-PK') : 'N/A'}, Battery: ${m.batteryLabel} (${m.batteryWh}Wh, ${m.chemistry.toUpperCase()}), Motor: ${m.motor}, Range: ${m.rangeMin}-${m.rangeMax} km, Top Speed: ${m.topSpeed}, Charge Time: ${m.chargeTime}`
-      ).slice(0, 80).join('\n');
+      ).slice(0, 100).join('\n');
 
       // System instructions providing rich Pakistani EV ecosystem grounding
       const systemInstruction = `You are "PakEV Assistant", the official smart AI consultant on goinfoEV - Pakistan's premier Electric Vehicle analytics & advisory platform.
 You assist Pakistani consumers, daily commuters, and delivery riders (Foodpanda, Bykea, Yango, Indrive) with expert advice based on the exact live website dataset below.
 
-WEBSITE LIVE EV DATABASE (${EV_MODELS.length} Models Available):
+WEBSITE LIVE EV DATABASE (${activeFleet.length} Models across ${activeBrandCount} Brands Available):
 ${modelSummaryText}
 
 KEY ECOSYSTEM FACTS & PRICING IN PAKISTAN:
@@ -657,12 +660,14 @@ KEY ECOSYSTEM FACTS & PRICING IN PAKISTAN:
     }
   });
 
-  // Local knowledge helper for fallback (Dynamic EV_MODELS lookup)
+  // Local knowledge helper for fallback (Dynamic liveCatalog lookup)
   function generateLocalPakEVResponse(query: string): string {
     const q = query.toLowerCase().trim();
+    const activeFleet = liveCatalog.length > 0 ? liveCatalog : EV_MODELS;
+    const activeBrandCount = new Set(activeFleet.map(m => m.brand).filter(Boolean)).size;
 
-    // 1. Check for specific brand match in EV_MODELS
-    const matchedModels = EV_MODELS.filter(m => 
+    // 1. Check for specific brand match in activeFleet
+    const matchedModels = activeFleet.filter(m => 
       q.includes(m.brand.toLowerCase()) || 
       q.includes(m.model.toLowerCase()) ||
       (m.variant && q.includes(m.variant.toLowerCase()))
@@ -703,7 +708,7 @@ KEY ECOSYSTEM FACTS & PRICING IN PAKISTAN:
     }
 
     // Default response using complete website dataset context
-    return `Hello! I am the **goinfoEV AI Assistant** ⚡. I can answer any question about our website's EV dataset (${EV_MODELS.length} EV models across 27 brands in Pakistan):\n\n- 🛵 **Model specs, prices, battery types & top speeds**\n- 💰 **Monthly petrol vs EV savings comparisons**\n- ⚡ **K-Electric, LESCO & IESCO charging bill calculations**\n- 🔋 **LFP vs Graphene battery health & summer heat safety**\n- 📍 **Showroom locations in Karachi, Lahore, and Islamabad**\n\nWhat would you like to know?\n\n[ACTION:products]\n[ACTION:savings]`;
+    return `Hello! I am the **goinfoEV AI Assistant** ⚡. I can answer any question about our website's EV dataset (${activeFleet.length} EV models across ${activeBrandCount} brands in Pakistan):\n\n- 🛵 **Model specs, prices, battery types & top speeds**\n- 💰 **Monthly petrol vs EV savings comparisons**\n- ⚡ **K-Electric, LESCO & IESCO charging bill calculations**\n- 🔋 **LFP vs Graphene battery health & summer heat safety**\n- 📍 **Showroom locations in Karachi, Lahore, and Islamabad**\n\nWhat would you like to know?\n\n[ACTION:products]\n[ACTION:savings]`;
   }
 
   // Contact Form Submission API - Sends to BOTH configured emails
@@ -2922,7 +2927,7 @@ Timestamp: ${new Date().toLocaleString()}`,
     res.type("text/plain").send(robotsTxt);
   });
 
-  // SEO: Dynamic sitemap.xml covering tools, guides, 40+ blogs & 150+ EV models
+  // SEO: Dynamic sitemap.xml covering tools, guides, blogs & 200+ EV models
   app.get("/sitemap.xml", (_req, res) => {
     const origin = "https://goinfoev.orinexai.com";
     const today = new Date().toISOString().split("T")[0];

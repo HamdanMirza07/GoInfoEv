@@ -77,6 +77,20 @@ export const BatteryHealthTracker: React.FC<BatteryHealthTrackerProps> = ({ init
     setNominalV(model.voltage || 72);
   };
 
+  useEffect(() => {
+    if (availableModels.length === 0) return;
+    if (initialModelId) {
+      const found = availableModels.find(m => m.id === initialModelId);
+      if (found) {
+        handleSelectModel(found);
+        return;
+      }
+    }
+    if (!availableModels.some(m => m.id === selectedModel?.id)) {
+      handleSelectModel(availableModels[0]);
+    }
+  }, [initialModelId, availableModels]);
+
   const chemProfile = CHEM_PROFILES[chemistry];
   const calculatedWh = nominalAh * nominalV;
 

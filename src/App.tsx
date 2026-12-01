@@ -100,6 +100,7 @@ export default function App() {
   );
   const [guideRequest, setGuideRequest] = useState<{ tab: GuideTabType; nonce: number } | null>(null);
   const [blogCategoryRequest, setBlogCategoryRequest] = useState<{ category: string; nonce: number } | null>(null);
+  const [comparisonRequest, setComparisonRequest] = useState<{ modelId?: string; nonce: number } | null>(null);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState(false);
 
   useEffect(() => {
@@ -129,12 +130,18 @@ export default function App() {
 
   const handleSelectModelForTool = (modelId: string, tool: TabType) => {
     setActiveModelId(modelId);
+    if (tool === 'comparison') {
+      setComparisonRequest({ modelId, nonce: Date.now() });
+    }
     handleNavigateWithScroll(tool);
   };
 
   const handleSelectModelFromSearch = (modelId: string, tool?: TabType) => {
     setActiveModelId(modelId);
     if (tool && tool !== 'products') {
+      if (tool === 'comparison') {
+        setComparisonRequest({ modelId, nonce: Date.now() });
+      }
       handleNavigateWithScroll(tool);
     } else {
       setCatalogRequest({ modelId, nonce: Date.now() });
@@ -302,7 +309,11 @@ export default function App() {
           )}
 
           {activeTab === 'comparison' && (
-            <ProductComparison onSelectModelForTool={handleSelectModelForTool} />
+            <ProductComparison
+              onSelectModelForTool={handleSelectModelForTool}
+              initialModelId={comparisonRequest?.modelId}
+              requestNonce={comparisonRequest?.nonce}
+            />
           )}
 
           {activeTab === 'about' && (

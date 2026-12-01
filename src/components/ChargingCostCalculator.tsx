@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
 import { useCatalog } from '../context/CatalogContext';
 import { Zap, Sun, DollarSign, Calendar, Sliders, Info, ShieldAlert } from 'lucide-react';
@@ -19,6 +19,20 @@ export const ChargingCostCalculator: React.FC<ChargingCostCalculatorProps> = ({ 
     }
     return availableModels[0];
   });
+
+  useEffect(() => {
+    if (availableModels.length === 0) return;
+    if (initialModelId) {
+      const found = availableModels.find(m => m.id === initialModelId);
+      if (found) {
+        setSelectedBike(found);
+        return;
+      }
+    }
+    if (!availableModels.some(m => m.id === selectedBike?.id)) {
+      setSelectedBike(availableModels[0]);
+    }
+  }, [initialModelId, availableModels]);
 
   const [brandFilter, setBrandFilter] = useState('All companies');
   const [calcMode, setCalcMode] = useState<'distance' | 'frequency'>('distance');
