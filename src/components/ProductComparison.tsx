@@ -387,11 +387,13 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
 
         doc.setFontSize(10);
         doc.setTextColor(60, 60, 60);
+        const batWh = Number(st.model.batteryWh) || 0;
+        const batType = st.model.batteryType || st.model.batteryLabel || st.model.chemistry || 'Lithium';
         doc.text(`• Price: ${formatPKR(st.model.price)}`, 45, yPos + 40);
-        doc.text(`• Battery: ${st.model.batteryWh} Wh (${st.model.batteryType})`, 45, yPos + 55);
+        doc.text(`• Battery: ${batWh} Wh (${batType})`, 45, yPos + 55);
         doc.text(`• Real Range: ~${Math.round(st.realRange)} km`, 45, yPos + 70);
 
-        doc.text(`• Top Speed: ${st.model.topSpeed || '60 km/h'}`, 280, yPos + 40);
+        doc.text(`• Top Speed: ${st.model.topSpeed || `${st.numericSpeed} km/h`}`, 280, yPos + 40);
         doc.text(`• Charge Cost: Rs ${Math.round(st.costPerFullCharge)} (${st.unitsToFull.toFixed(2)} units)`, 280, yPos + 55);
         doc.text(`• Monthly Savings: Rs ${Math.round(st.monthlySavings).toLocaleString('en-PK')}/mo`, 280, yPos + 70);
 
@@ -413,12 +415,32 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
 
   const getShareableText = () => {
     return `⚡ GoInfoEV Electric Bike Comparison Matrix:\n` +
-      selectedModels.map(m => `• ${getFullName(m)}: ${formatPKR(m.price)} (${m.batteryWh}Wh, ~${m.rangeMin}-${m.rangeMax || m.rangeMin}km range)`).join('\n') +
+      selectedModels.map(m => `• ${getFullName(m)}: ${formatPKR(m.price)} (${Number(m.batteryWh) || 0}Wh, ~${m.rangeMin}-${m.rangeMax || m.rangeMin}km range)`).join('\n') +
       `\n\nCompare full specs live: ${window.location.href}`;
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(getShareableText());
+  const handleCopyLink = async () => {
+    const text = getShareableText();
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+      } else {
+        throw new Error('Clipboard API unavailable');
+      }
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        // ignore
+      }
+    }
     setShareCopied(true);
     setTimeout(() => setShareCopied(false), 2500);
   };
@@ -532,7 +554,7 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
 
           {/* Config Controls Strip */}
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2 text-xs">
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <label className="font-bold text-[#071B2B] flex items-center gap-1.5">
                 <Zap className="w-4 h-4 text-[#F0B429]" />
                 <span>WAPDA Tariff Rate (PKR / Unit):</span>
@@ -541,11 +563,28 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
                 <input
                   type="number"
                   min={1}
+                  max={200}
                   value={electricityRate}
                   onChange={(e) => setElectricityRate(Math.max(1, Number(e.target.value) || 1))}
                   className="w-20 p-2 bg-white border border-slate-300 rounded-xl font-black text-[#071B2B] text-center outline-none focus:border-[#16A36A] shadow-2xs"
                 />
                 <span className="text-slate-600 font-semibold text-[11px]">PKR/kWh</span>
+              </div>
+              <div className="flex items-center gap-1">
+                {[35, 45, 50, 65].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setElectricityRate(preset)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${
+                      electricityRate === preset
+                        ? 'bg-[#071B2B] text-white border-[#071B2B]'
+                        : 'bg-white text-slate-600 border-slate-200 hover:border-[#16A36A] hover:text-[#071B2B]'
+                    }`}
+                  >
+                    Rs {preset}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -914,15 +953,16 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
                     <div className="col-span-3 font-bold text-slate-600">Battery Capacity (Wh / kWh)</div>
                     <div className="col-span-9 grid gap-4 text-center" style={{ gridTemplateColumns: `repeat(${selectedModels.length}, minmax(0, 1fr))` }}>
                       {selectedModels.map((m, idx) => {
-                        const isBest = m.batteryWh === bestBattery;
+                        const batWh = Number(m.batteryWh) || 0;
+                        const isBest = bestBattery > 0 && batWh === bestBattery;
                         return (
                           <div key={`batwh-${idx}`} className={`p-2 rounded-xl border ${
                             highlightDifferences && isBest
                               ? 'bg-[#16A36A]/10 border-[#16A36A] text-[#16A36A] font-black'
                               : 'bg-slate-50 border-slate-200 text-[#071B2B] font-bold'
                           }`}>
-                            <div>{m.batteryWh} Wh</div>
-                            <div className="text-[10px] text-slate-500">({(m.batteryWh / 1000).toFixed(2)} kWh)</div>
+                            <div>{batWh} Wh</div>
+                            <div className="text-[10px] text-slate-500">({(batWh / 1000).toFixed(2)} kWh)</div>
                             {highlightDifferences && isBest && (
                               <span className="block text-[9px] font-black text-[#16A36A] mt-0.5">Largest Capacity</span>
                             )}
@@ -941,9 +981,9 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
                       {selectedModels.map((m, idx) => (
                         <div key={`chem-spec-${idx}`}>
                           <span className="px-2 py-0.5 rounded text-[10px] font-extrabold uppercase bg-[#071B2B] text-white">
-                            {m.chemistry}
+                            {m.chemistry || 'LFP'}
                           </span>
-                          <div className="text-[11px] text-slate-600 font-medium mt-1">{m.batteryType}</div>
+                          <div className="text-[11px] text-slate-600 font-medium mt-1">{m.batteryType || m.batteryLabel || 'Electric Battery'}</div>
                         </div>
                       ))}
                     </div>
@@ -1352,15 +1392,16 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
             </h3>
             <div className="space-y-3 bg-[#F5F8F6] p-5 rounded-2xl border border-slate-200/90">
               {modelStats.map((s, i) => {
-                const maxVal = Math.max(...selectedModels.map(m => m.batteryWh));
-                const pct = Math.max(10, Math.round((s.model.batteryWh / Math.max(1, maxVal)) * 100));
-                const isBest = s.model.batteryWh === bestBattery;
+                const maxVal = Math.max(1, ...selectedModels.map(m => Number(m.batteryWh) || 0));
+                const batWh = Number(s.model.batteryWh) || 0;
+                const pct = Math.max(10, Math.round((batWh / maxVal) * 100));
+                const isBest = bestBattery > 0 && batWh === bestBattery;
 
                 return (
                   <div key={`chart-bat-${i}`} className="space-y-1.5">
                     <div className="flex justify-between text-xs font-bold text-[#071B2B]">
                       <span className="truncate max-w-[200px]">{getFullName(s.model)}</span>
-                      <span className={isBest ? 'text-[#16A36A] font-black' : ''}>{s.model.batteryWh} Wh</span>
+                      <span className={isBest ? 'text-[#16A36A] font-black' : ''}>{batWh} Wh</span>
                     </div>
                     <div className="w-full bg-slate-200/80 h-2.5 rounded-full overflow-hidden">
                       <div 

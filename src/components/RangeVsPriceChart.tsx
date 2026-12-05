@@ -1,5 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import * as d3 from 'd3';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { scaleBand, scaleLinear, max } from 'd3';
 import { EVModel, formatPKR, getFullName } from '../data/evModels';
 import { BarChart2, Gauge, DollarSign, Award } from 'lucide-react';
 
@@ -23,7 +23,7 @@ interface RangeVsPriceChartProps {
 }
 
 function formatCompactPKR(price: number): string {
-  if (!price || price <= 0) return 'N/A';
+  if (!Number.isFinite(price) || price <= 0) return 'N/A';
   if (price >= 100000) {
     return `Rs ${(price / 100000).toFixed(2).replace(/\.00$/, '')}L`;
   }
@@ -32,33 +32,36 @@ function formatCompactPKR(price: number): string {
 
 export const RangeVsPriceChart: React.FC<RangeVsPriceChartProps> = ({ items }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const svgRef = useRef<SVGSVGElement>(null);
   const [rangeMode, setRangeMode] = useState<'real' | 'official'>('real');
   const [containerWidth, setContainerWidth] = useState<number>(760);
-  const [hoveredDatum, setHoveredDatum] = useState<RangePriceDatum | null>(null);
+  const [hoveredKey, setHoveredKey] = useState<string | null>(null);
 
   // Build unique chart data per slot
-  const chartData: RangePriceDatum[] = React.useMemo(() => {
+  const chartData: RangePriceDatum[] = useMemo(() => {
     const nameCounts = new Map<string, number>();
     items.forEach((it) => {
-      const name = `${it.model.brand} ${it.model.model}`;
+      const name = `${it.model.brand || ''} ${it.model.model || ''}`.trim() || 'EV Model';
       nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
     });
 
     return items.map((it, idx) => {
-      const baseName = `${it.model.brand} ${it.model.model}`;
+      const baseName = `${it.model.brand || ''} ${it.model.model || ''}`.trim() || `Bike #${idx + 1}`;
       const isDuplicate = (nameCounts.get(baseName) || 0) > 1;
       const shortLabel = isDuplicate ? `#${idx + 1} ${baseName}` : baseName;
-      const officialRange = it.model.rangeMax || it.model.rangeMin || it.avgRange || 0;
-      const price = typeof it.model.price === 'number' && it.model.price > 0 ? it.model.price : 0;
-      const activeRange = rangeMode === 'real' ? it.realRange : officialRange;
+      const rawOfficial = Number(it.model.rangeMax) || Number(it.model.rangeMin) || Number(it.avgRange) || 0;
+      const rawReal = Number.isFinite(it.realRange) ? it.realRange : rawOfficial * 0.9;
+      const price = typeof it.model.price === 'number' && Number.isFinite(it.model.price) && it.model.price > 0
+        ? it.model.price
+        : 0;
+      const activeRange = rangeMode === 'real' ? rawReal : rawOfficial;
+
       return {
         slotKey: `${idx}-${it.model.id}`,
         label: shortLabel,
         fullName: getFullName(it.model),
         model: it.model,
-        realRange: Math.round(it.realRange),
-        officialRange: Math.round(officialRange),
+        realRange: Math.max(0, Math.round(rawReal)),
+        officialRange: Math.max(0, Math.round(rawOfficial)),
         price,
         pricePerKmRange: activeRange > 0 && price > 0 ? Math.round(price / activeRange) : 0,
       };
@@ -66,13 +69,18 @@ export const RangeVsPriceChart: React.FC<RangeVsPriceChartProps> = ({ items }) =
   }, [items, rangeMode]);
 
   // Identify best value (lowest PKR per km of range) among priced bikes
-  const bestValueKey = React.useMemo(() => {
+  const bestValueKey = useMemo(() => {
     const valid = chartData.filter((d) => d.pricePerKmRange > 0);
     if (valid.length === 0) return null;
     return valid.reduce((best, curr) => (curr.pricePerKmRange < best.pricePerKmRange ? curr : best), valid[0]).slotKey;
   }, [chartData]);
 
-  // Track responsive container width
+  const hoveredDatum = useMemo(
+    () => (hoveredKey ? chartData.find((d) => d.slotKey === hoveredKey) || null : null),
+    [chartData, hoveredKey]
+  );
+
+  // Track responsive container width safely
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -83,6 +91,11 @@ export const RangeVsPriceChart: React.FC<RangeVsPriceChartProps> = ({ items }) =
     };
     updateWidth();
 
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', updateWidth);
+      return () => window.removeEventListener('resize', updateWidth);
+    }
+
     const observer = new ResizeObserver(() => {
       updateWidth();
     });
@@ -90,272 +103,68 @@ export const RangeVsPriceChart: React.FC<RangeVsPriceChartProps> = ({ items }) =
     return () => observer.disconnect();
   }, []);
 
-  // Render D3 Grouped Side-by-Side Bar Chart
-  useEffect(() => {
-    const svgEl = svgRef.current;
-    if (!svgEl || chartData.length === 0) return;
-
+  // Compute chart layout and pure D3 scales (no imperative selection.transition side-effects)
+  const layout = useMemo(() => {
     const isCompact = containerWidth < 540;
     const margin = {
-      top: 34,
-      right: isCompact ? 54 : 74,
-      bottom: isCompact || chartData.length > 4 ? 76 : 56,
-      left: isCompact ? 46 : 60,
+      top: 36,
+      right: isCompact ? 56 : 76,
+      bottom: isCompact || chartData.length > 4 ? 78 : 58,
+      left: isCompact ? 48 : 62,
     };
     const width = Math.max(320, containerWidth);
     const height = isCompact ? 340 : 370;
     const innerWidth = Math.max(120, width - margin.left - margin.right);
     const innerHeight = Math.max(140, height - margin.top - margin.bottom);
 
-    const svg = d3.select(svgEl);
-    svg.selectAll('*').remove();
-
-    svg
-      .attr('viewBox', `0 0 ${width} ${height}`)
-      .attr('width', width)
-      .attr('height', height)
-      .attr('role', 'img')
-      .attr('aria-label', 'Side-by-side bar chart comparing Range vs. Price for selected EV bikes');
-
-    const root = svg
-      .append('g')
-      .attr('transform', `translate(${margin.left},${margin.top})`);
-
-    // Scales
-    const x0 = d3
-      .scaleBand<string>()
+    const x0 = scaleBand<string>()
       .domain(chartData.map((d) => d.slotKey))
       .range([0, innerWidth])
       .paddingInner(0.28)
       .paddingOuter(0.14);
 
-    const x1 = d3
-      .scaleBand<'range' | 'price'>()
+    const x1 = scaleBand<'range' | 'price'>()
       .domain(['range', 'price'])
-      .range([0, x0.bandwidth()])
+      .range([0, Math.max(8, x0.bandwidth())])
       .padding(0.14);
 
     const getRangeVal = (d: RangePriceDatum) => (rangeMode === 'real' ? d.realRange : d.officialRange);
-    const maxRangeVal = Math.max(50, d3.max(chartData, getRangeVal) || 100);
-    const maxPriceVal = Math.max(100000, d3.max(chartData, (d) => d.price) || 300000);
+    const maxRangeVal = Math.max(50, max(chartData, getRangeVal) || 100);
+    const maxPriceVal = Math.max(100000, max(chartData, (d) => d.price) || 300000);
 
-    const yRange = d3
-      .scaleLinear()
+    const yRange = scaleLinear()
       .domain([0, maxRangeVal * 1.18])
       .nice()
       .range([innerHeight, 0]);
 
-    const yPrice = d3
-      .scaleLinear()
+    const yPrice = scaleLinear()
       .domain([0, maxPriceVal * 1.18])
       .nice()
       .range([innerHeight, 0]);
 
-    // Horizontal Gridlines (aligned to Left Range axis)
-    const gridAxis = d3
-      .axisLeft(yRange)
-      .ticks(5)
-      .tickSize(-innerWidth)
-      .tickFormat(() => '');
-
-    root
-      .append('g')
-      .attr('class', 'grid-lines')
-      .call(gridAxis)
-      .call((g) => g.select('.domain').remove())
-      .call((g) =>
-        g
-          .selectAll('.tick line')
-          .attr('stroke', '#E2E8F0')
-          .attr('stroke-dasharray', '3,4')
-      );
-
-    // Left Y-Axis: Range (km)
-    const leftAxis = root
-      .append('g')
-      .call(
-        d3
-          .axisLeft(yRange)
-          .ticks(5)
-          .tickFormat((d) => `${Number(d)} km`)
-      );
-
-    leftAxis.select('.domain').attr('stroke', '#CBD5E1');
-    leftAxis.selectAll('.tick line').attr('stroke', '#CBD5E1');
-    leftAxis
-      .selectAll('.tick text')
-      .attr('fill', '#16A36A')
-      .attr('font-size', isCompact ? '10px' : '11px')
-      .attr('font-weight', '700');
-
-    // Left Y-Axis Title
-    root
-      .append('text')
-      .attr('x', -margin.left + 4)
-      .attr('y', -14)
-      .attr('fill', '#16A36A')
-      .attr('font-size', '11px')
-      .attr('font-weight', '800')
-      .text(rangeMode === 'real' ? 'Range (km, real-world)' : 'Range (km, official)');
-
-    // Right Y-Axis: Price (PKR)
-    const rightAxis = root
-      .append('g')
-      .attr('transform', `translate(${innerWidth},0)`)
-      .call(
-        d3
-          .axisRight(yPrice)
-          .ticks(5)
-          .tickFormat((d) => formatCompactPKR(Number(d)))
-      );
-
-    rightAxis.select('.domain').attr('stroke', '#CBD5E1');
-    rightAxis.selectAll('.tick line').attr('stroke', '#CBD5E1');
-    rightAxis
-      .selectAll('.tick text')
-      .attr('fill', '#071B2B')
-      .attr('font-size', isCompact ? '10px' : '11px')
-      .attr('font-weight', '700');
-
-    // Right Y-Axis Title
-    root
-      .append('text')
-      .attr('x', innerWidth + margin.right - 4)
-      .attr('y', -14)
-      .attr('text-anchor', 'end')
-      .attr('fill', '#071B2B')
-      .attr('font-size', '11px')
-      .attr('font-weight', '800')
-      .text('Price (PKR)');
-
-    // X-Axis (Selected EV Models)
-    const labelBySlot = new Map(chartData.map((d) => [d.slotKey, d.label]));
-    const xAxis = root
-      .append('g')
-      .attr('transform', `translate(0,${innerHeight})`)
-      .call(
-        d3
-          .axisBottom(x0)
-          .tickFormat((key) => {
-            const raw = labelBySlot.get(key) || '';
-            const maxChars = isCompact ? 13 : chartData.length > 4 ? 15 : 22;
-            return raw.length > maxChars ? `${raw.slice(0, maxChars - 1)}…` : raw;
-          })
-      );
-
-    xAxis.select('.domain').attr('stroke', '#CBD5E1');
-    xAxis.selectAll('.tick line').remove();
-
+    const rangeTicks = yRange.ticks(5);
+    const priceTicks = yPrice.ticks(5);
     const rotateLabels = isCompact || chartData.length > 3;
-    xAxis
-      .selectAll('.tick text')
-      .attr('fill', '#071B2B')
-      .attr('font-size', isCompact ? '10px' : '11px')
-      .attr('font-weight', '700')
-      .attr('transform', rotateLabels ? 'rotate(-20)' : null)
-      .style('text-anchor', rotateLabels ? 'end' : 'middle')
-      .attr('dx', rotateLabels ? '-0.4em' : '0')
-      .attr('dy', rotateLabels ? '0.45em' : '0.85em');
 
-    // Grouped Bars per Bike
-    const groups = root
-      .selectAll<SVGGElement, RangePriceDatum>('.bike-group')
-      .data(chartData, (d) => d.slotKey)
-      .join('g')
-      .attr('class', 'bike-group')
-      .attr('transform', (d) => `translate(${x0(d.slotKey) || 0},0)`)
-      .style('cursor', 'pointer')
-      .on('mouseenter', function (_event, d) {
-        d3.select(this).select('.group-highlight').transition().duration(150).attr('opacity', 1);
-        setHoveredDatum(d);
-      })
-      .on('mouseleave', function () {
-        d3.select(this).select('.group-highlight').transition().duration(150).attr('opacity', 0);
-        setHoveredDatum(null);
-      });
-
-    // Subtle hover backdrop
-    groups
-      .append('rect')
-      .attr('class', 'group-highlight')
-      .attr('x', -6)
-      .attr('y', 0)
-      .attr('width', x0.bandwidth() + 12)
-      .attr('height', innerHeight)
-      .attr('rx', 10)
-      .attr('fill', '#16A36A')
-      .attr('fill-opacity', 0.06)
-      .attr('opacity', 0);
-
-    // Bar 1: Range (Emerald #16A36A)
-    const rangeBars = groups
-      .append('rect')
-      .attr('class', 'bar-range')
-      .attr('x', x1('range') || 0)
-      .attr('width', x1.bandwidth())
-      .attr('rx', 6)
-      .attr('fill', '#16A36A')
-      .attr('y', innerHeight)
-      .attr('height', 0);
-
-    rangeBars
-      .transition()
-      .duration(480)
-      .ease(d3.easeCubicOut)
-      .attr('y', (d) => yRange(getRangeVal(d)))
-      .attr('height', (d) => Math.max(0, innerHeight - yRange(getRangeVal(d))));
-
-    // Bar 2: Price (Navy #071B2B)
-    const priceBars = groups
-      .append('rect')
-      .attr('class', 'bar-price')
-      .attr('x', x1('price') || 0)
-      .attr('width', x1.bandwidth())
-      .attr('rx', 6)
-      .attr('fill', '#071B2B')
-      .attr('y', innerHeight)
-      .attr('height', 0);
-
-    priceBars
-      .transition()
-      .duration(480)
-      .delay(60)
-      .ease(d3.easeCubicOut)
-      .attr('y', (d) => (d.price > 0 ? yPrice(d.price) : innerHeight))
-      .attr('height', (d) => (d.price > 0 ? Math.max(0, innerHeight - yPrice(d.price)) : 0));
-
-    // Value Labels above Range Bar
-    groups
-      .append('text')
-      .attr('x', (x1('range') || 0) + x1.bandwidth() / 2)
-      .attr('y', (d) => yRange(getRangeVal(d)) - 6)
-      .attr('text-anchor', 'middle')
-      .attr('fill', '#15803D')
-      .attr('font-size', isCompact ? '9.5px' : '11px')
-      .attr('font-weight', '800')
-      .attr('opacity', 0)
-      .text((d) => `${getRangeVal(d)}km`)
-      .transition()
-      .delay(260)
-      .duration(220)
-      .attr('opacity', 1);
-
-    // Value Labels above Price Bar
-    groups
-      .append('text')
-      .attr('x', (x1('price') || 0) + x1.bandwidth() / 2)
-      .attr('y', (d) => (d.price > 0 ? yPrice(d.price) - 6 : innerHeight - 6))
-      .attr('text-anchor', 'middle')
-      .attr('fill', '#071B2B')
-      .attr('font-size', isCompact ? '9.5px' : '11px')
-      .attr('font-weight', '800')
-      .attr('opacity', 0)
-      .text((d) => formatCompactPKR(d.price))
-      .transition()
-      .delay(300)
-      .duration(220)
-      .attr('opacity', 1);
+    return {
+      isCompact,
+      margin,
+      width,
+      height,
+      innerWidth,
+      innerHeight,
+      x0,
+      x1,
+      yRange,
+      yPrice,
+      rangeTicks,
+      priceTicks,
+      rotateLabels,
+      getRangeVal,
+    };
   }, [chartData, containerWidth, rangeMode]);
+
+  const bestValueItem = bestValueKey ? chartData.find((d) => d.slotKey === bestValueKey) : null;
 
   return (
     <div className="bg-[#F5F8F6] border border-slate-200/90 rounded-2xl p-4 sm:p-6 space-y-4">
@@ -367,7 +176,7 @@ export const RangeVsPriceChart: React.FC<RangeVsPriceChartProps> = ({ items }) =
             <span>Range vs. Price Side-by-Side Comparison</span>
           </h3>
           <p className="text-[11px] text-slate-600 mt-0.5">
-            Dual-axis grouped bar chart comparing riding range (left axis) against retail price (right axis). Hover any bike to inspect value per km.
+            Dual-axis grouped bar chart comparing riding range (left axis) against retail price (right axis). Hover or tap any bike to inspect value per km.
           </p>
         </div>
 
@@ -412,21 +221,223 @@ export const RangeVsPriceChart: React.FC<RangeVsPriceChartProps> = ({ items }) =
           </div>
         </div>
 
-        {bestValueKey && (
+        {bestValueItem && (
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-extrabold">
             <Award className="w-3.5 h-3.5 text-[#16A36A]" />
             <span>
-              Best Range/PKR:{' '}
-              {chartData.find((d) => d.slotKey === bestValueKey)?.label} (
-              Rs {chartData.find((d) => d.slotKey === bestValueKey)?.pricePerKmRange.toLocaleString('en-PK')}/km)
+              Best Range/PKR: {bestValueItem.label} (Rs {bestValueItem.pricePerKmRange.toLocaleString('en-PK')}/km)
             </span>
           </div>
         )}
       </div>
 
-      {/* D3 SVG Canvas */}
+      {/* Declarative Responsive SVG Chart */}
       <div ref={containerRef} className="w-full bg-white border border-slate-200/80 rounded-2xl p-2 sm:p-4 overflow-hidden">
-        <svg ref={svgRef} className="w-full h-auto block select-none" />
+        {chartData.length > 0 && (
+          <svg
+            viewBox={`0 0 ${layout.width} ${layout.height}`}
+            width={layout.width}
+            height={layout.height}
+            role="img"
+            aria-label="Side-by-side bar chart comparing Range vs. Price for selected EV bikes"
+            className="w-full h-auto block select-none"
+          >
+            <g transform={`translate(${layout.margin.left},${layout.margin.top})`}>
+              {/* Horizontal Gridlines */}
+              {layout.rangeTicks.map((tick) => {
+                const y = layout.yRange(tick);
+                return (
+                  <line
+                    key={`grid-${tick}`}
+                    x1={0}
+                    x2={layout.innerWidth}
+                    y1={y}
+                    y2={y}
+                    stroke="#E2E8F0"
+                    strokeDasharray="3,4"
+                  />
+                );
+              })}
+
+              {/* Left Y-Axis: Range (km) */}
+              <line x1={0} x2={0} y1={0} y2={layout.innerHeight} stroke="#CBD5E1" />
+              {layout.rangeTicks.map((tick) => {
+                const y = layout.yRange(tick);
+                return (
+                  <g key={`left-tick-${tick}`} transform={`translate(0,${y})`}>
+                    <line x1={-5} x2={0} y1={0} y2={0} stroke="#CBD5E1" />
+                    <text
+                      x={-8}
+                      y={0}
+                      dy="0.32em"
+                      textAnchor="end"
+                      fill="#16A36A"
+                      fontSize={layout.isCompact ? '10px' : '11px'}
+                      fontWeight="700"
+                    >
+                      {`${Number(tick)} km`}
+                    </text>
+                  </g>
+                );
+              })}
+              <text
+                x={-layout.margin.left + 4}
+                y={-14}
+                fill="#16A36A"
+                fontSize="11px"
+                fontWeight="800"
+              >
+                {rangeMode === 'real' ? 'Range (km, real-world)' : 'Range (km, official)'}
+              </text>
+
+              {/* Right Y-Axis: Price (PKR) */}
+              <line x1={layout.innerWidth} x2={layout.innerWidth} y1={0} y2={layout.innerHeight} stroke="#CBD5E1" />
+              {layout.priceTicks.map((tick) => {
+                const y = layout.yPrice(tick);
+                return (
+                  <g key={`right-tick-${tick}`} transform={`translate(${layout.innerWidth},${y})`}>
+                    <line x1={0} x2={5} y1={0} y2={0} stroke="#CBD5E1" />
+                    <text
+                      x={8}
+                      y={0}
+                      dy="0.32em"
+                      textAnchor="start"
+                      fill="#071B2B"
+                      fontSize={layout.isCompact ? '10px' : '11px'}
+                      fontWeight="700"
+                    >
+                      {formatCompactPKR(Number(tick))}
+                    </text>
+                  </g>
+                );
+              })}
+              <text
+                x={layout.innerWidth + layout.margin.right - 4}
+                y={-14}
+                textAnchor="end"
+                fill="#071B2B"
+                fontSize="11px"
+                fontWeight="800"
+              >
+                Price (PKR)
+              </text>
+
+              {/* X-Axis */}
+              <line x1={0} x2={layout.innerWidth} y1={layout.innerHeight} y2={layout.innerHeight} stroke="#CBD5E1" />
+              {chartData.map((d) => {
+                const bandX = layout.x0(d.slotKey) || 0;
+                const centerX = bandX + layout.x0.bandwidth() / 2;
+                const maxChars = layout.isCompact ? 13 : chartData.length > 4 ? 15 : 22;
+                const displayLabel = d.label.length > maxChars ? `${d.label.slice(0, maxChars - 1)}…` : d.label;
+
+                return (
+                  <text
+                    key={`x-label-${d.slotKey}`}
+                    x={centerX}
+                    y={layout.innerHeight + (layout.rotateLabels ? 14 : 18)}
+                    fill="#071B2B"
+                    fontSize={layout.isCompact ? '10px' : '11px'}
+                    fontWeight="700"
+                    textAnchor={layout.rotateLabels ? 'end' : 'middle'}
+                    transform={
+                      layout.rotateLabels
+                        ? `rotate(-20 ${centerX} ${layout.innerHeight + 14})`
+                        : undefined
+                    }
+                  >
+                    {displayLabel}
+                  </text>
+                );
+              })}
+
+              {/* Grouped Bars per Bike */}
+              {chartData.map((d) => {
+                const groupX = layout.x0(d.slotKey) || 0;
+                const rangeVal = layout.getRangeVal(d);
+                const rangeY = layout.yRange(rangeVal);
+                const rangeH = Math.max(0, layout.innerHeight - rangeY);
+
+                const priceY = d.price > 0 ? layout.yPrice(d.price) : layout.innerHeight;
+                const priceH = d.price > 0 ? Math.max(0, layout.innerHeight - priceY) : 0;
+
+                const rangeBarX = layout.x1('range') || 0;
+                const priceBarX = layout.x1('price') || 0;
+                const barWidth = Math.max(4, layout.x1.bandwidth());
+                const isHovered = hoveredKey === d.slotKey;
+
+                return (
+                  <g
+                    key={d.slotKey}
+                    transform={`translate(${groupX},0)`}
+                    className="cursor-pointer"
+                    onMouseEnter={() => setHoveredKey(d.slotKey)}
+                    onMouseLeave={() => setHoveredKey((prev) => (prev === d.slotKey ? null : prev))}
+                    onClick={() => setHoveredKey((prev) => (prev === d.slotKey ? null : d.slotKey))}
+                  >
+                    {/* Hover backdrop */}
+                    <rect
+                      x={-6}
+                      y={0}
+                      width={layout.x0.bandwidth() + 12}
+                      height={layout.innerHeight}
+                      rx={10}
+                      fill="#16A36A"
+                      fillOpacity={0.08}
+                      opacity={isHovered ? 1 : 0}
+                      className="transition-opacity duration-150"
+                    />
+
+                    {/* Bar 1: Range (Emerald #16A36A) */}
+                    <rect
+                      x={rangeBarX}
+                      y={rangeY}
+                      width={barWidth}
+                      height={rangeH}
+                      rx={6}
+                      fill="#16A36A"
+                      className="transition-all duration-300 ease-out"
+                    />
+
+                    {/* Bar 2: Price (Navy #071B2B) */}
+                    <rect
+                      x={priceBarX}
+                      y={priceY}
+                      width={barWidth}
+                      height={priceH}
+                      rx={6}
+                      fill="#071B2B"
+                      className="transition-all duration-300 ease-out"
+                    />
+
+                    {/* Value Label above Range Bar */}
+                    <text
+                      x={rangeBarX + barWidth / 2}
+                      y={Math.max(10, rangeY - 6)}
+                      textAnchor="middle"
+                      fill="#15803D"
+                      fontSize={layout.isCompact ? '9.5px' : '11px'}
+                      fontWeight="800"
+                    >
+                      {`${rangeVal}km`}
+                    </text>
+
+                    {/* Value Label above Price Bar */}
+                    <text
+                      x={priceBarX + barWidth / 2}
+                      y={d.price > 0 ? Math.max(10, priceY - 6) : layout.innerHeight - 6}
+                      textAnchor="middle"
+                      fill="#071B2B"
+                      fontSize={layout.isCompact ? '9.5px' : '11px'}
+                      fontWeight="800"
+                    >
+                      {formatCompactPKR(d.price)}
+                    </text>
+                  </g>
+                );
+              })}
+            </g>
+          </svg>
+        )}
       </div>
 
       {/* Interactive Inspector Strip */}
@@ -453,7 +464,7 @@ export const RangeVsPriceChart: React.FC<RangeVsPriceChartProps> = ({ items }) =
           </>
         ) : (
           <span className="text-[11px] text-slate-500 font-medium">
-            Hover over any bike&apos;s bar pair above to inspect exact range, retail price, and price-per-km value ratio.
+            Hover or tap any bike&apos;s bar pair above to inspect exact range, retail price, and price-per-km value ratio.
           </span>
         )}
       </div>

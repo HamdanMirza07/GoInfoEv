@@ -310,11 +310,13 @@ export default function App() {
 
           {activeTab === 'comparison' && (
             <ErrorBoundary fallbackTitle="EV Comparison Tool Error">
-              <ProductComparison
-                onSelectModelForTool={handleSelectModelForTool}
-                initialModelId={comparisonRequest?.modelId}
-                requestNonce={comparisonRequest?.nonce}
-              />
+              <CalculatorGuard toolName="EV Side-by-Side Comparison Matrix">
+                <ProductComparison
+                  onSelectModelForTool={handleSelectModelForTool}
+                  initialModelId={comparisonRequest?.modelId}
+                  requestNonce={comparisonRequest?.nonce}
+                />
+              </CalculatorGuard>
             </ErrorBoundary>
           )}
 
