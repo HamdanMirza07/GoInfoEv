@@ -5,6 +5,13 @@ import path from 'path';
 import { EV_MODELS, EVModel } from '../src/data/evModels';
 import { ALL_BLOG_POSTS } from '../src/data/allBlogPosts';
 import { extractBlogsFromZipData } from '../src/utils/blogParsers';
+import { CANONICAL_ORIGIN, resolveSeoForPath } from '../src/seo/seoConfig';
+import {
+  generateRobotsTxt,
+  generateSitemapXml,
+  injectSeoIntoHtml,
+  renderSsrRootContent,
+} from '../src/seo/ssrHtml';
 import {
   ADMIN_COOKIE_NAME,
   extractAuthToken,
@@ -537,7 +544,62 @@ function parseMultipartZip(req: any, res: any): Promise<Express.Multer.File | nu
   });
 }
 
+function getMergedVercelBlogs(): any[] {
+  const blogsState = readBlogsFromDisk();
+  const deletedSet = new Set(blogsState.deletedIds || []);
+  const customMap = new Map<string, any>();
+  for (const b of blogsState.customBlogs || []) {
+    if (b && b.id && !deletedSet.has(b.id)) {
+      customMap.set(b.id, b);
+    }
+  }
+  const baseFiltered = ALL_BLOG_POSTS.filter((b) => !deletedSet.has(b.id) && !customMap.has(b.id));
+  return [...Array.from(customMap.values()), ...baseFiltered];
+}
+
 export default async function handler(req: any, res: any) {
+  const rawUrl = String(req.url || '');
+  const rawQuery = rawUrl.includes('?') ? rawUrl.split('?')[1] : '';
+  const queryParams = new URLSearchParams(rawQuery);
+  const ssrPathParam = req.query?.__ssrPath ?? queryParams.get('__ssrPath');
+  const routeParam = req.query?.__route ?? queryParams.get('__route');
+  const urlPath = rawUrl.split('?')[0].replace(/\/+$/, '') || '/';
+
+  if (routeParam === 'robots.txt' || urlPath === '/robots.txt') {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.status(200).send(generateRobotsTxt(CANONICAL_ORIGIN));
+  }
+
+  if (routeParam === 'sitemap.xml' || urlPath === '/sitemap.xml') {
+    const catalogState = readCatalogFromDisk();
+    const xml = generateSitemapXml(catalogState.models, getMergedVercelBlogs(), CANONICAL_ORIGIN);
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    return res.status(200).send(xml);
+  }
+
+  if (typeof ssrPathParam === 'string' && req.method === 'GET') {
+    const targetPath = ('/' + ssrPathParam.replace(/^\/+/, '')).replace(/\/+$/, '') || '/';
+    const catalogState = readCatalogFromDisk();
+    const mergedBlogs = getMergedVercelBlogs();
+    const distHtmlPath = path.join(process.cwd(), 'dist', 'index.html');
+    const rootHtmlPath = path.join(process.cwd(), 'index.html');
+    const htmlSource = fs.existsSync(distHtmlPath)
+      ? fs.readFileSync(distHtmlPath, 'utf-8')
+      : fs.existsSync(rootHtmlPath)
+      ? fs.readFileSync(rootHtmlPath, 'utf-8')
+      : '<!doctype html><html lang="en"><head><title>GoInfoEV</title><meta name="description" content="" /><meta name="keywords" content="" /><meta name="robots" content="index, follow" /><link rel="canonical" href="https://goinfoev.orinexai.com/" /><meta property="og:type" content="website" /><meta property="og:title" content="" /><meta property="og:description" content="" /><meta property="og:url" content="" /><meta property="og:image" content="" /><meta name="twitter:title" content="" /><meta name="twitter:description" content="" /><meta name="twitter:image" content="" /></head><body><div id="root"></div></body></html>';
+
+    const cleanParams = new URLSearchParams(rawQuery);
+    cleanParams.delete('__ssrPath');
+    const searchStr = cleanParams.toString();
+    const resolvedSeo = resolveSeoForPath(targetPath, searchStr, CANONICAL_ORIGIN, catalogState.models, mergedBlogs);
+    const ssrBodyHtml = renderSsrRootContent(targetPath, searchStr, resolvedSeo, catalogState.models, mergedBlogs);
+    const outHtml = injectSeoIntoHtml(htmlSource, resolvedSeo, ssrBodyHtml);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    return res.status(200).send(outHtml);
+  }
+
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
@@ -545,7 +607,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ ok: true });
   }
 
-  const url = String(req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
+  const url = urlPath;
   const origin = getOrigin(req);
   const contentType = String(req.headers?.['content-type'] || '').toLowerCase();
   const isMultipart = contentType.includes('multipart/form-data');

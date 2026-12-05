@@ -33,6 +33,7 @@ interface ParsedRouteState {
   modelId?: string;
   articleId?: string;
   searchQuery?: string;
+  catalogBase?: '/ev' | '/products';
 }
 
 function parseRouteFromWindow(): ParsedRouteState {
@@ -55,8 +56,11 @@ function parseRouteFromWindow(): ParsedRouteState {
     'admin', 'user-dashboard'
   ];
 
-  if (firstSegment === 'ev' && secondSegment) {
-    return { tab: 'products', modelId: secondSegment };
+  if (firstSegment === 'ev') {
+    if (secondSegment) {
+      return { tab: 'products', modelId: secondSegment, catalogBase: '/ev' };
+    }
+    return { tab: 'products', searchQuery: paramQuery, catalogBase: '/ev' };
   }
   if (firstSegment === 'blogs' && secondSegment) {
     return { tab: 'blogs', articleId: secondSegment };
@@ -70,6 +74,7 @@ function parseRouteFromWindow(): ParsedRouteState {
       modelId: firstSegment === 'products' ? paramModel : undefined,
       articleId: firstSegment === 'blogs' ? paramArticle : undefined,
       searchQuery: firstSegment === 'products' ? paramQuery : undefined,
+      catalogBase: firstSegment === 'products' ? '/products' : undefined,
     };
   }
   if (validTabs.includes(hash as TabType)) return { tab: hash as TabType };
@@ -80,6 +85,7 @@ function parseRouteFromWindow(): ParsedRouteState {
 export default function App() {
   const initialRoute = parseRouteFromWindow();
   const [activeTab, setActiveTab] = useState<TabType>(initialRoute.tab);
+  const [catalogBasePath, setCatalogBasePath] = useState<'/ev' | '/products'>(initialRoute.catalogBase || '/products');
   const [activeModelId, setActiveModelId] = useState<string>(initialRoute.modelId || 'crown-electric-flash-electric-bike');
   const [activeArticleId, setActiveArticleId] = useState<string | null>(initialRoute.articleId || null);
   const [activeSeoModel, setActiveSeoModel] = useState<EVModel | null>(null);
@@ -110,17 +116,24 @@ export default function App() {
   }, []);
 
   // Sync tab changes with browser URL
-  const handleNavigateWithScroll = (tab: TabType) => {
+  const handleNavigateWithScroll = (tab: TabType, explicitCatalogPath?: '/ev' | '/products') => {
     setActiveTab(tab);
     if (tab !== 'products') {
       setActiveSeoModel(null);
+    } else if (explicitCatalogPath) {
+      setCatalogBasePath(explicitCatalogPath);
     }
     if (tab !== 'blogs') {
       setActiveArticleId(null);
       setActiveSeoArticle(null);
     }
     if (typeof window !== 'undefined') {
-      const targetUrl = tab === 'home' ? '/' : `/${tab}`;
+      const targetUrl =
+        tab === 'home'
+          ? '/'
+          : tab === 'products' && explicitCatalogPath
+          ? explicitCatalogPath
+          : `/${tab}`;
       if (window.location.pathname !== targetUrl) {
         window.history.pushState({ tab }, '', targetUrl);
       }
@@ -182,6 +195,9 @@ export default function App() {
       const parsed = parseRouteFromWindow();
       setActiveTab(parsed.tab);
       if (parsed.tab === 'products') {
+        if (parsed.catalogBase) {
+          setCatalogBasePath(parsed.catalogBase);
+        }
         if (parsed.modelId || parsed.searchQuery) {
           setCatalogRequest({
             modelId: parsed.modelId,
@@ -220,6 +236,7 @@ export default function App() {
           activeTab={activeTab}
           activeModel={activeSeoModel}
           activeArticle={activeSeoArticle}
+          catalogBasePath={catalogBasePath}
         />
         {mapsQuotaExceeded && (
           <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
@@ -254,6 +271,7 @@ export default function App() {
             <HomeOverview
               onNavigate={handleNavigateWithScroll}
               onSelectModelForTool={handleSelectModelForTool}
+              onOpenModel={(modelId) => handleSelectModelFromSearch(modelId)}
             />
           )}
 
@@ -264,6 +282,7 @@ export default function App() {
           {activeTab === 'products' && (
             <ProductsCatalog
               onSelectModelForTool={handleSelectModelForTool}
+              onNavigateToEv={() => handleNavigateWithScroll('products', '/ev')}
               initialModelId={catalogRequest?.modelId}
               initialSearchQuery={catalogRequest?.searchQuery}
               initialFilters={catalogRequest?.filters}
