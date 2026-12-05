@@ -2,1429 +2,1309 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://goinfoev.orinexai.com/</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
     <loc>https://goinfoev.orinexai.com/products</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/comparison</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/savings</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/range</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/charging</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/solar</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/battery</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/rider</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/charging-stations</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/blogs</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/content</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/about</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/contact</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-spark-lithium</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-spark-lithium</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-champion-standard</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-champion-std</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-champion-pro</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-champion-pro</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-rizz</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-rizz</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-fairy</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-fairy-lithium</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-firefly</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-firefly-tough-guard</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-knight-rider</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-knight-rider</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-ezee</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-ezee</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-rick-e-mini</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-rick-e-mini</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-x200</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-x200-lithium-pro</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-raftaar-pro</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-raftaar-pro</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-roshni</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-roshni</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-flash-electric-bike</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-flash</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-ezee-xl</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-ezee-xl</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-victory</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-victory</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-markhor</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-markhor</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-mini-scooty</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-mini-scooty</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-roshni-x</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-roshni-x</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-magic</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-magic</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-cherry</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-cherry</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/crown-electric-raftaar</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/crown-raftaar</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/elfa-electric-elfa-ev-125</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-m3</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/elfa-electric-ev-1-scooty</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-ruibin-s</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-s1-3w</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-gt30</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-s1</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-ruibin</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-lx</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-t5</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-gen-z-pro</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-m3h</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-mito</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-ruibin-l</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-gen-z</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-g5</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-s1-air</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-t5l</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-sqube</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/evee-flipper</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-rmi-300-neo</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-ninja-eco</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-foxy</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-victor</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-hawk</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-golf</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-hunter</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-ninja</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-rm-i100</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-juke-350</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-nexus</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-polo</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-rm-i500</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-rm-i700</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-rm-i900</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/hi-speed-rm-i900-plus</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-reliance</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-sprint</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-cruise</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-thunder-2-0</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-eco</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-thrill</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-swift</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-thunder</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-ride</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jinpeng-rush</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-je-125l</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-je-70l-se-bolt</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-je-70l-fury</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-je-100l-thunder</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-je-70g-wolf</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-je-100l-se-apex</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-je-100g-fox</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-neo</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-neo-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-storm-l3</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-storm-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-zeno-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-zeno</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-neo-l3</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/jolta-electric-mecha</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-metrix</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-t9-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-thrill-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-m6-empower</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-dabang</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-e8s-mountain-climber</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-t9-sport</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-x8-foldable-electric-scooter</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-premium-plus</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-wonder-bike</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-miku-super</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-super-bike</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-step-thru-electric-bike</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/metro-ev-metro-premium</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-e-125</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-e-70-supreme</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-e-70</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-miso</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-m1</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-bolt</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-miso-3-w</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-legacy</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-onyx</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-ovega</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-okg</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-omax</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-ora</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-omo</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-okt</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-omigo</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-ova</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/okla-orbit</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-a09</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-a04</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-a11-lfp</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-c35</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-c35-gt</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-y04</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-a11</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-a12-lfp</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-y06</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-a12</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-c35-young</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-c35-young-lfp</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-e52</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/revoo-b12</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-cheetah-max</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-classy-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-sharp-max-z2</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-sharp-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-classy-max</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-smart-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-smart-max</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-sharp-max-z1</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-sharp-max</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-sharp-x-pro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-sharp-super-max</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-bullet</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/united-sharp-premium-max</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/vlektra-bolt</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/vlektra-retro</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/vlektra-1969</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/vlektra-bolt-dark</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/vlektra-velocity-180</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/vlektra-v180se</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-osta</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-keeness</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-vekoo</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-ova</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-kemper</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-omee</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-epoc-h</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/ev/yadea-velax</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-trooper-01-plus</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-gt70</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-gt80</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yadea-keeness</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-gs70</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/evee-sonic</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/yadea-gs80</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/evee-nisa</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/evee-c1</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/evee-gen-z-graphene</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/evee-gen-z-lithium</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/evee-s1-graphene</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/evee-s1-lithium</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/evee-s1-pro</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/evee-s1-air-graphene</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/evee-s1-air-lithium</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-x8-scooter</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-step-thru</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-wonder-bike</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-super-bike</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-dabang-ncf</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-dabang-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-t9-sport-ncf</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-t9-sport-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-thrill-pro</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-t9-pro</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-metrix-ncf</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-metrix-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-e8s-mountain-climber</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-m6-empower-ncf</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-m6-empower-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-premium-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-premium-plus-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/metro-miku-super</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-a04</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-a09</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-a11</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-a11-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-a12</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-a12-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-y04</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-y06</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-c35-young</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-c35-young-lfp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-c35</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-c35-gt</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-b12</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/revoo-e52</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-indus</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-zippy</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-zippy-e1</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-s7</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-twister-graphene</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-twister-lithium</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-azadi</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-azadi-pro</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-galaxy</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-cruise</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-eco</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-cruise-z9</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-ora</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-orbit</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-onyx</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-okt</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-okt-econo</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-omo</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-omigo</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-okg</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-omax</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-ova</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/okla-ovega</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/vlektra-retro</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/vlektra-velocity-180</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/vlektra-velocity-180se</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/vlektra-bolt</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/vlektra-bolt-dark</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/vlektra-1969</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-je-125l</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-je-100l-se-apex</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-je-70l-se-bolt</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-je-100l-thunder</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-je-70l-fury</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-je-100g-fox</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-je-70g-wolf</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-mecha</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-zeno-pro</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-zeno</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-neo-pro</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-neo</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-storm-pro</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-storm</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jolta-sparrow</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-miso</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-bolt</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-m1</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-miso-3w</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-legacy</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-e70</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-e70-supreme</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/ms-jaguar-e125</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/zhongfa-commuter</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/zhongfa-g8-standard</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/zhongfa-g8-3000</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/united-classy</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/united-smart</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/united-revolt</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/united-bullet</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/united-sharp</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/hispeed-sr-ev</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/hispeed-alpha-ev</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/hispeed-infinity-ev</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/elfa-ev-1</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/elfa-ev-125</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-ride</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-cruise</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-eco</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-reliance</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-rush</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-sprint</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-swift</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-thrill</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-thunder</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/jinpeng-thunder-2-0</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/ev/yj-future-azadi-c1</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yj-future-s7</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yj-future-twister</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yj-future-eco</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yj-future-zippy-e1</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yj-future-mini-ev</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yj-future-cruise-z1</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/ev/yj-future-cruise-z9</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/ev/yj-future-indus</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-future-zippy-e1</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-future-s7</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-future-twister</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/ev/yj-future-azadi-pro</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/yj-future-mini-ev-pro</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yj-future-cruise-z1</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-future-eco</loc>
+    <lastmod>2026-11-29</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.75</priority>
+  </url>
+  <url>
+    <loc>https://goinfoev.orinexai.com/ev/yj-future-cruise-z9</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/ev/yj-future-cruise-x7</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
     <loc>https://goinfoev.orinexai.com/ev/yj-future-azadi</loc>
-    <lastmod>2026-12-05</lastmod>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-z-tron</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yj-future-mini-ev</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-007</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/ev/yj-future-mini-ev-pro</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-cz-125</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/nepra-tariffs-2026-ev-charging-strategy</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-y108</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/delivery-rider-ev-transition-profit-breakdown</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-g1-3-w</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/buyers-guide-top-ev-bikes-pakistan-2026</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-g8-3000</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-types-explained</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-parkour</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/lithium-ion-vs-lead-acid-battery</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-z6-2000</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/lithium-ion-vs-lifepo4-battery</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zhongfa-ev-n1</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/48v-vs-60v-vs-72v-ebike-battery</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/atlas-honda-icon-e</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/10ah-vs-20ah-vs-30ah-battery</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/eveon-pronto</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-price-in-pakistan</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/eveon-pronto-plus</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-replacement-cost-in-pakistan</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/eveon-leopard-pro</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/how-long-does-ebike-battery-last</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/eveon-titan</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/how-to-increase-ebike-battery-life</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/ramza-liberty</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/how-to-properly-charge-ebike-battery</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/ramza-liberty-ultra</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-charging-time</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/ramza-linbo</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-charging-cost</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/ramza-yaari-plus</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/how-to-check-ebike-battery-health</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/luyuan-moda-1</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/common-ebike-battery-problems</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/luyuan-moda-3</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-warranty-guide</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/luyuan-moda-6</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/complete-ebike-maintenance-guide</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/luyuan-s70</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/how-to-maintain-electric-bike</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/luyuan-s90-plus</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-maintenance</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/unique-alpha</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-motor-maintenance</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/unique-ultra-plus</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-brake-maintenance</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/unique-astro-a-191</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-tyre-maintenance</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/unique-lino-mini</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-charger-problems</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/orevo-b2</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-not-charging</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/orevo-m7</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-not-turning-on</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/orevo-g5-max</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-motor-not-working</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/orevo-g9</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-range-suddenly-decreased</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/inverex-go-jesper</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-battery-draining-quickly</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/inverex-go-e-lara</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-overheating-problems</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/zyp-technologies-zum-2000</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-throttle-not-working</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/ezbike-volt</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-display-not-working</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/horwin-sk1</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-controller-problems</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/horwin-ek1</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-wiring-problems</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/horwin-cr1</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-brake-problems</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/super-star-alexa-ev</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-tyre-puncture-problems</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/super-star-ev-1000w</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/ebike-service-repair-guide-pakistan</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/ev/kinetic-ion-x</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/home-solar-net-metering-ev-charging-blueprint</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://goinfoev.orinexai.com/blogs/byd-overtakes-tesla-europe-first-time-november-2026</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/lucid-gravity-623-miles-range-record-guinness</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/europe-electric-cars-outsell-petrol-diesel-full-year</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/pso-300-ev-charging-stations-pakistan</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/revoo-c35-young-lfp-price-pakistan-269000</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/honda-alpha-electric-suv-debut-december-2026</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/byd-record-november-2026-sales-500170</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/faisalabad-e-bike-battery-swapping-station</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/yadea-gt70-pakistan-launch</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/sodium-ion-battery-electric-scooter-trials-december-2026</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/honda-alpha-electric-suv-confirmed-price-502-km-range</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/lahore-eswap-electric-scooter-rental-park-and-ride</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/tesla-cybercab-december-deliveries-29990-subscription</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/catl-wuling-battery-swap-99-seconds-million-vehicles</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/punjab-e-bike-scheme-balloting-100000-bikes-15-december</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/millat-xdao-electric-scooter-price-in-pakistan</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/emoto-electric-bikes-price-in-pakistan</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/airv-electric-bike-price-in-pakistan</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/jinpeng-junoon-price-in-pakistan</loc>
-    <lastmod>2026-12-05</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
-  </url>
-  <url>
-    <loc>https://goinfoev.orinexai.com/blogs/united-bullet-max-price-in-pakistan</loc>
-    <lastmod>2026-12-05</lastmod>
+    <loc>https://goinfoev.orinexai.com/blogs/rain-water-heatwave-ev-safety-pakistan</loc>
+    <lastmod>2026-11-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>

@@ -914,17 +914,11 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
                     </div>
                   )}
 
-                  <h3 className="font-black text-slate-900 group-hover:text-blue-600 transition-colors text-lg leading-snug">
-                    <a
-                      href={`/blogs/${encodeURIComponent(article.id)}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        openArticle(article.id);
-                      }}
-                      className="block"
-                    >
-                      {article.title}
-                    </a>
+                  <h3
+                    onClick={() => openArticle(article.id)}
+                    className="font-black text-slate-900 group-hover:text-blue-600 transition-colors cursor-pointer text-lg leading-snug"
+                  >
+                    {article.title}
                   </h3>
 
                   <p className="text-slate-600 line-clamp-3 text-xs leading-relaxed">
@@ -935,17 +929,14 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
                 <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
                   <span className="text-slate-400 text-[11px] font-medium">{article.date}</span>
 
-                  <a
-                    href={`/blogs/${encodeURIComponent(article.id)}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      openArticle(article.id);
-                    }}
+                  <button
+                    type="button"
+                    onClick={() => openArticle(article.id)}
                     className="inline-flex items-center gap-1.5 font-bold text-blue-600 group-hover:text-blue-700 cursor-pointer"
                   >
                     <span>{ui.readArticle}</span>
                     <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                  </a>
+                  </button>
                 </div>
               </article>
             ))}

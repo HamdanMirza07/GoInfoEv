@@ -1,25 +1,12 @@
 {
-  "functions": {
-    "api/[...route].ts": {
-      "includeFiles": "{dist/index.html,custom_catalog.json,custom_blogs.json}"
-    }
-  },
   "rewrites": [
     {
       "source": "/api/(.*)",
       "destination": "/api/[...route]"
     },
     {
-      "source": "/robots.txt",
-      "destination": "/api/[...route]?__route=robots.txt"
-    },
-    {
-      "source": "/sitemap.xml",
-      "destination": "/api/[...route]?__route=sitemap.xml"
-    },
-    {
-      "source": "/((?!api/|assets/|uploads/|robots\\.txt|sitemap\\.xml|og-image\\.jpg|pwa-.*|manifest\\.webmanifest|sw\\.js|workbox-.*|favicon\\.ico|apple-touch-icon\\.png|data\\.json).*)",
-      "destination": "/api/[...route]?__ssrPath=/$1"
+      "source": "/((?!api/|assets/|uploads/|robots\\.txt|sitemap\\.xml|og-image\\.jpg|pwa-.*|manifest\\.webmanifest|sw\\.js|workbox-.*).*)",
+      "destination": "/index.html"
     }
   ]
 }

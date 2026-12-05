@@ -9,16 +9,11 @@ import { createServer as createViteServer } from "vite";
 import { EV_MODELS, EVModel } from "./src/data/evModels";
 import { ALL_BLOG_POSTS } from "./src/data/allBlogPosts";
 import {
-  CANONICAL_ORIGIN,
   resolveSeoForPath,
+  STATIC_ROUTE_SEO,
+  type ResolvedSeo,
   type SeoTabKey,
 } from "./src/seo/seoConfig";
-import {
-  generateRobotsTxt,
-  generateSitemapXml,
-  injectSeoIntoHtml,
-  renderSsrRootContent,
-} from "./src/seo/ssrHtml";
 import { extractBlogsFromZipData } from "./src/utils/blogParsers";
 import {
   ADMIN_COOKIE_NAME,
@@ -75,7 +70,61 @@ function getRequestOrigin(req: express.Request): string {
   const protoHeader = (req.headers["x-forwarded-proto"] as string | undefined)?.split(",")[0]?.trim();
   const hostHeader = (req.headers["x-forwarded-host"] as string | undefined)?.split(",")[0]?.trim() || req.get("host");
   const protocol = protoHeader || req.protocol || "https";
-  return hostHeader ? `${protocol}://${hostHeader}` : "https://goinfoev.orinexai.com";
+  return hostHeader ? `${protocol}://${hostHeader}` : "https://goinfoev.com";
+}
+
+function escapeHtmlAttr(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function injectSeoIntoHtml(html: string, seo: ResolvedSeo): string {
+  const safeTitle = escapeHtmlAttr(seo.title);
+  const safeDesc = escapeHtmlAttr(seo.description);
+  const safeKeywords = escapeHtmlAttr(seo.keywords);
+  const safeRobots = escapeHtmlAttr(seo.robots);
+  const safeCanonical = escapeHtmlAttr(seo.canonicalUrl);
+  const safeOgImage = escapeHtmlAttr(seo.ogImageUrl);
+  const safeOgType = escapeHtmlAttr(seo.ogType);
+
+  let out = html
+    .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
+    .replace(/<meta\s+name="description"[^>]*>/i, `<meta name="description" content="${safeDesc}" />`)
+    .replace(/<meta\s+name="keywords"[^>]*>/i, `<meta name="keywords" content="${safeKeywords}" />`)
+    .replace(/<meta\s+name="robots"[^>]*>/i, `<meta name="robots" content="${safeRobots}" />`)
+    .replace(/<link\s+rel="canonical"[^>]*>/i, `<link rel="canonical" href="${safeCanonical}" />`)
+    .replace(/<meta\s+property="og:type"[^>]*>/i, `<meta property="og:type" content="${safeOgType}" />`)
+    .replace(/<meta\s+property="og:title"[^>]*>/i, `<meta property="og:title" content="${safeTitle}" />`)
+    .replace(/<meta\s+property="og:description"[^>]*>/i, `<meta property="og:description" content="${safeDesc}" />`)
+    .replace(/<meta\s+property="og:url"[^>]*>/i, `<meta property="og:url" content="${safeCanonical}" />`)
+    .replace(/<meta\s+property="og:image"[^>]*>/i, `<meta property="og:image" content="${safeOgImage}" />`)
+    .replace(/<meta\s+name="twitter:title"[^>]*>/i, `<meta name="twitter:title" content="${safeTitle}" />`)
+    .replace(/<meta\s+name="twitter:description"[^>]*>/i, `<meta name="twitter:description" content="${safeDesc}" />`)
+    .replace(/<meta\s+name="twitter:image"[^>]*>/i, `<meta name="twitter:image" content="${safeOgImage}" />`);
+
+  const jsonLdScripts = seo.jsonLd
+    .map((schema) => `<script type="application/ld+json" data-seo-jsonld="true">${JSON.stringify(schema)}</script>`)
+    .join("\n    ");
+
+  if (/<script[^>]*data-seo-jsonld="true"[^>]*>[\s\S]*?<\/script>/i.test(out)) {
+    out = out.replace(/<script[^>]*data-seo-jsonld="true"[^>]*>[\s\S]*?<\/script>/gi, jsonLdScripts);
+  } else {
+    out = out.replace(/<\/head>/i, `    ${jsonLdScripts}\n  </head>`);
+  }
+
+  return out;
 }
 
 // Lazy initialization of GoogleGenAI
@@ -2864,13 +2913,90 @@ Timestamp: ${new Date().toLocaleString()}`,
   });
 
   // SEO: Dynamic robots.txt
-  app.get("/robots.txt", (_req, res) => {
-    res.type("text/plain").send(generateRobotsTxt(CANONICAL_ORIGIN));
+  app.get("/robots.txt", (req, res) => {
+    const origin = getRequestOrigin(req);
+    const robotsTxt = [
+      "User-agent: *",
+      "Allow: /",
+      "Disallow: /admin",
+      "Disallow: /user-dashboard",
+      "Disallow: /api/",
+      "",
+      `Sitemap: ${origin}/sitemap.xml`,
+    ].join("\n");
+    res.type("text/plain").send(robotsTxt);
   });
 
-  // SEO: Dynamic sitemap.xml covering /ev, /products, tools, guides, blogs & all live EV models
+  // SEO: Dynamic sitemap.xml covering tools, guides, blogs & 200+ EV models
   app.get("/sitemap.xml", (_req, res) => {
-    const xml = generateSitemapXml(liveCatalog, getMergedServerBlogs(), CANONICAL_ORIGIN);
+    const origin = "https://goinfoev.orinexai.com";
+    const today = new Date().toISOString().split("T")[0];
+
+    const publicTabKeys: SeoTabKey[] = [
+      "home",
+      "products",
+      "comparison",
+      "savings",
+      "range",
+      "charging",
+      "solar",
+      "battery",
+      "rider",
+      "charging-stations",
+      "blogs",
+      "content",
+      "about",
+      "contact",
+    ];
+
+    const urlEntries: { loc: string; changefreq: string; priority: string }[] = [];
+    const seenLocs = new Set<string>();
+    const pushUrl = (loc: string, changefreq: string, priority: string) => {
+      if (!seenLocs.has(loc)) {
+        seenLocs.add(loc);
+        urlEntries.push({ loc, changefreq, priority });
+      }
+    };
+
+    for (const key of publicTabKeys) {
+      const cfg = STATIC_ROUTE_SEO[key];
+      const priority =
+        key === "home"
+          ? "1.0"
+          : ["products", "savings", "range", "charging", "solar", "blogs"].includes(key)
+          ? "0.9"
+          : "0.8";
+      pushUrl(
+        `${origin}${cfg.canonicalPath}`,
+        key === "home" || key === "products" || key === "blogs" ? "weekly" : "monthly",
+        priority
+      );
+    }
+
+    for (const model of liveCatalog) {
+      if (!model?.id) continue;
+      pushUrl(`${origin}/ev/${encodeURIComponent(model.id)}`, "monthly", "0.75");
+    }
+
+    for (const post of getMergedServerBlogs()) {
+      if (!post?.id) continue;
+      pushUrl(`${origin}/blogs/${encodeURIComponent(post.id)}`, "monthly", "0.75");
+    }
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urlEntries
+  .map(
+    (entry) => `  <url>
+    <loc>${escapeXml(entry.loc)}</loc>
+    <lastmod>${today}</lastmod>
+    <changefreq>${entry.changefreq}</changefreq>
+    <priority>${entry.priority}</priority>
+  </url>`
+  )
+  .join("\n")}
+</urlset>`;
+
     res.type("application/xml").send(xml);
   });
 
@@ -2886,13 +3012,8 @@ Timestamp: ${new Date().toLocaleString()}`,
       appType: "spa",
     });
 
-    // Inject dynamic route-level SEO tags & SSR content for all HTML/crawler/curl route requests in dev
+    // Inject dynamic route-level SEO tags for HTML navigation requests in dev
     app.use(async (req, res, next) => {
-      const accept = String(req.headers.accept || "");
-      const wantsJsonOnly =
-        accept.includes("application/json") &&
-        !accept.includes("text/html") &&
-        !accept.includes("*/*");
       const isHtmlNav =
         req.method === "GET" &&
         !req.path.includes(".") &&
@@ -2900,9 +3021,7 @@ Timestamp: ${new Date().toLocaleString()}`,
         !req.path.startsWith("/@") &&
         !req.path.startsWith("/src") &&
         !req.path.startsWith("/node_modules") &&
-        !req.path.startsWith("/assets") &&
-        !req.path.startsWith("/uploads") &&
-        !wantsJsonOnly;
+        (req.headers.accept || "").includes("text/html");
 
       if (!isHtmlNav) {
         return next();
@@ -2912,11 +3031,9 @@ Timestamp: ${new Date().toLocaleString()}`,
         const indexPath = path.resolve(process.cwd(), "index.html");
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
-        const searchStr = req.url.includes("?") ? req.url.split("?")[1] : "";
-        const mergedBlogs = getMergedServerBlogs();
-        const resolvedSeo = resolveSeoForPath(req.path, searchStr, CANONICAL_ORIGIN, liveCatalog, mergedBlogs);
-        const ssrBodyHtml = renderSsrRootContent(req.path, searchStr, resolvedSeo, liveCatalog, mergedBlogs);
-        const htmlWithSeo = injectSeoIntoHtml(transformed, resolvedSeo, ssrBodyHtml);
+        const origin = getRequestOrigin(req);
+        const resolvedSeo = resolveSeoForPath(req.path, req.url.split("?")[1] || "", origin, liveCatalog, getMergedServerBlogs());
+        const htmlWithSeo = injectSeoIntoHtml(transformed, resolvedSeo);
         return res.status(200).set({ "Content-Type": "text/html" }).end(htmlWithSeo);
       } catch (err) {
         return next(err);
@@ -2931,11 +3048,9 @@ Timestamp: ${new Date().toLocaleString()}`,
       const indexPath = path.join(distPath, "index.html");
       try {
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
-        const searchStr = req.url.includes("?") ? req.url.split("?")[1] : "";
-        const mergedBlogs = getMergedServerBlogs();
-        const resolvedSeo = resolveSeoForPath(req.path, searchStr, CANONICAL_ORIGIN, liveCatalog, mergedBlogs);
-        const ssrBodyHtml = renderSsrRootContent(req.path, searchStr, resolvedSeo, liveCatalog, mergedBlogs);
-        const htmlWithSeo = injectSeoIntoHtml(rawHtml, resolvedSeo, ssrBodyHtml);
+        const origin = getRequestOrigin(req);
+        const resolvedSeo = resolveSeoForPath(req.path, req.url.split("?")[1] || "", origin, liveCatalog, getMergedServerBlogs());
+        const htmlWithSeo = injectSeoIntoHtml(rawHtml, resolvedSeo);
         res.status(200).set({ "Content-Type": "text/html" }).send(htmlWithSeo);
       } catch {
         res.sendFile(indexPath);

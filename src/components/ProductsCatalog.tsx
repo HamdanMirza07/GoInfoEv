@@ -4,11 +4,9 @@ import { useCatalog } from '../context/CatalogContext';
 import { Search, Filter, ExternalLink, Zap, Battery, DollarSign, Gauge, ShieldAlert, FileText, X, RefreshCw, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Bot, Sparkles, ArrowLeftRight } from 'lucide-react';
 import { TabType, CatalogFilterPreset } from './Navbar';
 import { AnimatedEVBikeSvg } from './EVSvgIllustrations';
-import { pickRelatedModels } from '../seo/ssrHtml';
 
 interface ProductsCatalogProps {
   onSelectModelForTool?: (modelId: string, tool: TabType) => void;
-  onNavigateToEv?: () => void;
   initialModelId?: string;
   initialSearchQuery?: string;
   initialFilters?: CatalogFilterPreset | null;
@@ -25,7 +23,6 @@ function getMotorWattage(motorStr: string): number {
 
 export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
   onSelectModelForTool,
-  onNavigateToEv,
   initialModelId,
   initialSearchQuery,
   initialFilters,
@@ -141,7 +138,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
     setSelectedModelModal(null);
     onModelModalChange?.(null);
     if (typeof window !== 'undefined' && window.location.pathname.startsWith('/ev/')) {
-      window.history.pushState({ tab: 'products' }, '', '/ev');
+      window.history.pushState({ tab: 'products' }, '', '/products');
     }
   };
 
@@ -451,16 +448,7 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
                     )}
                   </div>
                   <h3 className="text-lg font-bold text-slate-900 mt-1">
-                    <a
-                      href={`/ev/${encodeURIComponent(model.id)}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        openModelModal(model);
-                      }}
-                      className="hover:text-purple-700 transition-colors"
-                    >
-                      {model.model} {model.variant ? <span className="text-purple-600 font-normal">({model.variant})</span> : ''}
-                    </a>
+                    {model.model} {model.variant ? <span className="text-purple-600 font-normal">({model.variant})</span> : ''}
                   </h3>
                 </div>
                 <span className={`text-[10px] font-bold px-2.5 py-1 rounded-full border ${
@@ -512,16 +500,12 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
               </div>
 
               <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                <a
-                  href={`/ev/${encodeURIComponent(model.id)}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    openModelModal(model);
-                  }}
+                <button
+                  onClick={() => openModelModal(model)}
                   className="px-2.5 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg text-xs font-bold transition-colors cursor-pointer"
                 >
                   Full Specs
-                </a>
+                </button>
                 {onSelectModelForTool && (
                   <button
                     onClick={() => onSelectModelForTool(model.id, 'comparison')}
@@ -666,28 +650,6 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
         </div>
       )}
 
-      {/* Full Catalog Crawlable Directory */}
-      <details className="bg-white border border-slate-200/90 rounded-2xl px-5 py-3.5 text-xs text-slate-600">
-        <summary className="cursor-pointer font-bold text-slate-800 hover:text-purple-700 select-none">
-          Direct Spec Links for All {activeModels.length} Electric Bikes &amp; Scooters
-        </summary>
-        <nav aria-label="Complete EV Catalog Directory" className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-1.5 max-h-72 overflow-y-auto pr-1">
-          {activeModels.map((m) => (
-            <a
-              key={m.id}
-              href={`/ev/${encodeURIComponent(m.id)}`}
-              onClick={(e) => {
-                e.preventDefault();
-                openModelModal(m);
-              }}
-              className="truncate px-2 py-1 rounded hover:bg-slate-50 hover:text-purple-700 transition-colors"
-            >
-              {getFullName(m)}
-            </a>
-          ))}
-        </nav>
-      </details>
-
       {/* Model Specs Modal (Large View) */}
       {selectedModelModal && (
         <div
@@ -702,22 +664,6 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
             <div className="px-6 sm:px-8 py-5 border-b border-slate-200/80 bg-white flex items-start justify-between gap-4 shrink-0">
               <div>
                 <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                  <a
-                    href="/ev"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (onNavigateToEv) {
-                        setSelectedModelModal(null);
-                        onModelModalChange?.(null);
-                        onNavigateToEv();
-                      } else {
-                        closeModelModal();
-                      }
-                    }}
-                    className="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors"
-                  >
-                    &larr; All EV Models
-                  </a>
                   <span className="px-3 py-1 rounded-md bg-purple-100 text-purple-800 text-xs font-extrabold uppercase tracking-wide">
                     {selectedModelModal.brand}
                   </span>
@@ -978,49 +924,6 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
                   </div>
                 </div>
               )}
-              {/* Related EV Models Internal Links */}
-              <div className="pt-4 border-t border-slate-200">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                  <span className="text-slate-500 uppercase text-xs font-extrabold tracking-wider">
-                    Related Electric Bikes &amp; Scooters
-                  </span>
-                  <a
-                    href="/ev"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      if (onNavigateToEv) {
-                        setSelectedModelModal(null);
-                        onModelModalChange?.(null);
-                        onNavigateToEv();
-                      } else {
-                        closeModelModal();
-                      }
-                    }}
-                    className="text-xs font-bold text-purple-700 hover:underline"
-                  >
-                    View All EV Catalog (/ev)
-                  </a>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  {pickRelatedModels(selectedModelModal, activeModels, 3).map((rel) => (
-                    <a
-                      key={rel.id}
-                      href={`/ev/${encodeURIComponent(rel.id)}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        openModelModal(rel);
-                      }}
-                      className="p-3.5 rounded-2xl border border-slate-200 hover:border-purple-400 bg-slate-50/70 hover:bg-white transition-all flex flex-col justify-between gap-1"
-                    >
-                      <span className="text-[10px] font-extrabold uppercase text-purple-700">{rel.brand}</span>
-                      <span className="font-bold text-sm text-slate-900">{getFullName(rel)}</span>
-                      <span className="text-xs text-slate-600 font-semibold">
-                        {formatPKR(rel.price)} · {rel.rangeMin}-{rel.rangeMax} km
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              </div>
             </div>
 
             {/* Sticky Footer Actions */}

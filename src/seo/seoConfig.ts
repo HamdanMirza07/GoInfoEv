@@ -2,7 +2,6 @@ import type { EVModel } from '../data/evModels';
 
 export type SeoTabKey =
   | 'home'
-  | 'ev'
   | 'charging-stations'
   | 'products'
   | 'comparison'
@@ -26,7 +25,6 @@ export interface SeoBlogInput {
   category: string;
   date: string;
   author: string;
-  coverImage?: string;
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string;
@@ -39,7 +37,6 @@ export interface SeoPayload {
   canonicalPath: string;
   robots: string;
   ogType: 'website' | 'article' | 'product';
-  ogImagePath?: string;
   jsonLd: Record<string, unknown>[];
 }
 
@@ -49,49 +46,24 @@ export interface ResolvedSeo extends SeoPayload {
   siteName: string;
 }
 
-export const SITE_NAME = 'GoInfoEV';
-export const CANONICAL_ORIGIN = 'https://goinfoev.orinexai.com';
+export const SITE_NAME = 'goinfoEV';
 export const DEFAULT_OG_IMAGE_PATH = '/og-image.jpg';
 
-export function resolveOgImageUrl(rawPath: string | undefined, origin: string): string {
-  const cleanOrigin = (origin || CANONICAL_ORIGIN).replace(/\/+$/, '');
-  const trimmed = (rawPath || '').trim();
-  if (!trimmed || trimmed.startsWith('data:')) {
-    return `${cleanOrigin}${DEFAULT_OG_IMAGE_PATH}`;
-  }
-  if (/^https?:\/\//i.test(trimmed)) {
-    return trimmed;
-  }
-  const prefixed = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  return `${cleanOrigin}${prefixed}`;
-}
-
-export function clampTitle(raw: string, suffix = ' | GoInfoEV'): string {
+export function clampTitle(raw: string, suffix = ' | goinfoEV'): string {
   const clean = raw.replace(/\s+/g, ' ').trim();
-  const full = /goinfoev/i.test(clean) ? clean : `${clean}${suffix}`;
-  if (full.length <= 68) return full;
-  const maxBase = Math.max(20, 68 - suffix.length - 1);
+  const full = clean.includes('goinfoEV') ? clean : `${clean}${suffix}`;
+  if (full.length <= 60) return full;
+  const maxBase = Math.max(20, 60 - suffix.length - 1);
   return `${clean.slice(0, maxBase).trim()}…${suffix}`;
 }
 
-export function clampProductTitle(fullName: string): string {
-  const cleanName = fullName.replace(/\s+/g, ' ').trim();
-  const withYear = `${cleanName} Price in Pakistan 2026 | GoInfoEV`;
-  if (withYear.length <= 72) return withYear;
-  const withoutYear = `${cleanName} Price in Pakistan | GoInfoEV`;
-  if (withoutYear.length <= 72) return withoutYear;
-  const suffix = ' Price in Pakistan | GoInfoEV';
-  const maxBase = Math.max(16, 72 - suffix.length - 1);
-  return `${cleanName.slice(0, maxBase).trim()}…${suffix}`;
-}
-
-export function clampDescription(raw: string, fallbackTail = ' Explore specs and free EV tools on GoInfoEV.'): string {
+export function clampDescription(raw: string, fallbackTail = ' Explore specs and free EV tools on goinfoEV.'): string {
   let clean = raw.replace(/\s+/g, ' ').trim();
   if (clean.length < 120) {
     clean = `${clean}${fallbackTail}`.replace(/\s+/g, ' ').trim();
   }
-  if (clean.length <= 165) return clean;
-  return `${clean.slice(0, 162).trimEnd()}...`;
+  if (clean.length <= 160) return clean;
+  return `${clean.slice(0, 157).trimEnd()}...`;
 }
 
 export const HOME_FAQS = [
@@ -133,7 +105,7 @@ export function buildBaseSchemas(origin: string): Record<string, unknown>[] {
     {
       '@context': 'https://schema.org',
       '@type': 'WebApplication',
-      name: 'GoInfoEV – EV Calculators & Fleet Analytics',
+      name: 'goinfoEV – EV Calculators & Fleet Analytics',
       url: origin,
       applicationCategory: 'UtilitiesApplication',
       operatingSystem: 'All',
@@ -149,7 +121,7 @@ export function buildBaseSchemas(origin: string): Record<string, unknown>[] {
     {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-      name: 'GoInfoEV',
+      name: 'goinfoEV',
       url: origin,
       potentialAction: {
         '@type': 'SearchAction',
@@ -160,7 +132,7 @@ export function buildBaseSchemas(origin: string): Record<string, unknown>[] {
     {
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      name: 'GoInfoEV',
+      name: 'goinfoEV',
       url: origin,
       logo: `${origin}${DEFAULT_OG_IMAGE_PATH}`,
       email: 'Hamdan7394@gmail.com',
@@ -171,29 +143,19 @@ export function buildBaseSchemas(origin: string): Record<string, unknown>[] {
 
 export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { appCategory?: string }> = {
   home: {
-    title: 'GoInfoEV – EV Calculators, Range & Fleet Guide Pakistan 2026',
+    title: 'goinfoEV – EV Calculators, Range & Fleet Guide',
     description:
       'Compare 200+ EV bikes & scooters in Pakistan and worldwide. Calculate EV vs petrol savings, charging costs, range & solar sizing free.',
     keywords:
-      'GoInfoEV, electric bike price in Pakistan, EV vs petrol savings calculator, EV charging cost calculator, EV range estimator, solar EV charging, LFP electric scooter',
+      'goinfoEV, electric bike price in Pakistan, EV vs petrol savings calculator, EV charging cost calculator, EV range estimator, solar EV charging, LFP electric scooter',
     canonicalPath: '/',
     robots: 'index, follow',
     ogType: 'website',
   },
-  ev: {
-    title: 'Electric Bikes & Scooters Price in Pakistan 2026 | GoInfoEV',
-    description:
-      'Browse 200+ electric bikes and scooters in Pakistan with 2026 prices, real-world range, top speed, LFP & graphene battery specs on GoInfoEV.',
-    keywords:
-      'electric bikes Pakistan 2026, electric scooter prices Pakistan, Crown Electric, Evee, YADEA, REVOO, VLEKTRA, MS Jaguar, Jolta EV',
-    canonicalPath: '/ev',
-    robots: 'index, follow',
-    ogType: 'website',
-  },
   products: {
-    title: 'EV Bikes & Scooters Catalog | 2026 Specs & Prices – GoInfoEV',
+    title: 'EV Bikes & Scooters Catalog | Specs – goinfoEV',
     description:
-      'Browse 200+ electric bikes and scooters with verified prices, LFP & graphene battery specs, real-world range, top speed, and motor power on GoInfoEV.',
+      'Browse 200+ electric bikes and scooters with verified prices, LFP & graphene battery specs, real-world range, and motor power on goinfoEV.',
     keywords:
       'Pakistan EV bikes catalog, Crown Electric scooter price, VLEKTRA price, MS Jaguar EV, YADEA Pakistan, REVOO electric bike, Jolta EV, OKLA electric scooter, Metro EV',
     canonicalPath: '/products',
@@ -201,9 +163,9 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     ogType: 'website',
   },
   comparison: {
-    title: 'Compare Electric Bikes Side-by-Side | GoInfoEV',
+    title: 'Compare Electric Bikes Side-by-Side | goinfoEV',
     description:
-      'Compare electric scooters and EV motorcycles side-by-side by price, battery kWh, range, top speed, motor wattage, and monthly petrol fuel savings.',
+      'Compare electric scooters and EV motorcycles side-by-side by price, battery kWh, range, motor wattage, and monthly petrol fuel savings.',
     keywords:
       'compare electric bikes, EV scooter comparison tool, Crown vs Yadea, Vlektra vs MS Jaguar, electric motorcycle spec comparison',
     canonicalPath: '/comparison',
@@ -211,7 +173,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     ogType: 'website',
   },
   range: {
-    title: 'EV Range Estimator – Real-World Distance | GoInfoEV',
+    title: 'EV Range Estimator – Real-World Distance | goinfoEV',
     description:
       'Estimate real-world electric bike and scooter range by speed, rider weight, terrain, and temperature for Pakistan and global EV riders.',
     keywords:
@@ -222,7 +184,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     appCategory: 'UtilitiesApplication',
   },
   charging: {
-    title: 'EV Charging Cost Calculator – kWh & Tariffs | GoInfoEV',
+    title: 'EV Charging Cost Calculator – kWh & Tariffs | goinfoEV',
     description:
       'Calculate electric vehicle charging cost per kWh, full charge price, and monthly bill across WAPDA, K-Electric, and global electricity tariffs.',
     keywords:
@@ -233,7 +195,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     appCategory: 'FinanceApplication',
   },
   battery: {
-    title: 'EV Battery Health & SOH Tracker | LFP & NMC | GoInfoEV',
+    title: 'EV Battery Health & SOH Tracker | LFP & NMC | goinfoEV',
     description:
       'Track EV battery State of Health (SOH), cycle life, and thermal degradation for LFP, NMC, and graphene batteries to maximize battery lifespan.',
     keywords:
@@ -244,7 +206,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     appCategory: 'UtilitiesApplication',
   },
   savings: {
-    title: 'EV vs Petrol & Gas Savings Calculator | GoInfoEV',
+    title: 'EV vs Petrol & Gas Savings Calculator | goinfoEV',
     description:
       'Calculate monthly and yearly EV vs petrol savings, ROI payback period, and CO2 reduction for daily commuters and fleets worldwide.',
     keywords:
@@ -255,7 +217,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     appCategory: 'FinanceApplication',
   },
   solar: {
-    title: 'Solar EV Charging & Panel Calculator | GoInfoEV',
+    title: 'Solar EV Charging & Panel Calculator | goinfoEV',
     description:
       'Size solar panels, inverter capacity, and battery backup for zero-cost daily EV charging at home with net-metering and off-grid support.',
     keywords:
@@ -266,7 +228,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     appCategory: 'UtilitiesApplication',
   },
   rider: {
-    title: 'Delivery & Gig Rider EV Profit Calculator | GoInfoEV',
+    title: 'Delivery & Gig Rider EV Profit Calculator | goinfoEV',
     description:
       'Calculate daily and monthly net profit for Bykea, InDrive, Foodpanda, and global delivery riders switching from petrol to electric bikes.',
     keywords:
@@ -277,7 +239,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     appCategory: 'BusinessApplication',
   },
   'charging-stations': {
-    title: 'EV Charging Stations & Showrooms Map | GoInfoEV',
+    title: 'EV Charging Stations & Showrooms Map | goinfoEV',
     description:
       'Locate electric vehicle charging stations, battery swap hubs, and verified EV dealerships across Karachi, Lahore, Islamabad, and nearby hubs.',
     keywords:
@@ -287,9 +249,9 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     ogType: 'website',
   },
   blogs: {
-    title: 'EV Guides, Battery Tips & News Blog | GoInfoEV',
+    title: 'EV Guides, Battery Tips & News Blog | goinfoEV',
     description:
-      'Read expert EV guides in English on LFP batteries, electricity tariffs, solar charging, maintenance, and Pakistan EV market news.',
+      'Read 40+ expert EV guides in English on LFP batteries, electricity tariffs, solar charging, maintenance, and buyer checklists.',
     keywords:
       'EV blog Pakistan, electric scooter maintenance guides, LFP battery tips, NEPRA EV tariff guides, electric bike buyer guides',
     canonicalPath: '/blogs',
@@ -297,7 +259,7 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     ogType: 'website',
   },
   content: {
-    title: 'EV Battery, Wiring & Buyer FAQs Guide | GoInfoEV',
+    title: 'EV Battery, Wiring & Buyer FAQs Guide | goinfoEV',
     description:
       'Explore EV battery chemistry comparisons, maintenance checklists, registration rules, and detailed EV FAQs for electric bike buyers worldwide.',
     keywords:
@@ -307,37 +269,37 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
     ogType: 'website',
   },
   about: {
-    title: 'About GoInfoEV – EV Analytics & Research Platform',
+    title: 'About goinfoEV – EV Analytics & Research Platform',
     description:
-      'Learn how GoInfoEV helps daily commuters, fleet owners, and global EV buyers make smart electric mobility decisions with calibrated tools.',
-    keywords: 'about GoInfoEV, Hamdan Mirza, OrinexAI EV research, Pakistan electric mobility analytics',
+      'Learn how goinfoEV helps daily commuters, fleet owners, and global EV buyers make smart electric mobility decisions with calibrated tools.',
+    keywords: 'about goinfoEV, Hamdan Mirza, OrinexAI EV research, Pakistan electric mobility analytics',
     canonicalPath: '/about',
     robots: 'index, follow',
     ogType: 'website',
   },
   contact: {
-    title: 'Contact GoInfoEV – EV Inquiries & Partnerships',
+    title: 'Contact goinfoEV – EV Inquiries & Partnerships',
     description:
-      'Contact the GoInfoEV team for EV dealership listings, fleet analytics, technical support, sponsored placements, and partnership inquiries.',
-    keywords: 'contact GoInfoEV, EV dealership listing Pakistan, EV advertising partnerships',
+      'Contact the goinfoEV team for EV dealership listings, fleet analytics, technical support, sponsored placements, and partnership inquiries.',
+    keywords: 'contact goinfoEV, EV dealership listing Pakistan, EV advertising partnerships',
     canonicalPath: '/contact',
     robots: 'index, follow',
     ogType: 'website',
   },
   admin: {
-    title: 'Admin Portal – GoInfoEV Platform Management',
+    title: 'Admin Portal – goinfoEV Platform Management',
     description:
-      'Internal GoInfoEV platform administration portal for managing EV catalog models, user subscriptions, and system configuration settings.',
-    keywords: 'GoInfoEV admin',
+      'Internal goinfoEV platform administration portal for managing EV catalog models, user subscriptions, and system configuration settings.',
+    keywords: 'goinfoEV admin',
     canonicalPath: '/admin',
     robots: 'noindex, nofollow',
     ogType: 'website',
   },
   'user-dashboard': {
-    title: 'My EV Account & Subscription Dashboard | GoInfoEV',
+    title: 'My EV Account & Subscription Dashboard | goinfoEV',
     description:
-      'View your GoInfoEV account status, remaining free calculator runs, subscription activation details, and recent EV simulation activity.',
-    keywords: 'GoInfoEV account dashboard',
+      'View your goinfoEV account status, remaining free calculator runs, subscription activation details, and recent EV simulation activity.',
+    keywords: 'goinfoEV account dashboard',
     canonicalPath: '/user-dashboard',
     robots: 'noindex, nofollow',
     ogType: 'website',
@@ -346,24 +308,11 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
 
 export function buildModelSeo(model: EVModel, origin: string): SeoPayload {
   const fullName = `${model.brand} ${model.model}${model.variant ? ` (${model.variant})` : ''}`.trim();
-  const title = clampProductTitle(fullName);
-  const priceText = model.price ? `PKR ${model.price.toLocaleString('en-PK')}` : 'Price on request';
+  const title = clampTitle(`${fullName} Price & Specs`);
+  const priceText = model.price ? `PKR ${model.price.toLocaleString('en-PK')}` : 'Contact showroom';
   const rangeText = model.rangeMin === model.rangeMax ? `${model.rangeMin} km` : `${model.rangeMin}-${model.rangeMax} km`;
-  const speedText = model.topSpeed || '45-60 km/h';
-  const cleanSpeedForMeta = speedText.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || speedText;
-  const cleanMotorForMeta = (model.motor || 'BLDC Hub Motor').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || model.motor;
-  const chemLabel =
-    model.chemistry === 'lfp'
-      ? 'Lithium LFP'
-      : model.chemistry === 'graphene'
-      ? 'Graphene'
-      : model.chemistry === 'nmc'
-      ? 'Lithium NMC'
-      : 'Lead-Acid';
-  const shortBatt = `${model.voltage}V ${model.ampHours}Ah ${chemLabel} (${model.batteryWh}Wh)`;
-  const rawDesc = `${fullName} price in Pakistan: ${priceText}. Range ${rangeText}, top speed ${cleanSpeedForMeta}, battery ${shortBatt}, motor ${cleanMotorForMeta}.`;
-  const description = clampDescription(rawDesc, ' Full specs on GoInfoEV.');
-  const canonicalPath = `/ev/${encodeURIComponent(model.id)}`;
+  const rawDesc = `${fullName} specs: ${priceText} price, ${model.batteryLabel} (${model.batteryWh}Wh), ${rangeText} range, ${model.motor} motor & ${model.topSpeed} top speed.`;
+  const description = clampDescription(rawDesc, ' Compare on goinfoEV.');
 
   const productSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
@@ -374,15 +323,17 @@ export function buildModelSeo(model: EVModel, origin: string): SeoPayload {
       name: model.brand,
     },
     category: model.category || 'Electric Two-Wheeler',
-    description,
-    url: `${origin}${canonicalPath}`,
-    image: resolveOgImageUrl(model.image, origin),
+    description: model.note || description,
+    url: `${origin}/ev/${model.id}`,
+    ...(model.image
+      ? { image: model.image.startsWith('http') ? model.image : `${origin}${model.image}` }
+      : {}),
     additionalProperty: [
       { '@type': 'PropertyValue', name: 'Battery Capacity', value: `${model.batteryWh} Wh (${model.batteryLabel})` },
       { '@type': 'PropertyValue', name: 'Battery Chemistry', value: model.chemistry.toUpperCase() },
       { '@type': 'PropertyValue', name: 'Range', value: rangeText },
       { '@type': 'PropertyValue', name: 'Motor Power', value: model.motor },
-      { '@type': 'PropertyValue', name: 'Top Speed', value: speedText },
+      { '@type': 'PropertyValue', name: 'Top Speed', value: model.topSpeed },
       { '@type': 'PropertyValue', name: 'Charge Time', value: model.chargeTime },
     ],
     offers: {
@@ -390,18 +341,17 @@ export function buildModelSeo(model: EVModel, origin: string): SeoPayload {
       priceCurrency: 'PKR',
       price: model.price || 0,
       availability: 'https://schema.org/InStock',
-      url: `${origin}${canonicalPath}`,
+      url: `${origin}/ev/${model.id}`,
     },
   };
 
   return {
     title,
     description,
-    keywords: `${fullName}, ${fullName} price in Pakistan, ${model.brand} EV price Pakistan, ${model.model} range specs, ${model.batteryType} electric bike`,
-    canonicalPath,
+    keywords: `${fullName}, ${model.brand} EV price Pakistan, ${model.model} range specs, ${model.batteryType} electric bike`,
+    canonicalPath: `/ev/${model.id}`,
     robots: 'index, follow',
     ogType: 'product',
-    ogImagePath: model.image,
     jsonLd: [productSchema],
   };
 }
@@ -411,28 +361,26 @@ export function buildBlogSeo(post: SeoBlogInput, origin: string): SeoPayload {
   const description = clampDescription(post.seoDescription || post.excerpt);
   const keywords =
     post.seoKeywords?.trim() ||
-    `${post.category}, ${post.title}, GoInfoEV guides, electric vehicle tips`;
-  const canonicalPath = `/blogs/${encodeURIComponent(post.id)}`;
+    `${post.category}, ${post.title}, goinfoEV guides, electric vehicle tips`;
 
   const articleSchema: Record<string, unknown> = {
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: post.seoTitle || post.title,
     description: post.seoDescription || post.excerpt,
-    image: resolveOgImageUrl(post.coverImage, origin),
     author: {
       '@type': 'Person',
-      name: post.author || 'GoInfoEV Research',
+      name: post.author || 'goinfoEV Research',
     },
     publisher: {
       '@type': 'Organization',
-      name: 'GoInfoEV',
+      name: 'goinfoEV',
       logo: {
         '@type': 'ImageObject',
         url: `${origin}${DEFAULT_OG_IMAGE_PATH}`,
       },
     },
-    mainEntityOfPage: `${origin}${canonicalPath}`,
+    mainEntityOfPage: `${origin}/blogs/${post.id}`,
     articleSection: post.category,
   };
 
@@ -440,10 +388,9 @@ export function buildBlogSeo(post: SeoBlogInput, origin: string): SeoPayload {
     title,
     description,
     keywords,
-    canonicalPath,
+    canonicalPath: `/blogs/${post.id}`,
     robots: 'index, follow',
     ogType: 'article',
-    ogImagePath: post.coverImage,
     jsonLd: [articleSchema],
   };
 }
@@ -499,7 +446,6 @@ export function resolveSeoForPath(
   models: EVModel[],
   posts: SeoBlogInput[],
 ): ResolvedSeo {
-  const cleanOrigin = (origin || CANONICAL_ORIGIN).replace(/\/+$/, '');
   const cleanPath = pathname.replace(/\/+$/, '') || '/';
   const segments = cleanPath.replace(/^\/+/, '').split('/').filter(Boolean);
   const searchParams = new URLSearchParams(search.startsWith('?') ? search : `?${search}`);
@@ -507,84 +453,44 @@ export function resolveSeoForPath(
   let payload: SeoPayload | null = null;
 
   // 1. Check /ev/:modelId or /products?model=:modelId
-  const firstLower = (segments[0] || '').toLowerCase();
   const modelSlug =
-    firstLower === 'ev' && segments[1]
+    segments[0]?.toLowerCase() === 'ev' && segments[1]
       ? decodeURIComponent(segments[1])
       : searchParams.get('model');
 
   if (modelSlug) {
-    const targetLower = modelSlug.toLowerCase();
-    const foundModel = models.find(
-      (m) => m.id.toLowerCase() === targetLower || (m.slug && m.slug.toLowerCase() === targetLower),
-    );
+    const foundModel = models.find((m) => m.id.toLowerCase() === modelSlug.toLowerCase());
     if (foundModel) {
-      payload = buildModelSeo(foundModel, cleanOrigin);
-    } else if (firstLower === 'ev') {
-      payload = {
-        title: `EV Model Specifications | GoInfoEV`,
-        description: STATIC_ROUTE_SEO.ev.description,
-        keywords: STATIC_ROUTE_SEO.ev.keywords,
-        canonicalPath: `/ev/${encodeURIComponent(modelSlug)}`,
-        robots: 'noindex, follow',
-        ogType: 'website',
-        jsonLd: [],
-      };
+      payload = buildModelSeo(foundModel, origin);
     }
   }
 
-  // 2. Check /ev index route
-  if (!payload && firstLower === 'ev' && !segments[1]) {
-    payload = buildTabSeo('ev', cleanOrigin);
-  }
-
-  // 3. Check /blogs/:articleId or /blogs?article=:articleId
+  // 2. Check /blogs/:articleId or /blogs?article=:articleId
   if (!payload) {
     const blogSlug =
-      firstLower === 'blogs' && segments[1]
+      segments[0]?.toLowerCase() === 'blogs' && segments[1]
         ? decodeURIComponent(segments[1])
         : searchParams.get('article');
 
     if (blogSlug) {
       const foundPost = posts.find((p) => p.id.toLowerCase() === blogSlug.toLowerCase());
       if (foundPost) {
-        payload = buildBlogSeo(foundPost, cleanOrigin);
-      } else if (firstLower === 'blogs') {
-        payload = {
-          title: `EV Guide Not Found | GoInfoEV`,
-          description: STATIC_ROUTE_SEO.blogs.description,
-          keywords: STATIC_ROUTE_SEO.blogs.keywords,
-          canonicalPath: `/blogs/${encodeURIComponent(blogSlug)}`,
-          robots: 'noindex, follow',
-          ogType: 'article',
-          jsonLd: [],
-        };
+        payload = buildBlogSeo(foundPost, origin);
       }
     }
   }
 
-  // 4. Static tab route or self-referencing fallback (never canonical non-home routes to '/')
+  // 3. Fallback to tab route
   if (!payload) {
-    const candidate = (firstLower || searchParams.get('tab') || searchParams.get('page') || 'home').toLowerCase();
-    if (candidate in STATIC_ROUTE_SEO) {
-      payload = buildTabSeo(candidate as SeoTabKey, cleanOrigin);
-    } else if (cleanPath === '/') {
-      payload = buildTabSeo('home', cleanOrigin);
-    } else {
-      const base = buildTabSeo('home', cleanOrigin);
-      payload = {
-        ...base,
-        title: `${segments.join(' ')} | GoInfoEV`,
-        canonicalPath: cleanPath,
-        robots: 'noindex, follow',
-      };
-    }
+    const candidate = (segments[0] || searchParams.get('tab') || searchParams.get('page') || 'home').toLowerCase();
+    const tabKey = (candidate in STATIC_ROUTE_SEO ? candidate : 'home') as SeoTabKey;
+    payload = buildTabSeo(tabKey, origin);
   }
 
   return {
     ...payload,
-    canonicalUrl: `${cleanOrigin}${payload.canonicalPath}`,
-    ogImageUrl: resolveOgImageUrl(payload.ogImagePath, cleanOrigin),
+    canonicalUrl: `${origin}${payload.canonicalPath}`,
+    ogImageUrl: `${origin}${DEFAULT_OG_IMAGE_PATH}`,
     siteName: SITE_NAME,
   };
 }
