@@ -1,7 +1,9 @@
 User-agent: *
 Allow: /
+Allow: /ev/
+Allow: /blogs/
 Disallow: /admin
 Disallow: /user-dashboard
 Disallow: /api/
 
-Sitemap: /sitemap.xml
+Sitemap: https://goinfoev.orinexai.com/sitemap.xml

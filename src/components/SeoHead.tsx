@@ -4,7 +4,8 @@ import {
   buildBlogSeo,
   buildModelSeo,
   buildTabSeo,
-  DEFAULT_OG_IMAGE_PATH,
+  CANONICAL_ORIGIN,
+  resolveOgImageUrl,
   SITE_NAME,
   type SeoBlogInput,
   type SeoTabKey,
@@ -14,6 +15,7 @@ interface SeoHeadProps {
   activeTab: SeoTabKey;
   activeModel?: EVModel | null;
   activeArticle?: SeoBlogInput | null;
+  catalogBasePath?: '/ev' | '/products';
 }
 
 function upsertMetaTag(attr: 'name' | 'property', key: string, content: string) {
@@ -40,20 +42,27 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
   activeTab,
   activeModel,
   activeArticle,
+  catalogBasePath,
 }) => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const origin = window.location.origin;
+    const origin = CANONICAL_ORIGIN;
+    const cleanPathname = window.location.pathname.replace(/\/+$/, '') || '/';
+    const resolvedTab: SeoTabKey =
+      activeTab === 'products' && !activeModel && (cleanPathname === '/ev' || catalogBasePath === '/ev')
+        ? 'ev'
+        : activeTab;
+
     const payload =
       activeTab === 'products' && activeModel
         ? buildModelSeo(activeModel, origin)
         : activeTab === 'blogs' && activeArticle
         ? buildBlogSeo(activeArticle, origin)
-        : buildTabSeo(activeTab, origin);
+        : buildTabSeo(resolvedTab, origin);
 
     const canonicalUrl = `${origin}${payload.canonicalPath}`;
-    const ogImageUrl = `${origin}${DEFAULT_OG_IMAGE_PATH}`;
+    const ogImageUrl = resolveOgImageUrl(payload.ogImagePath, origin);
 
     document.title = payload.title;
     upsertMetaTag('name', 'description', payload.description);
@@ -68,7 +77,7 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
     upsertMetaTag('property', 'og:url', canonicalUrl);
     upsertMetaTag('property', 'og:site_name', SITE_NAME);
     upsertMetaTag('property', 'og:image', ogImageUrl);
-    upsertMetaTag('property', 'og:image:alt', `${SITE_NAME} Electric Vehicle Calculators & Fleet Analytics`);
+    upsertMetaTag('property', 'og:image:alt', `${payload.title}`);
 
     upsertMetaTag('name', 'twitter:card', 'summary_large_image');
     upsertMetaTag('name', 'twitter:title', payload.title);
@@ -86,7 +95,7 @@ export const SeoHead: React.FC<SeoHeadProps> = ({
       script.textContent = JSON.stringify(schemaObj);
       document.head.appendChild(script);
     });
-  }, [activeTab, activeModel, activeArticle]);
+  }, [activeTab, activeModel, activeArticle, catalogBasePath]);
 
   return null;
 };

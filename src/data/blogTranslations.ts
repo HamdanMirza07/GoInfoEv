@@ -1,4 +1,4 @@
-import { BlogPost } from '../components/BlogsPage';
+import type { BlogPost } from '../components/BlogsPage';
 
 export type BlogLanguage = 'en';
 

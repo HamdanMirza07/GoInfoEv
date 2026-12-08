@@ -19,9 +19,10 @@ import {
 
 interface FooterProps {
   onNavigate?: (tab: TabType) => void;
+  onOpenWhatsAppForm?: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
+export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenWhatsAppForm }) => {
   const { totalCount, brands } = useCatalog();
   const WHATSAPP_NUMBER = '923036001701';
   const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi Hamdan Mirza, I saw your goinfoEV platform and would like to connect!')}`;
@@ -170,6 +171,15 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               >
                 Side-by-Side Comparison
               </button>
+              {onOpenWhatsAppForm && (
+                <button
+                  type="button"
+                  onClick={onOpenWhatsAppForm}
+                  className="block w-full text-[#16A36A] hover:text-emerald-700 transition-colors cursor-pointer text-left font-semibold whitespace-nowrap"
+                >
+                  Get EV Alerts on WhatsApp
+                </button>
+              )}
               <button
                 onClick={() => handleNavClick('admin')}
                 className="flex items-center justify-between w-full text-slate-700 hover:text-[#16A36A] transition-colors cursor-pointer text-left font-semibold whitespace-nowrap pt-1.5 border-t border-slate-200/70"

@@ -1,4 +1,4 @@
-import { EVModel } from '../data/evModels';
+import type { EVModel } from '../data/evModels';
 
 export interface CSVParseResult {
   success: boolean;

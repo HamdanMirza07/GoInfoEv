@@ -50,9 +50,10 @@ import {
 interface HomeOverviewProps {
   onNavigate: (tab: TabType) => void;
   onSelectModelForTool?: (modelId: string, tool: TabType) => void;
+  onOpenModel?: (modelId: string) => void;
 }
 
-export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelectModelForTool }) => {
+export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelectModelForTool, onOpenModel }) => {
   const { isSubscriber, isPending, remainingUses, freeUsesCount, maxFreeUses, openSubscriptionModal } = useSubscription();
   const { models: activeCatalogModels } = useCatalog();
   const allModels = activeCatalogModels && activeCatalogModels.length > 0 ? activeCatalogModels : EV_MODELS;
@@ -979,7 +980,17 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                           )}
                         </div>
                         <h3 className="text-base font-black text-slate-900 leading-tight mt-0.5">
-                          {ev.model} {ev.variant ? `(${ev.variant})` : ''}
+                          <a
+                            href={`/ev/${encodeURIComponent(ev.id)}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              if (onOpenModel) onOpenModel(ev.id);
+                              else if (onSelectModelForTool) onSelectModelForTool(ev.id, 'products');
+                            }}
+                            className="hover:text-[#16A36A] transition-colors"
+                          >
+                            {ev.model} {ev.variant ? `(${ev.variant})` : ''}
+                          </a>
                         </h3>
                       </div>
                       <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md uppercase tracking-wider border ${
@@ -1110,7 +1121,19 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                   return (
                     <tr key={ev.id} className="hover:bg-blue-50/40 transition-colors">
                       <td className="p-3.5 font-bold text-slate-900">
-                        <div>{getFullName(ev)}</div>
+                        <div>
+                          <a
+                            href={`/ev/${encodeURIComponent(ev.id)}`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              if (onOpenModel) onOpenModel(ev.id);
+                              else if (onSelectModelForTool) onSelectModelForTool(ev.id, 'products');
+                            }}
+                            className="hover:text-[#16A36A] transition-colors"
+                          >
+                            {getFullName(ev)}
+                          </a>
+                        </div>
                         <div className="text-[10px] text-slate-400 font-normal">{ev.motor}</div>
                       </td>
                       <td className="p-3.5">
@@ -1362,6 +1385,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
         <nav aria-label="Popular EV SEO Tools" className="pt-2 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs">
           <span className="font-bold text-slate-500 mr-1">Explore Tools:</span>
           {[
+            { id: 'products' as TabType, label: 'Electric Bikes (/ev)', href: '/ev' },
             { id: 'products' as TabType, label: 'EV Fleet Catalog', href: '/products' },
             { id: 'savings' as TabType, label: 'EV vs Petrol Savings', href: '/savings' },
             { id: 'range' as TabType, label: 'Range Estimator', href: '/range' },
@@ -1372,10 +1396,13 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
             { id: 'comparison' as TabType, label: 'Side-by-Side Comparison', href: '/comparison' },
           ].map((link) => (
             <a
-              key={link.id}
+              key={link.href}
               href={link.href}
               onClick={(e) => {
                 e.preventDefault();
+                if (link.href === '/ev') {
+                  window.history.pushState({ tab: 'products' }, '', '/ev');
+                }
                 onNavigate(link.id);
               }}
               className="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-[#16A36A]/10 text-[#071B2B] hover:text-[#16A36A] border border-slate-200 font-semibold transition-colors"
@@ -1384,6 +1411,27 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
             </a>
           ))}
         </nav>
+
+        <details className="pt-2 border-t border-slate-100 text-xs text-slate-600">
+          <summary className="cursor-pointer font-bold text-[#071B2B] hover:text-[#16A36A] select-none">
+            Browse Complete Pakistan EV Models Directory ({allModels.length} Models)
+          </summary>
+          <nav aria-label="All EV Models Directory" className="mt-3 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-1.5 max-h-72 overflow-y-auto pr-1">
+            {allModels.map((m) => (
+              <a
+                key={m.id}
+                href={`/ev/${encodeURIComponent(m.id)}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  if (onOpenModel) onOpenModel(m.id);
+                }}
+                className="truncate px-2 py-1 rounded hover:bg-slate-50 hover:text-[#16A36A] transition-colors"
+              >
+                {getFullName(m)}
+              </a>
+            ))}
+          </nav>
+        </details>
       </section>
 
     </div>

@@ -1,4 +1,4 @@
-import { BlogPost } from '../components/BlogsPage';
+import type { BlogPost } from '../components/BlogsPage';
 
 export const BLOG_POSTS_MAINTENANCE: BlogPost[] = [
   {

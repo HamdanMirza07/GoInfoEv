@@ -1,14 +1,24 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import multer from 'multer';
+import nodemailer from 'nodemailer';
 import path from 'path';
-import { EV_MODELS, EVModel } from '../src/data/evModels';
-import { ALL_BLOG_POSTS } from '../src/data/allBlogPosts';
-import { extractBlogsFromZipData } from '../src/utils/blogParsers';
+import { EV_MODELS, EVModel } from '../data/evModels';
+import { ALL_BLOG_POSTS } from '../data/allBlogPosts';
+import { extractBlogsFromZipData } from '../utils/blogParsers';
+import { CANONICAL_ORIGIN, resolveSeoForPath } from '../seo/seoConfig';
+import {
+  generateRobotsTxt,
+  generateSitemapXml,
+  injectSeoIntoHtml,
+  renderSsrRootContent,
+} from '../seo/ssrHtml';
 import {
   ADMIN_COOKIE_NAME,
+  escapeHtml,
   extractAuthToken,
   hasStoredAdminPasscode,
+  isValidEmail,
   requireAdminAuth,
   sanitizeText,
   setAuthCookie,
@@ -19,7 +29,7 @@ import {
   validateSafeImageUpload,
   verifyAdminPasscode,
   verifyAuthToken,
-} from '../src/server/security';
+} from './security';
 import {
   extractModelsFromExternalPayload,
   findCatalogIndexBySlug,
@@ -37,7 +47,7 @@ import {
   saveExternalSourceConfig,
   upsertProductsBySlug,
   verifyInboundSyncApiKey,
-} from '../src/server/fleetSync';
+} from './fleetSync';
 
 // In-memory state for serverless warm instances on Vercel
 const memorySubscriptions: any[] = [];
@@ -169,6 +179,99 @@ function writeGuidesToDisk(state: StoredGuidesState): void {
 
 let memoryBlogs: StoredBlogsState = readBlogsFromDisk();
 let memoryGuides: StoredGuidesState = readGuidesFromDisk();
+
+const CWD_INQUIRIES_FILE = path.join(process.cwd(), 'inquiries.json');
+const TMP_INQUIRIES_FILE = '/tmp/inquiries.json';
+
+interface VercelContactInquiry {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  message: string;
+  receivedAt: string;
+  deliveredTo: string[];
+  status: 'dispatched' | 'logged' | 'called' | 'resolved';
+  adminNote?: string;
+  updatedAt?: string;
+  source?: 'website' | 'admin-manual';
+}
+
+function readInquiriesFromDisk(): VercelContactInquiry[] {
+  for (const filePath of [TMP_INQUIRIES_FILE, CWD_INQUIRIES_FILE]) {
+    try {
+      if (fs.existsSync(filePath)) {
+        const parsed = JSON.parse(fs.readFileSync(filePath, 'utf-8'));
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch {}
+  }
+  return [];
+}
+
+function writeInquiriesToDisk(list: VercelContactInquiry[]): void {
+  const json = JSON.stringify(list.slice(0, 500), null, 2);
+  try {
+    fs.writeFileSync(CWD_INQUIRIES_FILE, json, 'utf-8');
+  } catch {}
+  try {
+    fs.writeFileSync(TMP_INQUIRIES_FILE, json, 'utf-8');
+  } catch {}
+}
+
+let memoryInquiries: VercelContactInquiry[] = readInquiriesFromDisk();
+
+function getVercelMailTransport(): {
+  configured: boolean;
+  fromUser: string;
+  transporter: nodemailer.Transporter | null;
+} {
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailAppPass = process.env.GMAIL_APP_PASSWORD?.trim();
+  const smtpHost = process.env.SMTP_HOST?.trim();
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+
+  if (smtpHost && smtpUser && smtpPass) {
+    return {
+      configured: true,
+      fromUser: smtpUser,
+      transporter: nodemailer.createTransport({
+        host: smtpHost,
+        port: Number(process.env.SMTP_PORT) || 587,
+        secure: process.env.SMTP_SECURE === 'true',
+        auth: { user: smtpUser, pass: smtpPass },
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
+      }),
+    };
+  }
+
+  const user = gmailUser || smtpUser || '';
+  const rawPass = gmailAppPass || smtpPass || '';
+  const pass = gmailAppPass ? rawPass.replace(/\s+/g, '') : rawPass;
+  if (user && pass) {
+    return {
+      configured: true,
+      fromUser: user,
+      transporter: nodemailer.createTransport({
+        host: 'smtp.gmail.com',
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+        connectionTimeout: 8000,
+        greetingTimeout: 8000,
+        socketTimeout: 10000,
+      }),
+    };
+  }
+
+  return { configured: false, fromUser: '', transporter: null };
+}
 
 const VALID_BLOG_TOOLS = new Set([
   'home',
@@ -537,7 +640,64 @@ function parseMultipartZip(req: any, res: any): Promise<Express.Multer.File | nu
   });
 }
 
+function getMergedVercelBlogs(): any[] {
+  const blogsState = readBlogsFromDisk();
+  const deletedSet = new Set(blogsState.deletedIds || []);
+  const customMap = new Map<string, any>();
+  for (const b of blogsState.customBlogs || []) {
+    if (b && b.id && !deletedSet.has(b.id)) {
+      customMap.set(b.id, b);
+    }
+  }
+  const baseFiltered = ALL_BLOG_POSTS.filter((b) => !deletedSet.has(b.id) && !customMap.has(b.id));
+  return [...Array.from(customMap.values()), ...baseFiltered];
+}
+
 export default async function handler(req: any, res: any) {
+  const rawUrl = String(req.url || '');
+  const rawQuery = rawUrl.includes('?') ? rawUrl.split('?')[1] : '';
+  const queryParams = new URLSearchParams(rawQuery);
+  const rawSsrPath = req.query?.__ssrPath ?? queryParams.get('__ssrPath');
+  const ssrPathParam = Array.isArray(rawSsrPath) ? rawSsrPath[0] : rawSsrPath;
+  const rawRouteParam = req.query?.__route ?? queryParams.get('__route');
+  const routeParam = Array.isArray(rawRouteParam) ? rawRouteParam[0] : rawRouteParam;
+  const urlPath = rawUrl.split('?')[0].replace(/\/+$/, '') || '/';
+
+  if (routeParam === 'robots.txt' || urlPath === '/robots.txt') {
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    return res.status(200).send(generateRobotsTxt(CANONICAL_ORIGIN));
+  }
+
+  if (routeParam === 'sitemap.xml' || urlPath === '/sitemap.xml') {
+    const catalogState = readCatalogFromDisk();
+    const xml = generateSitemapXml(catalogState.models, getMergedVercelBlogs(), CANONICAL_ORIGIN);
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    return res.status(200).send(xml);
+  }
+
+  if (typeof ssrPathParam === 'string' && req.method === 'GET') {
+    const targetPath = ('/' + ssrPathParam.replace(/^\/+/, '')).replace(/\/+$/, '') || '/';
+    const catalogState = readCatalogFromDisk();
+    const mergedBlogs = getMergedVercelBlogs();
+    const distHtmlPath = path.join(process.cwd(), 'dist', 'index.html');
+    const rootHtmlPath = path.join(process.cwd(), 'index.html');
+    const htmlSource = fs.existsSync(distHtmlPath)
+      ? fs.readFileSync(distHtmlPath, 'utf-8')
+      : fs.existsSync(rootHtmlPath)
+      ? fs.readFileSync(rootHtmlPath, 'utf-8')
+      : '<!doctype html><html lang="en"><head><title>GoInfoEV</title><meta name="description" content="" /><meta name="keywords" content="" /><meta name="robots" content="index, follow" /><link rel="canonical" href="https://goinfoev.orinexai.com/" /><meta property="og:type" content="website" /><meta property="og:title" content="" /><meta property="og:description" content="" /><meta property="og:url" content="" /><meta property="og:image" content="" /><meta name="twitter:title" content="" /><meta name="twitter:description" content="" /><meta name="twitter:image" content="" /></head><body><div id="root"></div></body></html>';
+
+    const cleanParams = new URLSearchParams(rawQuery);
+    cleanParams.delete('__ssrPath');
+    const searchStr = cleanParams.toString();
+    const resolvedSeo = resolveSeoForPath(targetPath, searchStr, CANONICAL_ORIGIN, catalogState.models, mergedBlogs);
+    const ssrBodyHtml = renderSsrRootContent(targetPath, searchStr, resolvedSeo, catalogState.models, mergedBlogs);
+    const outHtml = injectSeoIntoHtml(htmlSource, resolvedSeo, ssrBodyHtml);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=600');
+    return res.status(200).send(outHtml);
+  }
+
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('X-Content-Type-Options', 'nosniff');
 
@@ -545,7 +705,7 @@ export default async function handler(req: any, res: any) {
     return res.status(200).json({ ok: true });
   }
 
-  const url = String(req.url || '').split('?')[0].replace(/\/+$/, '') || '/';
+  const url = urlPath;
   const origin = getOrigin(req);
   const contentType = String(req.headers?.['content-type'] || '').toLowerCase();
   const isMultipart = contentType.includes('multipart/form-data');
@@ -1569,6 +1729,254 @@ export default async function handler(req: any, res: any) {
       customGuides: memoryGuides.customGuides,
       deletedIds: memoryGuides.deletedIds,
     });
+  }
+
+  // Visitor Lead Capture & Contact Inquiries endpoints
+  if (url === '/api/leads/visitor' && req.method === 'POST') {
+    const cleanName = sanitizeText(body?.name, 120);
+    const rawWhatsapp = sanitizeText(body?.whatsapp ?? body?.phone, 40);
+    const cleanPageUrl = sanitizeText(body?.pageUrl, 240);
+
+    if (!cleanName || cleanName.length < 2) {
+      return res.status(400).json({ error: 'Please enter your full name (at least 2 characters).' });
+    }
+
+    const digitsOnly = rawWhatsapp.replace(/\D/g, '');
+    if (digitsOnly.length < 10 || digitsOnly.length > 15) {
+      return res.status(400).json({ error: 'Please provide a valid WhatsApp number (e.g. 0300-1234567).' });
+    }
+
+    const formattedWhatsapp = rawWhatsapp.startsWith('+')
+      ? `+${digitsOnly}`
+      : digitsOnly.startsWith('92') && digitsOnly.length === 12
+      ? `0${digitsOnly.slice(2)}`
+      : digitsOnly.startsWith('3') && digitsOnly.length === 10
+      ? `0${digitsOnly}`
+      : rawWhatsapp;
+
+    const primaryEmail = process.env.CONTACT_PRIMARY_EMAIL || 'Hamdan7394@gmail.com';
+    const secondaryEmail = process.env.CONTACT_SECONDARY_EMAIL || 'info@orinexai.com';
+    const recipients = [primaryEmail, secondaryEmail];
+
+    const leadId = `EV-WA-${Math.floor(100000 + Math.random() * 900000)}`;
+    const inquiry: VercelContactInquiry = {
+      id: leadId,
+      name: cleanName,
+      email: 'visitor-whatsapp@goinfoev.local',
+      phone: formattedWhatsapp,
+      subject: 'Visitor WhatsApp Lead',
+      message: cleanPageUrl
+        ? `Submitted Name & WhatsApp from website form (${cleanPageUrl}).`
+        : 'Submitted Name & WhatsApp from website entry form.',
+      receivedAt: new Date().toISOString(),
+      deliveredTo: recipients,
+      status: 'logged',
+      source: 'website',
+    };
+
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
+    writeInquiriesToDisk(memoryInquiries);
+
+    const mailCfg = getVercelMailTransport();
+    if (mailCfg.configured && mailCfg.transporter) {
+      try {
+        await mailCfg.transporter.sendMail({
+          from: `"goinfoEV Visitor Alert" <${mailCfg.fromUser}>`,
+          to: primaryEmail,
+          cc: secondaryEmail,
+          subject: `[goinfoEV WhatsApp Lead #${leadId}] ${cleanName} (${formattedWhatsapp})`,
+          text: `New Website Visitor WhatsApp Lead:\n\nLead ID: #${leadId}\nName: ${cleanName}\nWhatsApp: ${formattedWhatsapp}\nPage: ${cleanPageUrl || '/'}\nTime: ${inquiry.receivedAt}`,
+        });
+        inquiry.status = 'dispatched';
+        writeInquiriesToDisk(memoryInquiries);
+      } catch {}
+    }
+
+    return res.status(201).json({
+      success: true,
+      leadId,
+      inquiry: {
+        id: inquiry.id,
+        name: inquiry.name,
+        phone: inquiry.phone,
+        receivedAt: inquiry.receivedAt,
+      },
+    });
+  }
+
+  if (url === '/api/contact' && req.method === 'POST') {
+    const cleanName = sanitizeText(body?.name, 100);
+    const cleanEmail = sanitizeText(body?.email, 254);
+    const cleanPhone = sanitizeText(body?.phone, 40);
+    const cleanSubject = sanitizeText(body?.subject, 140) || 'General EV Inquiry';
+    const cleanMessage = sanitizeText(body?.message, 3000);
+
+    if (!cleanName || !cleanEmail || !cleanMessage) {
+      return res.status(400).json({ error: 'Name, email and message are required fields.' });
+    }
+    if (!isValidEmail(cleanEmail)) {
+      return res.status(400).json({ error: 'Please provide a valid email address.' });
+    }
+
+    const primaryEmail = process.env.CONTACT_PRIMARY_EMAIL || 'Hamdan7394@gmail.com';
+    const secondaryEmail = process.env.CONTACT_SECONDARY_EMAIL || 'info@orinexai.com';
+    const recipients = [primaryEmail, secondaryEmail];
+    const ticketId = `EV-PK-${Math.floor(100000 + Math.random() * 900000)}`;
+
+    const inquiry: VercelContactInquiry = {
+      id: ticketId,
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone || 'Not provided',
+      subject: cleanSubject,
+      message: cleanMessage,
+      receivedAt: new Date().toISOString(),
+      deliveredTo: recipients,
+      status: 'logged',
+      source: 'website',
+    };
+
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
+    writeInquiriesToDisk(memoryInquiries);
+
+    let emailDispatched = false;
+    let dispatchMessage = `Inquiry recorded for dispatch to ${primaryEmail} & ${secondaryEmail}.`;
+    const mailCfg = getVercelMailTransport();
+    if (mailCfg.configured && mailCfg.transporter) {
+      try {
+        await mailCfg.transporter.sendMail({
+          from: `"goinfoEV Contact" <${mailCfg.fromUser}>`,
+          to: primaryEmail,
+          cc: secondaryEmail,
+          replyTo: cleanEmail,
+          subject: `[goinfoEV Inquiry #${ticketId}] ${cleanSubject}`,
+          html: `<p><strong>#${escapeHtml(ticketId)}</strong> — ${escapeHtml(cleanName)} (${escapeHtml(cleanEmail)}, ${escapeHtml(cleanPhone || 'N/A')})</p><p>${escapeHtml(cleanMessage).replace(/\n/g, '<br/>')}</p>`,
+        });
+        emailDispatched = true;
+        inquiry.status = 'dispatched';
+        dispatchMessage = `Email successfully dispatched via SMTP to both ${primaryEmail} and ${secondaryEmail}.`;
+        writeInquiriesToDisk(memoryInquiries);
+      } catch {}
+    }
+
+    const mailtoUrl = `mailto:${primaryEmail}?cc=${secondaryEmail}&subject=${encodeURIComponent(
+      `[goinfoEV Inquiry #${ticketId}] ${cleanSubject}`
+    )}&body=${encodeURIComponent(
+      `Hi Hamdan & Team,\n\nName: ${cleanName}\nPhone: ${cleanPhone || 'Not provided'}\nEmail: ${cleanEmail}\nReference: #${ticketId}\n\nMessage:\n${cleanMessage}`
+    )}`;
+
+    return res.status(200).json({
+      success: true,
+      ticketId,
+      recipients,
+      emailDispatched,
+      message: dispatchMessage,
+      mailtoUrl,
+      inquiry,
+    });
+  }
+
+  if (url === '/api/contact/inquiries' && req.method === 'GET') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    memoryInquiries = readInquiriesFromDisk();
+    const pendingCount = memoryInquiries.filter((i) => i.status === 'logged' || i.status === 'dispatched').length;
+    const calledCount = memoryInquiries.filter((i) => i.status === 'called').length;
+    const resolvedCount = memoryInquiries.filter((i) => i.status === 'resolved').length;
+    return res.status(200).json({
+      count: memoryInquiries.length,
+      inquiries: memoryInquiries,
+      stats: {
+        total: memoryInquiries.length,
+        pending: pendingCount,
+        called: calledCount,
+        resolved: resolvedCount,
+      },
+    });
+  }
+
+  if (url === '/api/contact/inquiries/manual' && req.method === 'POST') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const cleanName = sanitizeText(body?.name, 120);
+    const cleanPhone = sanitizeText(body?.phone, 40);
+    const cleanEmail = sanitizeText(body?.email, 160) || 'phone-inquiry@goinfoev.local';
+    const cleanSubject = sanitizeText(body?.subject, 180) || 'Phone Call Request';
+    const cleanMessage = sanitizeText(body?.message, 4000) || 'Logged manually by admin';
+    const cleanNote = sanitizeText(body?.adminNote, 1000);
+    const rawStatus = String(body?.status || 'logged');
+    const status: VercelContactInquiry['status'] =
+      rawStatus === 'called' || rawStatus === 'resolved' || rawStatus === 'dispatched' ? rawStatus : 'logged';
+
+    if (!cleanName || !cleanPhone) {
+      return res.status(400).json({ error: 'Caller name and phone number are required.' });
+    }
+
+    const inquiry: VercelContactInquiry = {
+      id: 'EV-CALL-' + Math.floor(100000 + Math.random() * 900000),
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      subject: cleanSubject,
+      message: cleanMessage,
+      receivedAt: new Date().toISOString(),
+      deliveredTo: ['Admin Manual Log'],
+      status,
+      ...(cleanNote ? { adminNote: cleanNote } : {}),
+      updatedAt: new Date().toISOString(),
+      source: 'admin-manual',
+    };
+
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
+    writeInquiriesToDisk(memoryInquiries);
+    return res.status(201).json({ success: true, inquiry });
+  }
+
+  const inquiryItemMatch = url.match(/^\/api\/contact\/inquiries\/([^/]+)$/);
+  if (inquiryItemMatch && req.method === 'PATCH') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const targetId = sanitizeText(decodeURIComponent(inquiryItemMatch[1] || ''), 64);
+    memoryInquiries = readInquiriesFromDisk();
+    const idx = memoryInquiries.findIndex((item) => item.id === targetId);
+    if (idx === -1) {
+      return res.status(404).json({ error: 'Call request / inquiry not found.' });
+    }
+    const existing = memoryInquiries[idx];
+    const allowedStatuses = new Set(['logged', 'dispatched', 'called', 'resolved']);
+    const nextStatus =
+      typeof body?.status === 'string' && allowedStatuses.has(body.status)
+        ? (body.status as VercelContactInquiry['status'])
+        : existing.status;
+    const nextNote =
+      body?.adminNote !== undefined ? sanitizeText(body.adminNote, 1500) : existing.adminNote;
+
+    memoryInquiries[idx] = {
+      ...existing,
+      status: nextStatus,
+      adminNote: nextNote,
+      updatedAt: new Date().toISOString(),
+    };
+    writeInquiriesToDisk(memoryInquiries);
+    return res.status(200).json({ success: true, inquiry: memoryInquiries[idx] });
+  }
+
+  if (inquiryItemMatch && req.method === 'DELETE') {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: 'Admin authentication required.' });
+    }
+    const targetId = sanitizeText(decodeURIComponent(inquiryItemMatch[1] || ''), 64);
+    memoryInquiries = readInquiriesFromDisk();
+    const before = memoryInquiries.length;
+    memoryInquiries = memoryInquiries.filter((item) => item.id !== targetId);
+    if (memoryInquiries.length === before) {
+      return res.status(404).json({ error: 'Inquiry not found.' });
+    }
+    writeInquiriesToDisk(memoryInquiries);
+    return res.status(200).json({ success: true, id: targetId });
   }
 
   return res.status(404).json({ error: 'API endpoint not found.' });
