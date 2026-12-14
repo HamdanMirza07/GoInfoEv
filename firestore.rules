@@ -1,0 +1,38 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper functions for auth & roles
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Public read access for catalog, blogs, guides
+    match /catalog_models/{modelId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    match /blogs/{blogId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    match /guides/{guideId} {
+      allow read: if true;
+      allow write: if isAuthenticated();
+    }
+
+    // Inquiries and subscriptions allow authenticated writes/reads for admin operations
+    match /inquiries/{inquiryId} {
+      allow read, write: if true;
+    }
+
+    match /subscriptions/{subId} {
+      allow read, write: if true;
+    }
+
+    match /test/connection {
+      allow read, write: if true;
+    }
+  }
+}

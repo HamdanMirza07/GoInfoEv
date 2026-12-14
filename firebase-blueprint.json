@@ -1,0 +1,77 @@
+{
+  "entities": {
+    "EVModel": {
+      "id": "string",
+      "brand": "string",
+      "model": "string",
+      "variant": "string",
+      "price": "number",
+      "rangeMin": "number",
+      "rangeMax": "number",
+      "topSpeed": "string",
+      "batteryLabel": "string",
+      "batteryWh": "number",
+      "chemistry": "string",
+      "motor": "string",
+      "chargeTime": "string",
+      "image": "string"
+    },
+    "BlogPost": {
+      "id": "string",
+      "title": "string",
+      "excerpt": "string",
+      "category": "string",
+      "readTime": "string",
+      "date": "string",
+      "author": "string",
+      "featured": "boolean"
+    },
+    "GuidePost": {
+      "id": "string",
+      "title": "string",
+      "category": "string",
+      "readTime": "string",
+      "summary": "string"
+    },
+    "Inquiry": {
+      "id": "string",
+      "name": "string",
+      "email": "string",
+      "phone": "string",
+      "subject": "string",
+      "message": "string",
+      "receivedAt": "string",
+      "status": "string"
+    },
+    "Subscription": {
+      "id": "string",
+      "identifier": "string",
+      "name": "string",
+      "status": "string",
+      "plan": "string",
+      "amount": "number"
+    }
+  },
+  "firestore": {
+    "catalog_models": {
+      "schema": "EVModel",
+      "description": "Custom and synced EV catalog models"
+    },
+    "blogs": {
+      "schema": "BlogPost",
+      "description": "Custom blog posts created or uploaded by admin"
+    },
+    "guides": {
+      "schema": "GuidePost",
+      "description": "Custom maintenance and battery guides"
+    },
+    "inquiries": {
+      "schema": "Inquiry",
+      "description": "User contact and call request inquiries"
+    },
+    "subscriptions": {
+      "schema": "Subscription",
+      "description": "User subscriptions and payment requests"
+    }
+  }
+}

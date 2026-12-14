@@ -67,6 +67,18 @@ import {
   upsertProductsBySlug,
   verifyInboundSyncApiKey,
 } from "./src/server/fleetSync";
+import { initializeApp } from "firebase/app";
+import { getFirestore, collection, getDocs, setDoc, doc, deleteDoc, getDoc, getDocFromServer } from "firebase/firestore";
+import firebaseConfig from "./firebase-applet-config.json";
+
+const firebaseApp = initializeApp(firebaseConfig);
+export const db = getFirestore(firebaseApp, (firebaseConfig as any).firestoreDatabaseId);
+
+(async () => {
+  try {
+    await getDocFromServer(doc(db, "test", "connection"));
+  } catch (e) {}
+})();
 
 function getRequestOrigin(req: express.Request): string {
   if (process.env.APP_URL && process.env.APP_URL.trim()) {
