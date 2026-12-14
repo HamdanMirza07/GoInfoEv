@@ -192,15 +192,37 @@ async function batchUpsert(
   chunkSize = 40
 ): Promise<{ error?: string; schemaReady?: boolean }> {
   if (rows.length === 0) return {};
-  for (let i = 0; i < rows.length; i += chunkSize) {
-    const chunk = rows.slice(i, i + chunkSize);
-    const { error } = await client.from(table).upsert(chunk, { onConflict: 'id' });
+  const isHeavyTable = table === 'custom_blogs' || table === 'custom_guides' || table === 'ev_models';
+  const effectiveChunkSize = isHeavyTable ? Math.min(chunkSize, 5) : chunkSize;
+
+  for (let i = 0; i < rows.length; i += effectiveChunkSize) {
+    const chunk = rows.slice(i, i + effectiveChunkSize);
+    let { error } = await client.from(table).upsert(chunk, { onConflict: 'id' });
     if (error) {
       if (isMissingTableError(error)) {
         return {
           schemaReady: false,
           error: `Table "${table}" not found in Supabase. Run supabase_schema.sql in your Supabase SQL Editor first.`,
         };
+      }
+      const errLower = String(error.message || '').toLowerCase();
+      const isTimeout = errLower.includes('timeout') || errLower.includes('canceling statement');
+      if (isTimeout && chunk.length > 1) {
+        // Retry row by row if chunk timed out
+        let subErrorOccurred = false;
+        let subErrorMessage = '';
+        for (const singleRow of chunk) {
+          const singleRes = await client.from(table).upsert([singleRow], { onConflict: 'id' });
+          if (singleRes.error) {
+            subErrorOccurred = true;
+            subErrorMessage = singleRes.error.message;
+            break;
+          }
+        }
+        if (!subErrorOccurred) {
+          continue;
+        }
+        return { error: subErrorMessage };
       }
       return { error: error.message };
     }

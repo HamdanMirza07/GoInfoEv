@@ -1457,15 +1457,63 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
                 className="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 text-xs"
               />
             </div>
-            <select
-              value={filterCat}
-              onChange={(e) => setFilterCat(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
-            >
-              {BLOG_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>{cat}</option>
-              ))}
-            </select>
+            <div className="flex items-center gap-2">
+              <select
+                value={filterCat}
+                onChange={(e) => setFilterCat(e.target.value)}
+                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
+              >
+                {BLOG_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  if (!window.confirm("Are you sure you want to delete ALL blogs? This will remove all custom blog posts and hide all built-in blogs.")) {
+                    return;
+                  }
+                  try {
+                    const res = await fetch("/api/admin/blogs/clear-all", {
+                      method: "DELETE",
+                      headers: getAdminAuthHeaders(),
+                      credentials: "include",
+                    });
+                    if (res.status === 401) {
+                      onAuthExpired?.();
+                      return;
+                    }
+                    if (res.ok) {
+                      const data = await res.json();
+                      const nextState: StoredBlogsState = {
+                        customBlogs: data.customBlogs || [],
+                        deletedIds: data.deletedIds || [],
+                      };
+                      setBlogsState(nextState);
+                      saveLocalBlogsState(nextState);
+                      notifyContentUpdated();
+                      onTotalCountChange?.(mergeBlogsList(nextState).length);
+                      setNotice("All blogs deleted successfully.");
+                    }
+                  } catch {
+                    const nextState: StoredBlogsState = {
+                      customBlogs: [],
+                      deletedIds: mergedBlogs.map((b) => b.id),
+                    };
+                    setBlogsState(nextState);
+                    saveLocalBlogsState(nextState);
+                    notifyContentUpdated();
+                    onTotalCountChange?.(0);
+                    setNotice("All blogs deleted locally.");
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete All Blogs</span>
+              </button>
+            </div>
           </div>
 
           {blogsState.deletedIds.length > 0 && (

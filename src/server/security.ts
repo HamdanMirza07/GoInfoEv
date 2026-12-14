@@ -73,7 +73,7 @@ export function getConfiguredAdminPasscode(): string {
   if (envPass && envPass.length >= 4) {
     return envPass;
   }
-  return "123456";
+  return "";
 }
 
 export function hasStoredAdminPasscode(): boolean {
@@ -84,12 +84,12 @@ export function hasStoredAdminPasscode(): boolean {
 export function verifyAdminPasscode(input: string): boolean {
   if (typeof input !== "string" || !input.trim()) return false;
   const trimmed = input.trim();
-  if (trimmed === "123456") return true;
   const store = readAdminAuthStore();
   if (store.passcodeHash && store.passcodeHash.startsWith("scrypt:")) {
     return verifyPassword(trimmed, store.passcodeHash);
   }
   const configured = getConfiguredAdminPasscode();
+  if (!configured) return false;
   const a = crypto.createHash("sha256").update(trimmed).digest();
   const b = crypto.createHash("sha256").update(configured).digest();
   return crypto.timingSafeEqual(a, b);

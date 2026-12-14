@@ -1243,18 +1243,22 @@ Time: ${new Date().toISOString()}`,
       : "";
     if (rawCover) {
       if (rawCover.startsWith("data:image/")) {
-        const imgCheck = validateSafeImageUpload(rawCover);
-        if (imgCheck.valid && imgCheck.buffer && imgCheck.ext) {
-          try {
-            const safePrefix = rawId.replace(/[^a-z0-9_-]/g, "_").slice(0, 50) || "blog";
-            const imgFilename = `blog-${safePrefix}-${Date.now()}.${imgCheck.ext}`;
-            const destPath = path.resolve(publicUploadsDir, imgFilename);
-            if (destPath.startsWith(path.resolve(publicUploadsDir) + path.sep)) {
-              fs.writeFileSync(destPath, imgCheck.buffer);
-              coverImage = `/uploads/${imgFilename}`;
+        if (rawCover.length < 8_000_000) {
+          coverImage = rawCover;
+        } else {
+          const imgCheck = validateSafeImageUpload(rawCover);
+          if (imgCheck.valid && imgCheck.buffer && imgCheck.ext) {
+            try {
+              const safePrefix = rawId.replace(/[^a-z0-9_-]/g, "_").slice(0, 50) || "blog";
+              const imgFilename = `blog-${safePrefix}-${Date.now()}.${imgCheck.ext}`;
+              const destPath = path.resolve(publicUploadsDir, imgFilename);
+              if (destPath.startsWith(path.resolve(publicUploadsDir) + path.sep)) {
+                fs.writeFileSync(destPath, imgCheck.buffer);
+                coverImage = `/uploads/${imgFilename}`;
+              }
+            } catch {
+              coverImage = rawCover;
             }
-          } catch {
-            coverImage = rawCover;
           }
         }
       } else if (/^(\/uploads\/|\/assets\/|https?:\/\/)/i.test(rawCover)) {
@@ -1521,6 +1525,19 @@ Time: ${new Date().toISOString()}`,
       }
     }
   );
+
+  // Admin: Delete ALL Blogs (custom + hide all built-in)
+  app.delete("/api/admin/blogs/clear-all", requireAdminAuth, (_req, res) => {
+    storedBlogs.customBlogs = [];
+    storedBlogs.deletedIds = Array.from(new Set([...ALL_BLOG_POSTS.map((b) => b.id)]));
+    saveCustomBlogs();
+    return res.json({
+      success: true,
+      message: "All blogs deleted successfully.",
+      customBlogs: [],
+      deletedIds: storedBlogs.deletedIds,
+    });
+  });
 
   // Admin: Delete/Hide Blog
   app.delete("/api/admin/blogs/:id", requireAdminAuth, (req, res) => {
