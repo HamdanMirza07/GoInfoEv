@@ -341,6 +341,23 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     };
     window.addEventListener('storage', handleStorage);
 
+    // External sync refresh trigger (e.g. after Admin pulls snapshot from Supabase)
+    const handleExternalRefresh = (event: Event) => {
+      const detail = (event as CustomEvent<{ clearMeta?: boolean }>)?.detail;
+      if (detail?.clearMeta) {
+        clearCatalogMeta();
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          // ignore
+        }
+        lastMutationAtRef.current = 0;
+        catalogVersionRef.current += 1;
+      }
+      void refreshCatalog(true);
+    };
+    window.addEventListener('goinfoev-catalog-refresh', handleExternalRefresh);
+
     // Background auto-refresh polling (every 15 seconds) so external sync or admin uploads appear everywhere
     const pollInterval = setInterval(() => {
       void refreshCatalog(false);
@@ -349,6 +366,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     return () => {
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('goinfoev-catalog-refresh', handleExternalRefresh);
       clearInterval(pollInterval);
     };
   }, [refreshCatalog]);

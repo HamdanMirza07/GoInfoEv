@@ -67,6 +67,26 @@ import {
   upsertProductsBySlug,
   verifyInboundSyncApiKey,
 } from "./src/server/fleetSync";
+import {
+  SUPABASE_SCHEMA_SQL,
+  isSupabaseConfigured,
+  syncCatalogToSupabase,
+  upsertSingleModelToSupabase,
+  deleteSingleModelFromSupabase,
+  syncBlogsStateToSupabase,
+  syncGuidesStateToSupabase,
+  upsertInquiryToSupabase,
+  deleteInquiryFromSupabase,
+  syncInquiriesToSupabase,
+  upsertSubscriptionToSupabase,
+  deleteSubscriptionFromSupabase,
+  syncSubscriptionsToSupabase,
+  savePaymentConfigToSupabase,
+  fetchAllFromSupabase,
+  pushAllToSupabase,
+  getSupabaseStatusSummary,
+  recordSupabaseSyncMeta,
+} from "./src/server/supabaseSync";
 import { initializeApp } from "firebase/app";
 import { getFirestore, collection, getDocs, setDoc, doc, deleteDoc, getDoc, getDocFromServer } from "firebase/firestore";
 import firebaseConfig from "./firebase-applet-config.json";
@@ -159,11 +179,22 @@ try {
   console.warn("Could not read inquiries.json on startup:", err);
 }
 
-function saveInquiriesToDisk() {
+function saveInquiriesToDisk(singleInquiry?: ContactInquiry, opts?: { skipSupabaseSync?: boolean }) {
   try {
     fs.writeFileSync(inquiriesFilePath, JSON.stringify(contactInquiries.slice(0, 500), null, 2));
   } catch (fileErr) {
     console.warn("Could not write inquiries.json:", fileErr);
+  }
+  if (!opts?.skipSupabaseSync && isSupabaseConfigured()) {
+    if (singleInquiry) {
+      void upsertInquiryToSupabase(singleInquiry).catch((err) =>
+        console.warn("[Supabase] Inquiry upsert skipped:", err?.message || err)
+      );
+    } else {
+      void syncInquiriesToSupabase(contactInquiries).catch((err) =>
+        console.warn("[Supabase] Inquiries sync skipped:", err?.message || err)
+      );
+    }
   }
 }
 
@@ -708,7 +739,7 @@ KEY ECOSYSTEM FACTS & PRICING IN PAKISTAN:
       };
 
       contactInquiries.unshift(inquiry);
-      saveInquiriesToDisk();
+      saveInquiriesToDisk(inquiry);
 
       let emailDispatched = false;
       let dispatchMessage = `Inquiry recorded for dispatch to ${primaryEmail} & ${secondaryEmail}.`;
@@ -822,7 +853,7 @@ Timestamp: ${new Date().toLocaleString()}`,
         inquiry
       });
       if (emailDispatched) {
-        saveInquiriesToDisk();
+        saveInquiriesToDisk(inquiry);
       }
     } catch (err: any) {
       console.error("Error in /api/contact:", err);
@@ -875,7 +906,7 @@ Timestamp: ${new Date().toLocaleString()}`,
       };
 
       contactInquiries.unshift(inquiry);
-      saveInquiriesToDisk();
+      saveInquiriesToDisk(inquiry);
 
       const contactMailConfig = getMailTransportConfig();
       if (contactMailConfig.configured && contactMailConfig.transporter) {
@@ -894,7 +925,7 @@ Page: ${cleanPageUrl || "/"}
 Time: ${new Date().toISOString()}`,
           });
           inquiry.status = "dispatched";
-          saveInquiriesToDisk();
+          saveInquiriesToDisk(inquiry);
         } catch (mailErr: any) {
           console.warn("Visitor lead SMTP dispatch skipped:", mailErr?.message || mailErr);
         }
@@ -965,7 +996,7 @@ Time: ${new Date().toISOString()}`,
     };
 
     contactInquiries.unshift(inquiry);
-    saveInquiriesToDisk();
+    saveInquiriesToDisk(inquiry);
     return res.status(201).json({ success: true, inquiry });
   });
 
@@ -994,7 +1025,7 @@ Time: ${new Date().toISOString()}`,
       adminNote: nextNote,
       updatedAt: new Date().toISOString(),
     };
-    saveInquiriesToDisk();
+    saveInquiriesToDisk(contactInquiries[idx]);
     return res.json({ success: true, inquiry: contactInquiries[idx] });
   });
 
@@ -1006,7 +1037,12 @@ Time: ${new Date().toISOString()}`,
     if (contactInquiries.length === before) {
       return res.status(404).json({ error: "Inquiry not found." });
     }
-    saveInquiriesToDisk();
+    saveInquiriesToDisk(undefined, { skipSupabaseSync: true });
+    if (isSupabaseConfigured()) {
+      void deleteInquiryFromSupabase(targetId).catch((err) =>
+        console.warn("[Supabase] Inquiry delete skipped:", err?.message || err)
+      );
+    }
     return res.json({ success: true, id: targetId });
   });
 
@@ -1063,6 +1099,11 @@ Time: ${new Date().toISOString()}`,
     } catch (err) {
       console.error("Failed to save custom_blogs.json:", err);
     }
+    if (isSupabaseConfigured()) {
+      void syncBlogsStateToSupabase(storedBlogs).catch((err) =>
+        console.warn("[Supabase] Blogs sync skipped:", err?.message || err)
+      );
+    }
   }
 
   function saveCustomGuides() {
@@ -1070,6 +1111,11 @@ Time: ${new Date().toISOString()}`,
       fs.writeFileSync(customGuidesFile, JSON.stringify(storedGuides, null, 2));
     } catch (err) {
       console.error("Failed to save custom_guides.json:", err);
+    }
+    if (isSupabaseConfigured()) {
+      void syncGuidesStateToSupabase(storedGuides).catch((err) =>
+        console.warn("[Supabase] Guides sync skipped:", err?.message || err)
+      );
     }
   }
 
@@ -1767,6 +1813,11 @@ Time: ${new Date().toISOString()}`,
     } catch (err) {
       console.error("Failed to save payment-config.json:", err);
     }
+    if (isSupabaseConfigured()) {
+      void savePaymentConfigToSupabase(paymentConfig).catch((err) =>
+        console.warn("[Supabase] Payment config sync skipped:", err?.message || err)
+      );
+    }
   }
 
 
@@ -1856,11 +1907,22 @@ Time: ${new Date().toISOString()}`,
     console.warn("Could not read/write subscriptions.json:", err);
   }
 
-  function saveSubscriptions() {
+  function saveSubscriptions(singleSub?: SubscriptionRecord, opts?: { skipSupabaseSync?: boolean }) {
     try {
       fs.writeFileSync(subscriptionsFile, JSON.stringify(subscriptions, null, 2));
     } catch (err) {
       console.error("Failed to save subscriptions.json:", err);
+    }
+    if (!opts?.skipSupabaseSync && isSupabaseConfigured()) {
+      if (singleSub) {
+        void upsertSubscriptionToSupabase(singleSub).catch((err) =>
+          console.warn("[Supabase] Subscription upsert skipped:", err?.message || err)
+        );
+      } else {
+        void syncSubscriptionsToSupabase(subscriptions).catch((err) =>
+          console.warn("[Supabase] Subscriptions sync skipped:", err?.message || err)
+        );
+      }
     }
   }
 
@@ -1974,11 +2036,9 @@ Time: ${new Date().toISOString()}`,
           // Migrate legacy plaintext password to scrypt hash automatically
           if (!existing.password.startsWith("scrypt:")) {
             existing.password = hashPassword(cleanPassword);
-            saveSubscriptions();
           }
         } else {
           existing.password = hashPassword(cleanPassword);
-          saveSubscriptions();
         }
 
         existing.authType = "phone";
@@ -1987,7 +2047,7 @@ Time: ${new Date().toISOString()}`,
           existing.name = providedName;
         }
         existing.updatedAt = new Date().toISOString();
-        saveSubscriptions();
+        saveSubscriptions(existing);
 
         const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
         const token = signAuthToken({
@@ -2019,7 +2079,7 @@ Time: ${new Date().toISOString()}`,
       };
 
       subscriptions.unshift(newUser);
-      saveSubscriptions();
+      saveSubscriptions(newUser);
 
       const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
       const token = signAuthToken({
@@ -2099,7 +2159,7 @@ Time: ${new Date().toISOString()}`,
         user.updatedAt = new Date().toISOString();
       }
 
-      saveSubscriptions();
+      saveSubscriptions(user);
 
       const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
       const token = signAuthToken({
@@ -2153,7 +2213,7 @@ Time: ${new Date().toISOString()}`,
 
         if (user.status === "approved") {
           user.updatedAt = new Date().toISOString();
-          saveSubscriptions();
+          saveSubscriptions(user);
           return res.json({
             status: "approved",
             isLocked: false,
@@ -2168,7 +2228,7 @@ Time: ${new Date().toISOString()}`,
         if (user.freeUsesCount < MAX_FREE) {
           user.freeUsesCount += 1;
           user.updatedAt = new Date().toISOString();
-          saveSubscriptions();
+          saveSubscriptions(user);
         }
 
         const isLocked = user.freeUsesCount >= MAX_FREE;
@@ -2237,7 +2297,7 @@ Time: ${new Date().toISOString()}`,
       item.disallowedReason = sanitizeText(reason, 250) || "Subscription disallowed by Admin";
     }
 
-    saveSubscriptions();
+    saveSubscriptions(item);
     res.json({ success: true, message: `User status changed to ${status}`, user: sanitizeSubscriptionRecord(item) });
   });
 
@@ -2250,7 +2310,7 @@ Time: ${new Date().toISOString()}`,
     }
     user.freeUsesCount = 0;
     user.updatedAt = new Date().toISOString();
-    saveSubscriptions();
+    saveSubscriptions(user);
     res.json({ success: true, message: "Free calculator uses reset to 7", user: sanitizeSubscriptionRecord(user) });
   });
 
@@ -2258,7 +2318,12 @@ Time: ${new Date().toISOString()}`,
   app.delete("/api/admin/subscriptions/:id", requireAdminAuth, (req, res) => {
     const { id } = req.params;
     subscriptions = subscriptions.filter(s => s.id !== id);
-    saveSubscriptions();
+    saveSubscriptions(undefined, { skipSupabaseSync: true });
+    if (isSupabaseConfigured()) {
+      void deleteSubscriptionFromSupabase(id).catch((err) =>
+        console.warn("[Supabase] Subscription delete skipped:", err?.message || err)
+      );
+    }
     res.json({ success: true, message: "Subscription deleted successfully" });
   });
 
@@ -2292,7 +2357,7 @@ Time: ${new Date().toISOString()}`,
     };
 
     subscriptions.unshift(newSub);
-    saveSubscriptions();
+    saveSubscriptions(newSub);
 
     res.status(201).json({ success: true, user: sanitizeSubscriptionRecord(newSub) });
   });
@@ -2319,6 +2384,33 @@ Time: ${new Date().toISOString()}`,
     }
   } catch (err) {
     console.warn("[Catalog] Could not load custom_catalog.json, using default EV_MODELS:", err);
+  }
+
+  function persistCatalogToDiskAndSupabase(opts?: {
+    cleared?: boolean;
+    upsertModel?: EVModel;
+    sortOrder?: number;
+    deleteModelId?: string;
+    deferSupabase?: boolean;
+  }) {
+    catalogUpdatedAt = Date.now();
+    fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+    if (!opts?.deferSupabase && isSupabaseConfigured()) {
+      if (opts?.upsertModel) {
+        void upsertSingleModelToSupabase(opts.upsertModel, opts.sortOrder ?? 0).catch((err) =>
+          console.warn("[Supabase] EV model upsert skipped:", err?.message || err)
+        );
+      } else if (opts?.deleteModelId) {
+        void deleteSingleModelFromSupabase(opts.deleteModelId).catch((err) =>
+          console.warn("[Supabase] EV model delete skipped:", err?.message || err)
+        );
+      } else {
+        void syncCatalogToSupabase(liveCatalog, {
+          cleared: Boolean(opts?.cleared),
+          direction: "auto",
+        }).catch((err) => console.warn("[Supabase] EV catalog sync skipped:", err?.message || err));
+      }
+    }
   }
 
   // 1. Get all current catalog models
@@ -2361,8 +2453,7 @@ Time: ${new Date().toISOString()}`,
     }
 
     try {
-      catalogUpdatedAt = Date.now();
-      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      persistCatalogToDiskAndSupabase({ upsertModel: savedModel, sortOrder: index === -1 ? 0 : index });
       console.log(`[Catalog] ${index === -1 ? "Added" : "Updated"} product '${id}' (${savedModel.brand} ${savedModel.model}) in custom_catalog.json`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
@@ -2380,8 +2471,7 @@ Time: ${new Date().toISOString()}`,
     liveCatalog = liveCatalog.filter(m => String(m?.id || '').trim() !== targetId);
     
     try {
-      catalogUpdatedAt = Date.now();
-      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      persistCatalogToDiskAndSupabase({ deleteModelId: targetId });
       console.log(`[Catalog] Deleted product '${targetId}'. Count: ${prevCount} -> ${liveCatalog.length}`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
@@ -2404,8 +2494,7 @@ Time: ${new Date().toISOString()}`,
     const removedCount = prevCount - liveCatalog.length;
 
     try {
-      catalogUpdatedAt = Date.now();
-      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
       console.log(`[Catalog] Deleted brand fleet '${brand}' (${removedCount} models removed). Count: ${liveCatalog.length}`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
@@ -2419,8 +2508,7 @@ Time: ${new Date().toISOString()}`,
   app.delete("/api/catalog/clear", requireAdminAuth, (req, res) => {
     liveCatalog = [];
     try {
-      catalogUpdatedAt = Date.now();
-      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      persistCatalogToDiskAndSupabase({ cleared: true });
       console.log(`[Catalog] Cleared all models from custom_catalog.json`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
@@ -2472,14 +2560,36 @@ Time: ${new Date().toISOString()}`,
       liveCatalog = models;
     }
     try {
-      catalogUpdatedAt = Date.now();
-      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      persistCatalogToDiskAndSupabase({
+        cleared: liveCatalog.length === 0,
+        deferSupabase: chunkMode === "start",
+      });
       console.log(`[Catalog] Saved ${liveCatalog.length} models to custom_catalog.json`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
       return res.status(500).json({ error: `Failed to persist catalog to disk: ${e?.message || "Write error"}` });
     }
     res.json({ success: true, count: liveCatalog.length, models: liveCatalog, persisted: true, updatedAt: catalogUpdatedAt });
+  });
+
+  // 2b. Import models company-wise (Admin only)
+  app.post("/api/catalog/import", requireAdminAuth, (req, res) => {
+    const { models: imported, mode, targetBrand } = req.body || {};
+    if (!Array.isArray(imported)) {
+      return res.status(400).json({ error: "models must be an array" });
+    }
+    liveCatalog = mergeCatalogCompanyWise(
+      liveCatalog,
+      imported,
+      mode === "append" ? "append" : "replace",
+      targetBrand
+    );
+    try {
+      persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
+    } catch (e: any) {
+      return res.status(500).json({ error: `Failed to persist imported models: ${e?.message || "Write error"}` });
+    }
+    return res.json({ success: true, count: liveCatalog.length, models: liveCatalog, updatedAt: catalogUpdatedAt });
   });
 
   // 3. Admin reset catalog to baseline
@@ -2489,6 +2599,11 @@ Time: ${new Date().toISOString()}`,
     try {
       if (fs.existsSync(catalogFile)) {
         fs.unlinkSync(catalogFile);
+      }
+      if (isSupabaseConfigured()) {
+        void syncCatalogToSupabase(liveCatalog, { cleared: false, direction: "auto" }).catch((err) =>
+          console.warn("[Supabase] Catalog reset sync skipped:", err?.message || err)
+        );
       }
       console.log(`[Catalog] Reset to factory baseline (${liveCatalog.length} models)`);
     } catch (e: any) {
@@ -2671,7 +2786,7 @@ Time: ${new Date().toISOString()}`,
           mode,
           company.toLowerCase() === "all" ? undefined : company
         );
-        fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+        persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
         recordSyncHistory(
           `Pulled ${finalModels.length} ${company === "all" ? "all-brand" : company} models (${mirroredImagesCount} images mirrored)`
         );
@@ -2763,7 +2878,7 @@ Time: ${new Date().toISOString()}`,
       }
 
       liveCatalog = mergeCatalogCompanyWise(liveCatalog, finalModels, mode, targetCompany);
-      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
 
       const summaryBrand = targetCompany || finalModels[0]?.brand || "Mixed";
       recordSyncHistory(
@@ -2847,7 +2962,7 @@ Time: ${new Date().toISOString()}`,
         validItems
       );
       liveCatalog = nextCatalog;
-      fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
 
       recordSyncHistory(
         `Product Sync API: ${createdCount} created, ${updatedCount} updated`
@@ -2932,7 +3047,10 @@ Time: ${new Date().toISOString()}`,
           slug: cleanSlug,
           image: publicUrl,
         };
-        fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+        persistCatalogToDiskAndSupabase({
+          upsertModel: liveCatalog[existingIdx],
+          sortOrder: existingIdx,
+        });
 
         return res.json({
           success: true,
@@ -2950,6 +3068,182 @@ Time: ${new Date().toISOString()}`,
       }
     }
   );
+
+  // ==========================================
+  // SUPABASE PERSISTENT CLOUD SYNC & STARTUP HYDRATION
+  // ==========================================
+  function getLocalSyncCounts() {
+    return {
+      evModels: liveCatalog.length,
+      customBlogs: storedBlogs.customBlogs.length,
+      customGuides: storedGuides.customGuides.length,
+      inquiries: contactInquiries.length,
+      subscriptions: subscriptions.length,
+    };
+  }
+
+  function applyPulledSnapshotToServerState(pulled: Awaited<ReturnType<typeof fetchAllFromSupabase>>) {
+    const appliedDatasets: string[] = [];
+    if (pulled.hasCatalogData) {
+      liveCatalog = pulled.catalogCleared ? [] : pulled.models;
+      catalogUpdatedAt = pulled.catalogUpdatedAt || Date.now();
+      try {
+        fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
+      } catch {}
+      appliedDatasets.push(`${liveCatalog.length} EV models`);
+    }
+    if (pulled.hasBlogsData) {
+      storedBlogs = pulled.blogsState;
+      try {
+        fs.writeFileSync(customBlogsFile, JSON.stringify(storedBlogs, null, 2), "utf-8");
+      } catch {}
+      appliedDatasets.push(`${storedBlogs.customBlogs.length} blogs`);
+    }
+    if (pulled.hasGuidesData) {
+      storedGuides = pulled.guidesState;
+      try {
+        fs.writeFileSync(customGuidesFile, JSON.stringify(storedGuides, null, 2), "utf-8");
+      } catch {}
+      appliedDatasets.push(`${storedGuides.customGuides.length} guides`);
+    }
+    if (pulled.hasInquiriesData) {
+      contactInquiries = pulled.inquiries;
+      try {
+        fs.writeFileSync(inquiriesFilePath, JSON.stringify(contactInquiries.slice(0, 500), null, 2), "utf-8");
+      } catch {}
+      appliedDatasets.push(`${contactInquiries.length} inquiries`);
+    }
+    if (pulled.hasSubscriptionsData) {
+      subscriptions = pulled.subscriptions;
+      try {
+        fs.writeFileSync(subscriptionsFile, JSON.stringify(subscriptions, null, 2), "utf-8");
+      } catch {}
+      appliedDatasets.push(`${subscriptions.length} users`);
+    }
+    if (pulled.paymentConfig && typeof pulled.paymentConfig === "object") {
+      paymentConfig = {
+        ...paymentConfig,
+        ...pulled.paymentConfig,
+        pricing: {
+          ...paymentConfig.pricing,
+          ...(pulled.paymentConfig.pricing || {}),
+        },
+      };
+      try {
+        fs.writeFileSync(paymentConfigFile, JSON.stringify(paymentConfig, null, 2), "utf-8");
+      } catch {}
+      appliedDatasets.push("payment settings");
+    }
+    return appliedDatasets;
+  }
+
+  async function hydrateAllFromSupabase() {
+    if (!isSupabaseConfigured()) return;
+    try {
+      const pulled = await fetchAllFromSupabase();
+      if (pulled.ok && pulled.schemaReady) {
+        const applied = applyPulledSnapshotToServerState(pulled);
+        if (applied.length > 0) {
+          console.log(`[Supabase] Hydrated live data from Supabase: ${applied.join(", ")}`);
+        } else {
+          console.log("[Supabase] Connected cleanly; cloud tables ready for initial Push.");
+        }
+      } else if (pulled.error) {
+        console.warn("[Supabase] Startup hydration notice:", pulled.error);
+      }
+    } catch (err: any) {
+      console.warn("[Supabase] Startup hydration skipped:", err?.message || err);
+    }
+  }
+
+  await hydrateAllFromSupabase();
+
+  // Admin: Get Supabase connection, table counts & SQL schema
+  app.get("/api/admin/supabase/status", requireAdminAuth, async (_req, res) => {
+    try {
+      const summary = await getSupabaseStatusSummary(getLocalSyncCounts());
+      return res.json({ success: true, ...summary });
+    } catch (err: any) {
+      return res.status(500).json({ error: err?.message || "Failed to inspect Supabase status." });
+    }
+  });
+
+  // Admin: Push ALL website data (Catalog, Blogs, Guides, Inquiries, Subscriptions, Payment Config) to Supabase
+  app.post("/api/admin/supabase/push", requireAdminAuth, async (_req, res) => {
+    try {
+      const result = await pushAllToSupabase(
+        {
+          models: liveCatalog,
+          catalogCleared: liveCatalog.length === 0,
+          blogsState: storedBlogs,
+          guidesState: storedGuides,
+          inquiries: contactInquiries,
+          subscriptions,
+          paymentConfig,
+        },
+        "push"
+      );
+
+      if (!result.ok) {
+        return res.status(400).json({
+          error: result.error || "Failed to push data to Supabase.",
+          schemaSql: SUPABASE_SCHEMA_SQL,
+        });
+      }
+
+      const status = await getSupabaseStatusSummary(getLocalSyncCounts());
+      return res.json({
+        success: true,
+        summary: result.summary,
+        counts: result.counts,
+        status,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: err?.message || "Unexpected error pushing data to Supabase.",
+      });
+    }
+  });
+
+  // Admin: Pull ALL website data from Supabase into live server & disk cache
+  app.post("/api/admin/supabase/pull", requireAdminAuth, async (_req, res) => {
+    try {
+      const pulled = await fetchAllFromSupabase();
+      if (!pulled.ok) {
+        return res.status(400).json({
+          error: pulled.error || "Failed to pull data from Supabase.",
+          schemaSql: SUPABASE_SCHEMA_SQL,
+        });
+      }
+
+      const applied = applyPulledSnapshotToServerState(pulled);
+      if (applied.length === 0) {
+        return res.status(400).json({
+          error: "Supabase tables are connected, but empty. Click 'Push All Data to Supabase' first to upload your current website database.",
+        });
+      }
+
+      const summary = `Pulled ${applied.join(", ")} from Supabase`;
+      await recordSupabaseSyncMeta({
+        at: new Date().toISOString(),
+        summary,
+        direction: "pull",
+      });
+
+      const status = await getSupabaseStatusSummary(getLocalSyncCounts());
+      return res.json({
+        success: true,
+        summary,
+        counts: getLocalSyncCounts(),
+        paymentConfig,
+        status,
+      });
+    } catch (err: any) {
+      return res.status(500).json({
+        error: err?.message || "Unexpected error pulling data from Supabase.",
+      });
+    }
+  });
 
   // Serve static data.json if requested specifically
   app.get("/data.json", (req, res) => {
