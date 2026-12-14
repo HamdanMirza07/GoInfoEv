@@ -93,13 +93,14 @@ let cachedClient: SupabaseClient | null = null;
 let cachedEnvSignature = '';
 
 function getEnvCreds(): { url: string; key: string } {
-  const url = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  let rawUrl = (process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || '').trim();
+  rawUrl = rawUrl.replace(/\/+$/, '').replace(/\/rest\/v1\/?$/i, '');
   const key = (
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     process.env.SUPABASE_SECRET_KEY ||
     ''
   ).trim();
-  return { url, key };
+  return { url: rawUrl, key };
 }
 
 export function isSupabaseConfigured(): boolean {
