@@ -15,11 +15,13 @@ import {
   FileArchive,
   Sparkles,
   Globe,
+  Image as ImageIcon,
 } from 'lucide-react';
 import type { BlogPost } from '../BlogsPage';
 import type { TabType } from '../Navbar';
 import { BLOG_CATEGORIES } from '../../data/allBlogPosts';
 import { getAdminAuthHeaders } from '../../utils/authHeaders';
+import { useCatalog } from '../../context/CatalogContext';
 import {
   SAMPLE_BLOGS_CSV,
   SAMPLE_SEO_TEXT,
@@ -66,6 +68,7 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
   onTotalCountChange,
   onAuthExpired,
 }) => {
+  const { uploadImageFile } = useCatalog();
   const [subMode, setSubMode] = useState<BlogUploadMode>('seo-text');
   const [blogsState, setBlogsState] = useState<StoredBlogsState>({ customBlogs: [], deletedIds: [] });
   const [loading, setLoading] = useState(false);
@@ -83,6 +86,9 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
   const [relatedTool, setRelatedTool] = useState<TabType>('savings');
   const [relatedToolLabel, setRelatedToolLabel] = useState('Open Savings Calculator');
   const [featured, setFeatured] = useState(false);
+  const [coverImage, setCoverImage] = useState('');
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const [uploadingBulkImages, setUploadingBulkImages] = useState(false);
   const [excerpt, setExcerpt] = useState('');
   const [introduction, setIntroduction] = useState('');
   const [takeawaysText, setTakeawaysText] = useState('');
@@ -177,6 +183,7 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
     setRelatedTool('savings');
     setRelatedToolLabel('Open Savings Calculator');
     setFeatured(false);
+    setCoverImage('');
     setExcerpt('');
     setIntroduction('');
     setTakeawaysText('');
@@ -196,6 +203,7 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
     setRelatedTool(post.relatedTool);
     setRelatedToolLabel(post.relatedToolLabel);
     setFeatured(Boolean(post.featured));
+    setCoverImage(post.coverImage || '');
     setExcerpt(post.excerpt);
     setIntroduction(post.content.introduction);
     setTakeawaysText((post.content.takeaways || []).join('\n'));
@@ -500,6 +508,7 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
       relatedTool,
       relatedToolLabel: relatedToolLabel.trim() || 'Open Calculator',
       featured,
+      ...(coverImage.trim() ? { coverImage: coverImage.trim() } : {}),
       ...(seoTitle.trim() ? { seoTitle: seoTitle.trim() } : {}),
       ...(seoDescription.trim() ? { seoDescription: seoDescription.trim() } : {}),
       ...(seoKeywords.trim() ? { seoKeywords: seoKeywords.trim() } : {}),
@@ -522,6 +531,99 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
 
     const ok = await publishMultiplePosts([payload], `Published "${payload.title}" live to Blogs page.`);
     if (ok) resetComposer();
+  };
+
+  const handleComposerImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingCover(true);
+    setError('');
+    try {
+      const res = await uploadImageFile(file);
+      if (res.success && res.url) {
+        setCoverImage(res.url);
+      } else {
+        setError(res.error || 'Could not upload blog cover image.');
+      }
+    } finally {
+      setUploadingCover(false);
+    }
+  };
+
+  const handleBulkRowImageUpload = async (blogIndex: number, file: File) => {
+    setUploadingBulkImages(true);
+    setError('');
+    try {
+      const res = await uploadImageFile(file);
+      if (res.success && res.url) {
+        setBulkPreview((prev) =>
+          prev.map((item, idx) => (idx === blogIndex ? { ...item, coverImage: res.url } : item))
+        );
+        setNotice(`Attached image to "${bulkPreview[blogIndex]?.title || 'blog post'}".`);
+      } else {
+        setError(res.error || `Failed to upload image "${file.name}".`);
+      }
+    } finally {
+      setUploadingBulkImages(false);
+    }
+  };
+
+  const handleBulkMultiImagesUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0 || bulkPreview.length === 0) return;
+    setUploadingBulkImages(true);
+    setError('');
+    setNotice('');
+
+    const normalizeKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    let matchedCount = 0;
+
+    try {
+      const updated = [...bulkPreview];
+      for (const file of files) {
+        const stem = file.name.replace(/\.[^.]+$/, '');
+        const cleanStem = normalizeKey(stem);
+        if (!cleanStem) continue;
+
+        let targetIdx = updated.findIndex((b) => {
+          const idKey = normalizeKey(b.id);
+          const titleKey = normalizeKey(b.title);
+          const coverKey = b.coverImage ? normalizeKey(b.coverImage.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '')) : '';
+          return (
+            idKey === cleanStem ||
+            titleKey === cleanStem ||
+            (coverKey && coverKey === cleanStem)
+          );
+        });
+
+        if (targetIdx === -1) {
+          targetIdx = updated.findIndex((b) => {
+            const idKey = normalizeKey(b.id);
+            const titleKey = normalizeKey(b.title);
+            return idKey.includes(cleanStem) || cleanStem.includes(idKey) || titleKey.includes(cleanStem);
+          });
+        }
+
+        if (targetIdx !== -1) {
+          const res = await uploadImageFile(file);
+          if (res.success && res.url) {
+            updated[targetIdx] = { ...updated[targetIdx], coverImage: res.url };
+            matchedCount += 1;
+          }
+        }
+      }
+
+      setBulkPreview(updated);
+      setNotice(
+        matchedCount > 0
+          ? `Matched and uploaded ${matchedCount} cover image${matchedCount === 1 ? '' : 's'} to CSV rows. Click "Publish Blogs Live" to save.`
+          : 'No filenames matched the CSV blog slugs/titles. Tip: name images after each blog slug ID or use the per-row Upload button below.'
+      );
+    } finally {
+      setUploadingBulkImages(false);
+    }
   };
 
   const handleBulkFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1114,29 +1216,73 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
 
           {bulkPreview.length > 0 && (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-extrabold text-emerald-700">
                   Ready to publish {bulkPreview.length} blog article{bulkPreview.length > 1 ? 's' : ''}
                 </span>
-                <button
-                  type="button"
-                  onClick={handleBulkUploadSubmit}
-                  disabled={saving}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  <span>{saving ? 'Uploading...' : `Publish ${bulkPreview.length} Blogs Live`}</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+                    <ImageIcon className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>{uploadingBulkImages ? 'Uploading Images...' : 'Auto-Match & Upload Images'}</span>
+                    <input
+                      type="file"
+                      multiple
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      disabled={uploadingBulkImages}
+                      onChange={handleBulkMultiImagesUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleBulkUploadSubmit}
+                    disabled={saving || uploadingBulkImages}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    <span>{saving ? 'Uploading...' : `Publish ${bulkPreview.length} Blogs Live`}</span>
+                  </button>
+                </div>
               </div>
 
-              <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-200 max-h-60 overflow-y-auto">
-                {bulkPreview.map((b) => (
+              <div className="border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-200 max-h-72 overflow-y-auto">
+                {bulkPreview.map((b, idx) => (
                   <div key={b.id} className="p-3 text-xs flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="font-bold text-slate-900 truncate">{b.title}</div>
-                      <div className="text-[11px] text-slate-500 font-mono">{b.id} · {b.category}</div>
+                    <div className="flex items-center gap-3 min-w-0">
+                      {b.coverImage ? (
+                        <img
+                          src={b.coverImage}
+                          alt={b.title}
+                          referrerPolicy="no-referrer"
+                          className="w-12 h-9 rounded-lg object-cover border border-slate-200 shrink-0"
+                        />
+                      ) : (
+                        <div className="w-12 h-9 rounded-lg bg-slate-100 border border-dashed border-slate-300 flex items-center justify-center shrink-0 text-slate-400">
+                          <ImageIcon className="w-4 h-4" />
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 truncate">{b.title}</div>
+                        <div className="text-[11px] text-slate-500 font-mono truncate">{b.id} · {b.category}</div>
+                      </div>
                     </div>
-                    <span className="text-[11px] font-semibold text-slate-600 shrink-0">{b.readTime}</span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[11px] font-semibold text-slate-600 hidden sm:inline">{b.readTime}</span>
+                      <label className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                        {b.coverImage ? 'Change Photo' : 'Upload Photo'}
+                        <input
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp,image/gif"
+                          disabled={uploadingBulkImages}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (f) void handleBulkRowImageUpload(idx, f);
+                          }}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1269,6 +1415,52 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
                 />
                 <span>Featured</span>
               </label>
+            </div>
+          </div>
+
+          {/* Blog Cover Image Uploader (Saved to MySQL media_uploads + disk) */}
+          <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-bold text-slate-800">Blog Cover Image (Optional — Saved to MySQL)</span>
+              <div className="flex items-center gap-2">
+                <label className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold flex items-center gap-1.5 cursor-pointer">
+                  <ImageIcon className="w-3.5 h-3.5" />
+                  <span>{uploadingCover ? 'Uploading...' : 'Upload Image File'}</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    disabled={uploadingCover}
+                    onChange={handleComposerImageUpload}
+                    className="hidden"
+                  />
+                </label>
+                {coverImage && (
+                  <button
+                    type="button"
+                    onClick={() => setCoverImage('')}
+                    className="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 font-bold cursor-pointer"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+              {coverImage && (
+                <img
+                  src={coverImage}
+                  alt={title || 'Blog cover preview'}
+                  referrerPolicy="no-referrer"
+                  className="w-24 h-16 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+                />
+              )}
+              <input
+                type="text"
+                value={coverImage}
+                onChange={(e) => setCoverImage(e.target.value)}
+                placeholder="Paste image URL or upload file above (/uploads/...)"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono text-[11px]"
+              />
             </div>
           </div>
 
@@ -1547,20 +1739,30 @@ export const AdminBlogsPanel: React.FC<AdminBlogsPanelProps> = ({
                 const isCustom = customIdSet.has(post.id);
                 return (
                   <div key={post.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70">
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-extrabold text-slate-900">{post.title}</span>
-                        <span className={`inline-flex items-center gap-1 text-[11px] font-bold ${isCustom ? 'text-blue-700' : 'text-slate-500'}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full ${isCustom ? 'bg-blue-600' : 'bg-slate-400'}`} />
-                          <span>{isCustom ? 'Admin Uploaded' : 'Built-in'}</span>
-                        </span>
-                      </div>
-                      <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
-                        <span>{post.category}</span>
-                        <span>·</span>
-                        <span className="font-mono">{post.id}</span>
-                        <span>·</span>
-                        <span>{post.readTime}</span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      {post.coverImage && (
+                        <img
+                          src={post.coverImage}
+                          alt={post.title}
+                          referrerPolicy="no-referrer"
+                          className="w-14 h-11 rounded-lg object-cover border border-slate-200 shrink-0"
+                        />
+                      )}
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className="font-extrabold text-slate-900">{post.title}</span>
+                          <span className={`inline-flex items-center gap-1 text-[11px] font-bold ${isCustom ? 'text-blue-700' : 'text-slate-500'}`}>
+                            <span className={`w-1.5 h-1.5 rounded-full ${isCustom ? 'bg-blue-600' : 'bg-slate-400'}`} />
+                            <span>{isCustom ? 'Admin Uploaded' : 'Built-in'}</span>
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
+                          <span>{post.category}</span>
+                          <span>·</span>
+                          <span className="font-mono">{post.id}</span>
+                          <span>·</span>
+                          <span>{post.readTime}</span>
+                        </div>
                       </div>
                     </div>
 

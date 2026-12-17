@@ -91,6 +91,10 @@ import {
   pushAllToMysql,
   getMysqlStatusSummary,
   recordMysqlSyncMeta,
+  mimeTypeFromExt,
+  saveMediaUploadToMysql,
+  loadMediaUploadFromMysql,
+  syncMediaUploadsWithMysql,
 } from "./src/server/mysqlSync";
 import {
   buildExportPayload,
@@ -274,7 +278,35 @@ async function startServer() {
       res.setHeader("Content-Security-Policy", "default-src 'none'");
       next();
     },
-    express.static(publicUploadsDir, { dotfiles: "deny" })
+    express.static(publicUploadsDir, { dotfiles: "deny" }),
+    async (req, res, next) => {
+      if (req.method !== "GET" && req.method !== "HEAD") return next();
+      const rawName = path.basename(String(req.path || "").split("?")[0]);
+      if (!rawName || !/^[a-zA-Z0-9._-]+$/.test(rawName) || rawName.includes("..")) {
+        return next();
+      }
+      try {
+        const media = await loadMediaUploadFromMysql(rawName);
+        if (!media) return next();
+        try {
+          const resolvedDir = path.resolve(publicUploadsDir);
+          const destPath = path.resolve(resolvedDir, rawName);
+          if (destPath.startsWith(resolvedDir + path.sep)) {
+            fs.writeFileSync(destPath, media.buffer);
+          }
+        } catch {
+          // Ignore read-only cache disk write error; still serve directly from MySQL
+        }
+        res.setHeader("Content-Type", media.mimeType);
+        res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+        if (req.method === "HEAD") {
+          return res.status(200).end();
+        }
+        return res.status(200).send(media.buffer);
+      } catch {
+        return next();
+      }
+    }
   );
   app.use("/assets", express.static(path.join(process.cwd(), "public", "assets"), { dotfiles: "deny" }));
 
@@ -1327,6 +1359,7 @@ Time: ${new Date().toISOString()}`,
               const destPath = path.resolve(publicUploadsDir, imgFilename);
               if (destPath.startsWith(path.resolve(publicUploadsDir) + path.sep)) {
                 fs.writeFileSync(destPath, imgCheck.buffer);
+                void saveMediaUploadToMysql(imgFilename, mimeTypeFromExt(imgCheck.ext), imgCheck.buffer);
                 coverImage = `/uploads/${imgFilename}`;
               }
             } catch {
@@ -2608,7 +2641,7 @@ Time: ${new Date().toISOString()}`,
   });
 
   // 1c. Direct Image File Upload API (Admin only, raster formats & magic-byte verified)
-  app.post("/api/catalog/upload-image", requireAdminAuth, (req, res) => {
+  app.post("/api/catalog/upload-image", requireAdminAuth, async (req, res) => {
     try {
       const { dataUrl, filename } = req.body;
       if (!dataUrl || typeof dataUrl !== "string") {
@@ -2627,6 +2660,7 @@ Time: ${new Date().toISOString()}`,
       const destPath = path.join(publicUploadsDir, uniqueFilename);
 
       fs.writeFileSync(destPath, validation.buffer);
+      await saveMediaUploadToMysql(uniqueFilename, mimeTypeFromExt(validation.ext), validation.buffer);
       console.log(`[Catalog] Uploaded and saved image to ${destPath}`);
 
       const publicUrl = `/uploads/${uniqueFilename}`;
@@ -3091,7 +3125,7 @@ Time: ${new Date().toISOString()}`,
         next();
       });
     },
-    (req, res) => {
+    async (req, res) => {
       try {
         const cleanSlug = sanitizeSlug(req.params.slug);
         if (!cleanSlug) {
@@ -3129,6 +3163,7 @@ Time: ${new Date().toISOString()}`,
         }
 
         fs.writeFileSync(destPath, uploadedFile.buffer);
+        await saveMediaUploadToMysql(filename, mimeTypeFromExt(check.ext), uploadedFile.buffer);
         const publicUrl = `/uploads/${filename}`;
         const origin = getRequestOrigin(req);
 
@@ -3278,6 +3313,13 @@ Time: ${new Date().toISOString()}`,
       } else if (pulled.error) {
         console.warn("[MySQL] Startup hydration notice:", pulled.error);
       }
+
+      const mediaSync = await syncMediaUploadsWithMysql(publicUploadsDir);
+      if (mediaSync.restored > 0 || mediaSync.backedUp > 0) {
+        console.log(
+          `[MySQL] Synced uploaded images (restored: ${mediaSync.restored}, backed up: ${mediaSync.backedUp})`
+        );
+      }
     } catch (err: any) {
       console.warn("[MySQL] Startup check skipped:", err?.message || err);
     }
@@ -3319,6 +3361,7 @@ Time: ${new Date().toISOString()}`,
         });
       }
 
+      await syncMediaUploadsWithMysql(publicUploadsDir);
       const status = await getMysqlStatusSummary(getLocalSyncCounts());
       return res.json({
         success: true,
@@ -3351,6 +3394,7 @@ Time: ${new Date().toISOString()}`,
         });
       }
 
+      await syncMediaUploadsWithMysql(publicUploadsDir);
       const summary = `Pulled ${applied.join(", ")} from Hostinger MySQL`;
       await recordMysqlSyncMeta({
         at: new Date().toISOString(),

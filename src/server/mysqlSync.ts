@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
 import type { EVModel } from "../data/evModels";
 
@@ -60,6 +62,13 @@ export const MYSQL_SCHEMA_STATEMENTS: string[] = [
     setting_key VARCHAR(191) NOT NULL PRIMARY KEY,
     setting_value LONGTEXT NOT NULL,
     updated_at DATETIME(3) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS media_uploads (
+    filename VARCHAR(255) NOT NULL PRIMARY KEY,
+    mime_type VARCHAR(120) NOT NULL DEFAULT 'application/octet-stream',
+    size_bytes INT NOT NULL DEFAULT 0,
+    data LONGBLOB NOT NULL,
+    created_at DATETIME(3) NOT NULL
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
@@ -1000,3 +1009,157 @@ export async function getMysqlStatusSummary(localCounts: {
     };
   }
 }
+
+export function mimeTypeFromExt(extOrFilename: string): string {
+  const lower = String(extOrFilename || "").toLowerCase();
+  const ext = lower.includes(".") ? lower.split(".").pop() || "" : lower;
+  if (ext === "png") return "image/png";
+  if (ext === "webp") return "image/webp";
+  if (ext === "gif") return "image/gif";
+  if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  return "application/octet-stream";
+}
+
+function sanitizeSafeMediaFilename(filename: string): string | null {
+  const base = path.basename(String(filename || "").trim());
+  if (!base || base.length > 220) return null;
+  if (!/^[a-zA-Z0-9._-]+$/.test(base) || base.includes("..")) return null;
+  const ext = path.extname(base).toLowerCase();
+  if (![".png", ".jpg", ".jpeg", ".webp", ".gif"].includes(ext)) return null;
+  return base;
+}
+
+export async function saveMediaUploadToMysql(
+  filename: string,
+  mimeType: string,
+  buffer: Buffer
+): Promise<boolean> {
+  const safeName = sanitizeSafeMediaFilename(filename);
+  if (!safeName || !Buffer.isBuffer(buffer) || buffer.length === 0) return false;
+  if (!isMysqlConfigured()) return false;
+
+  const pool = getMysqlPool();
+  if (!pool) return false;
+
+  const schema = await ensureMysqlSchema();
+  if (!schema.ok) return false;
+
+  try {
+    const nowDt = toMysqlDateTime();
+    await pool.execute(
+      `INSERT INTO media_uploads (filename, mime_type, size_bytes, data, created_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE
+         mime_type = VALUES(mime_type),
+         size_bytes = VALUES(size_bytes),
+         data = VALUES(data),
+         created_at = VALUES(created_at)`,
+      [safeName, mimeType || mimeTypeFromExt(safeName), buffer.length, buffer, nowDt]
+    );
+    return true;
+  } catch (err: any) {
+    console.warn(`[MySQL] Failed to store media "${safeName}":`, err?.message || err);
+    return false;
+  }
+}
+
+export async function loadMediaUploadFromMysql(
+  filename: string
+): Promise<{ buffer: Buffer; mimeType: string } | null> {
+  const safeName = sanitizeSafeMediaFilename(filename);
+  if (!safeName || !isMysqlConfigured()) return null;
+
+  const pool = getMysqlPool();
+  if (!pool) return null;
+
+  const schema = await ensureMysqlSchema();
+  if (!schema.ok) return null;
+
+  try {
+    const [rows] = await pool.query<RowDataPacket[]>(
+      `SELECT mime_type, data FROM media_uploads WHERE filename = ? LIMIT 1`,
+      [safeName]
+    );
+    const row = rows?.[0];
+    if (!row || !row.data) return null;
+    const buffer = Buffer.isBuffer(row.data) ? row.data : Buffer.from(row.data);
+    if (buffer.length === 0) return null;
+    return {
+      buffer,
+      mimeType: String(row.mime_type || mimeTypeFromExt(safeName)),
+    };
+  } catch (err: any) {
+    console.warn(`[MySQL] Failed to load media "${safeName}":`, err?.message || err);
+    return null;
+  }
+}
+
+export async function syncMediaUploadsWithMysql(
+  uploadsDir: string
+): Promise<{ restored: number; backedUp: number }> {
+  if (!isMysqlConfigured()) return { restored: 0, backedUp: 0 };
+
+  const pool = getMysqlPool();
+  if (!pool) return { restored: 0, backedUp: 0 };
+
+  const schema = await ensureMysqlSchema();
+  if (!schema.ok) return { restored: 0, backedUp: 0 };
+
+  let restored = 0;
+  let backedUp = 0;
+
+  try {
+    const resolvedDir = path.resolve(uploadsDir);
+    if (!fs.existsSync(resolvedDir)) {
+      fs.mkdirSync(resolvedDir, { recursive: true });
+    }
+
+    const [remoteRows] = await pool.query<RowDataPacket[]>(
+      `SELECT filename FROM media_uploads`
+    );
+    const remoteSet = new Set(remoteRows.map((r) => String(r.filename)));
+
+    // 1. Back up any local files not yet in MySQL
+    const localFiles = fs.readdirSync(resolvedDir);
+    for (const entry of localFiles) {
+      const safeName = sanitizeSafeMediaFilename(entry);
+      if (!safeName || remoteSet.has(safeName)) continue;
+      try {
+        const filePath = path.resolve(resolvedDir, safeName);
+        if (!filePath.startsWith(resolvedDir + path.sep)) continue;
+        const stat = fs.statSync(filePath);
+        if (!stat.isFile() || stat.size <= 0 || stat.size > 12 * 1024 * 1024) continue;
+        const buf = fs.readFileSync(filePath);
+        const saved = await saveMediaUploadToMysql(safeName, mimeTypeFromExt(safeName), buf);
+        if (saved) {
+          backedUp += 1;
+          remoteSet.add(safeName);
+        }
+      } catch {
+        // skip unreadable file
+      }
+    }
+
+    // 2. Restore any remote MySQL images missing from local disk (critical after fresh GitHub deploy)
+    const localSet = new Set(localFiles);
+    for (const remoteName of remoteSet) {
+      const safeName = sanitizeSafeMediaFilename(remoteName);
+      if (!safeName || localSet.has(safeName)) continue;
+      try {
+        const loaded = await loadMediaUploadFromMysql(safeName);
+        if (!loaded) continue;
+        const destPath = path.resolve(resolvedDir, safeName);
+        if (!destPath.startsWith(resolvedDir + path.sep)) continue;
+        fs.writeFileSync(destPath, loaded.buffer);
+        restored += 1;
+      } catch {
+        // skip write failure; GET /uploads/:filename still serves directly from MySQL
+      }
+    }
+  } catch (err: any) {
+    console.warn("[MySQL] Media uploads sync notice:", err?.message || err);
+  }
+
+  return { restored, backedUp };
+}
+

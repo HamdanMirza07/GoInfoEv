@@ -12,6 +12,7 @@ import {
   validateSafeImageUpload,
   verifyPassword,
 } from "./security";
+import { mimeTypeFromExt, saveMediaUploadToMysql } from "./mysqlSync";
 
 const SYNC_CONFIG_FILE = process.env.VERCEL
   ? path.join("/tmp", "goinfoev_sync_config.json")
@@ -410,6 +411,7 @@ export async function mirrorImageToLocalUploads(
       return { url: "", mirrored: false };
     }
     fs.writeFileSync(destPath, check.buffer);
+    void saveMediaUploadToMysql(filename, mimeTypeFromExt(check.ext), check.buffer);
     const publicUrl = `/uploads/${filename}`;
     cache.set(trimmed, publicUrl);
     return { url: publicUrl, mirrored: true };
@@ -432,6 +434,7 @@ export async function mirrorImageToLocalUploads(
         return { url: trimmed, mirrored: false };
       }
       fs.writeFileSync(destPath, buffer);
+      void saveMediaUploadToMysql(filename, mimeTypeFromExt(check.ext), buffer);
       const publicUrl = `/uploads/${filename}`;
       cache.set(trimmed, publicUrl);
       return { url: publicUrl, mirrored: true };
