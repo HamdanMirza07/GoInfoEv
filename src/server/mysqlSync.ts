@@ -914,13 +914,17 @@ export async function getMysqlStatusSummary(localCounts: {
   inquiries: number;
   subscriptions: number;
 }) {
+  const startedAt = Date.now();
   const configured = isMysqlConfigured();
   const targetLabel = getMysqlTargetLabel();
+  const checkedAt = new Date().toISOString();
   const baseResponse = {
     configured,
     connected: false,
     schemaReady: false,
     targetLabel,
+    latencyMs: null as number | null,
+    checkedAt,
     localCounts,
     remoteCounts: {
       evModels: 0,
@@ -947,6 +951,7 @@ export async function getMysqlStatusSummary(localCounts: {
   if (!schema.ok) {
     return {
       ...baseResponse,
+      checkedAt: new Date().toISOString(),
       error: schema.error || "Could not connect to Hostinger MySQL.",
     };
   }
@@ -976,6 +981,8 @@ export async function getMysqlStatusSummary(localCounts: {
       ...baseResponse,
       connected: true,
       schemaReady: true,
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      checkedAt: new Date().toISOString(),
       remoteCounts: {
         evModels: Number(mCnt?.[0]?.cnt ?? 0),
         customBlogs: Number(bCnt?.[0]?.cnt ?? 0),
@@ -988,6 +995,7 @@ export async function getMysqlStatusSummary(localCounts: {
   } catch (err: any) {
     return {
       ...baseResponse,
+      checkedAt: new Date().toISOString(),
       error: err?.message || "Could not query Hostinger MySQL tables.",
     };
   }

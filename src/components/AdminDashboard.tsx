@@ -82,6 +82,8 @@ interface MysqlStatusResponse {
   connected: boolean;
   schemaReady: boolean;
   targetLabel: string;
+  latencyMs?: number | null;
+  checkedAt?: string;
   localCounts: DbSyncCounts;
   remoteCounts: DbSyncCounts;
   lastSync: {
@@ -415,9 +417,59 @@ export const AdminDashboard: React.FC = () => {
       if (res.ok && isJson) {
         const data = await res.json();
         setMysqlStatus(data);
+      } else {
+        setMysqlStatus((prev) => ({
+          configured: prev?.configured ?? false,
+          connected: false,
+          schemaReady: false,
+          targetLabel: prev?.targetLabel ?? '',
+          latencyMs: null,
+          checkedAt: new Date().toISOString(),
+          localCounts: prev?.localCounts ?? {
+            evModels: totalCount,
+            customBlogs: liveBlogsCount,
+            customGuides: liveGuidesCount,
+            inquiries: 0,
+            subscriptions: subscriptions.length,
+          },
+          remoteCounts: prev?.remoteCounts ?? {
+            evModels: 0,
+            customBlogs: 0,
+            customGuides: 0,
+            inquiries: 0,
+            subscriptions: 0,
+          },
+          lastSync: prev?.lastSync ?? null,
+          error: `Hostinger MySQL status endpoint unavailable (HTTP ${res.status}).`,
+          schemaSql: prev?.schemaSql ?? '',
+        }));
       }
-    } catch {
-      // Ignore transient status fetch issues
+    } catch (err: any) {
+      setMysqlStatus((prev) => ({
+        configured: prev?.configured ?? false,
+        connected: false,
+        schemaReady: false,
+        targetLabel: prev?.targetLabel ?? '',
+        latencyMs: null,
+        checkedAt: new Date().toISOString(),
+        localCounts: prev?.localCounts ?? {
+          evModels: totalCount,
+          customBlogs: liveBlogsCount,
+          customGuides: liveGuidesCount,
+          inquiries: 0,
+          subscriptions: subscriptions.length,
+        },
+        remoteCounts: prev?.remoteCounts ?? {
+          evModels: 0,
+          customBlogs: 0,
+          customGuides: 0,
+          inquiries: 0,
+          subscriptions: 0,
+        },
+        lastSync: prev?.lastSync ?? null,
+        error: err?.message || 'Unable to reach server to check MySQL connection.',
+        schemaSql: prev?.schemaSql ?? '',
+      }));
     } finally {
       setMysqlLoading(false);
     }
@@ -1440,13 +1492,21 @@ export const AdminDashboard: React.FC = () => {
     setPinError('Your admin session expired. Please sign in again.');
   };
 
+  const mysqlConnState: 'checking' | 'connected' | 'error' | 'setup' = mysqlLoading && !mysqlStatus
+    ? 'checking'
+    : mysqlStatus?.connected && mysqlStatus?.schemaReady
+    ? 'connected'
+    : mysqlStatus?.configured
+    ? 'error'
+    : 'setup';
+
   const sidebarItems: {
     id: AdminSidebarTab;
     label: string;
     subtitle: string;
     icon: React.ReactNode;
-    badge?: number;
-    badgeTone?: 'amber' | 'neutral';
+    badge?: number | string;
+    badgeTone?: 'amber' | 'neutral' | 'emerald' | 'rose';
   }[] = [
     {
       id: 'fleet-csv',
@@ -1491,8 +1551,29 @@ export const AdminDashboard: React.FC = () => {
     {
       id: 'mysql-sync',
       label: 'Hostinger MySQL DB',
-      subtitle: 'Auto tables & Push/Pull backup',
+      subtitle:
+        mysqlConnState === 'connected'
+          ? mysqlStatus?.targetLabel || 'Connected & tables ready'
+          : mysqlConnState === 'error'
+          ? 'Connection error — check DB'
+          : mysqlConnState === 'checking'
+          ? 'Verifying connection...'
+          : 'Configure MYSQL_* vars',
       icon: <Database className="w-4 h-4" />,
+      badge:
+        mysqlConnState === 'connected'
+          ? 'Live'
+          : mysqlConnState === 'error'
+          ? 'Error'
+          : mysqlConnState === 'checking'
+          ? '...'
+          : 'Setup',
+      badgeTone:
+        mysqlConnState === 'connected'
+          ? 'emerald'
+          : mysqlConnState === 'error'
+          ? 'rose'
+          : 'amber',
     },
   ];
 
@@ -1555,6 +1636,10 @@ export const AdminDashboard: React.FC = () => {
                   className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums ${
                     item.badgeTone === 'amber'
                       ? 'bg-amber-400 text-slate-950'
+                      : item.badgeTone === 'emerald'
+                      ? 'bg-emerald-500 text-white'
+                      : item.badgeTone === 'rose'
+                      ? 'bg-rose-500 text-white'
                       : active
                       ? 'bg-slate-700 text-slate-100'
                       : 'bg-slate-200 text-slate-700'
@@ -1617,6 +1702,10 @@ export const AdminDashboard: React.FC = () => {
                       className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-bold tabular-nums shrink-0 mt-0.5 ${
                         item.badgeTone === 'amber'
                           ? 'bg-amber-400 text-slate-950'
+                          : item.badgeTone === 'emerald'
+                          ? 'bg-emerald-500 text-white'
+                          : item.badgeTone === 'rose'
+                          ? 'bg-rose-500 text-white'
                           : active
                           ? 'bg-slate-800 text-slate-200 border border-slate-700'
                           : 'bg-slate-100 text-slate-600 border border-slate-200'
@@ -1673,6 +1762,73 @@ export const AdminDashboard: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {/* Quick Hostinger MySQL Connection Status Indicator */}
+              <div
+                className={`inline-flex items-stretch rounded-xl border text-xs overflow-hidden shrink-0 ${
+                  mysqlConnState === 'connected'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                    : mysqlConnState === 'error'
+                    ? 'bg-rose-50 border-rose-200 text-rose-900'
+                    : mysqlConnState === 'checking'
+                    ? 'bg-slate-50 border-slate-200 text-slate-700'
+                    : 'bg-amber-50 border-amber-200 text-amber-900'
+                }`}
+                title={
+                  mysqlStatus?.error ||
+                  (mysqlConnState === 'connected'
+                    ? `Connected to Hostinger MySQL (${mysqlStatus?.targetLabel || 'MySQL'})${
+                        mysqlStatus?.checkedAt
+                          ? ` • Checked ${new Date(mysqlStatus.checkedAt).toLocaleTimeString()}`
+                          : ''
+                      }`
+                    : 'Click to inspect Hostinger MySQL configuration')
+                }
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAdminTab('mysql-sync');
+                    fetchMysqlStatus();
+                  }}
+                  className="px-3 py-2 flex items-center gap-1.5 font-extrabold hover:bg-black/5 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {mysqlConnState === 'checking' ? (
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-slate-600 shrink-0" />
+                  ) : mysqlConnState === 'connected' ? (
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  ) : mysqlConnState === 'error' ? (
+                    <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  ) : (
+                    <Database className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  )}
+                  <span>
+                    {mysqlConnState === 'checking'
+                      ? 'Checking MySQL...'
+                      : mysqlConnState === 'connected'
+                      ? 'MySQL: Connected'
+                      : mysqlConnState === 'error'
+                      ? 'MySQL: Error'
+                      : 'MySQL: Not Configured'}
+                  </span>
+                  {mysqlConnState === 'connected' && typeof mysqlStatus?.latencyMs === 'number' && (
+                    <span className="font-mono text-[11px] font-bold tabular-nums text-emerald-700">
+                      · {mysqlStatus.latencyMs}ms
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={fetchMysqlStatus}
+                  disabled={mysqlLoading}
+                  aria-label="Verify Hostinger MySQL connection"
+                  title="Verify Hostinger MySQL connection now"
+                  className="px-2.5 py-2 border-l border-current/15 hover:bg-black/5 disabled:opacity-60 transition-colors cursor-pointer flex items-center gap-1 font-bold whitespace-nowrap"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${mysqlLoading ? 'animate-spin' : ''}`} />
+                  <span className="hidden xl:inline">{mysqlLoading ? 'Testing' : 'Verify'}</span>
+                </button>
+              </div>
+
               <button
                 type="button"
                 onClick={handlePushToMysql}
@@ -2578,6 +2734,16 @@ export const AdminDashboard: React.FC = () => {
                         {mysqlStatus?.targetLabel && (
                           <span className="text-xs font-mono text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
                             {mysqlStatus.targetLabel}
+                          </span>
+                        )}
+                        {mysqlStatus?.connected && typeof mysqlStatus?.latencyMs === 'number' && (
+                          <span className="text-xs font-mono font-bold tabular-nums text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                            {mysqlStatus.latencyMs} ms ping
+                          </span>
+                        )}
+                        {mysqlStatus?.checkedAt && (
+                          <span className="text-[11px] font-mono tabular-nums text-slate-500">
+                            Checked {new Date(mysqlStatus.checkedAt).toLocaleTimeString()}
                           </span>
                         )}
                       </div>
