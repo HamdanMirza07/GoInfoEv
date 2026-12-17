@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "main": "dist/server.cjs",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "tsx server.ts",
     "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs && esbuild src/server/vercelHandler.ts --bundle --platform=node --format=cjs --packages=external --outfile=api/[...route].js --footer:js=\"if(module.exports&&typeof module.exports.default==='function'){module.exports=Object.assign(module.exports.default,module.exports);}\"",
@@ -13,7 +17,6 @@
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
-    "@supabase/supabase-js": "^2.120.0",
     "@tailwindcss/vite": "^4.1.14",
     "@types/d3": "^7.4.3",
     "@types/leaflet": "^1.9.22",
@@ -31,6 +34,7 @@
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "multer": "^2.5.0",
+    "mysql2": "^3.27.0",
     "nodemailer": "^9.1.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",

@@ -341,7 +341,7 @@ export const CatalogProvider: React.FC<{ children: ReactNode }> = ({ children })
     };
     window.addEventListener('storage', handleStorage);
 
-    // External sync refresh trigger (e.g. after Admin pulls snapshot from Supabase)
+    // External sync refresh trigger (e.g. after Admin pulls snapshot from Hostinger MySQL)
     const handleExternalRefresh = (event: Event) => {
       const detail = (event as CustomEvent<{ clearMeta?: boolean }>)?.detail;
       if (detail?.clearMeta) {

@@ -48,26 +48,8 @@ import {
   upsertProductsBySlug,
   verifyInboundSyncApiKey,
 } from './fleetSync';
-import {
-  SUPABASE_SCHEMA_SQL,
-  isSupabaseConfigured,
-  syncCatalogToSupabase,
-  upsertSingleModelToSupabase,
-  deleteSingleModelFromSupabase,
-  syncBlogsStateToSupabase,
-  syncGuidesStateToSupabase,
-  upsertInquiryToSupabase,
-  deleteInquiryFromSupabase,
-  upsertSubscriptionToSupabase,
-  deleteSubscriptionFromSupabase,
-  savePaymentConfigToSupabase,
-  fetchAllFromSupabase,
-  pushAllToSupabase,
-  getSupabaseStatusSummary,
-  recordSupabaseSyncMeta,
-} from './supabaseSync';
 
-// In-memory + /tmp + Supabase state for serverless instances on Vercel
+// In-memory + /tmp state for serverless instances
 const CWD_SUBSCRIPTIONS_FILE = path.join(process.cwd(), 'subscriptions.json');
 const TMP_SUBSCRIPTIONS_FILE = '/tmp/subscriptions.json';
 const CWD_PAYMENT_CONFIG_FILE = path.join(process.cwd(), 'payment-config.json');
@@ -606,67 +588,6 @@ function writePaymentConfigToDisk(cfg: any): void {
 
 let memoryPaymentConfig: any = readPaymentConfigFromDisk();
 
-let lastSupabaseHydrateAt = 0;
-
-function applyPulledToVercelMemory(pulled: Awaited<ReturnType<typeof fetchAllFromSupabase>>): string[] {
-  const applied: string[] = [];
-  if (pulled.hasCatalogData) {
-    memoryCatalog = pulled.catalogCleared ? [] : pulled.models;
-    catalogPersisted = true;
-    catalogUpdatedAt = pulled.catalogUpdatedAt || Date.now();
-    writeCatalogToDisk(memoryCatalog);
-    applied.push(`${memoryCatalog.length} EV models`);
-  }
-  if (pulled.hasBlogsData) {
-    memoryBlogs = pulled.blogsState;
-    writeBlogsToDisk(memoryBlogs);
-    applied.push(`${memoryBlogs.customBlogs.length} blogs`);
-  }
-  if (pulled.hasGuidesData) {
-    memoryGuides = pulled.guidesState;
-    writeGuidesToDisk(memoryGuides);
-    applied.push(`${memoryGuides.customGuides.length} guides`);
-  }
-  if (pulled.hasInquiriesData) {
-    memoryInquiries = pulled.inquiries;
-    writeInquiriesToDisk(memoryInquiries);
-    applied.push(`${memoryInquiries.length} inquiries`);
-  }
-  if (pulled.hasSubscriptionsData) {
-    memorySubscriptions = pulled.subscriptions;
-    writeSubscriptionsToDisk(memorySubscriptions);
-    applied.push(`${memorySubscriptions.length} users`);
-  }
-  if (pulled.paymentConfig && typeof pulled.paymentConfig === 'object') {
-    memoryPaymentConfig = {
-      ...defaultPaymentConfig,
-      ...pulled.paymentConfig,
-      pricing: {
-        ...defaultPaymentConfig.pricing,
-        ...(pulled.paymentConfig.pricing || {}),
-      },
-    };
-    writePaymentConfigToDisk(memoryPaymentConfig);
-    applied.push('payment settings');
-  }
-  return applied;
-}
-
-async function ensureHydratedFromSupabase(force = false): Promise<void> {
-  if (!isSupabaseConfigured()) return;
-  const now = Date.now();
-  if (!force && now - lastSupabaseHydrateAt < 15_000) return;
-  try {
-    const pulled = await fetchAllFromSupabase();
-    lastSupabaseHydrateAt = Date.now();
-    if (pulled.ok && pulled.schemaReady) {
-      applyPulledToVercelMemory(pulled);
-    }
-  } catch {
-    // gracefully fall back to local /tmp cache
-  }
-}
-
 function getOrigin(req: any): string {
   if (process.env.APP_URL && process.env.APP_URL.trim()) {
     return process.env.APP_URL.trim().replace(/\/+$/, '');
@@ -808,11 +729,6 @@ export default async function handler(req: any, res: any) {
     return res.status(200).send(generateRobotsTxt(CANONICAL_ORIGIN));
   }
 
-  // Hydrate live data from Supabase (if configured) before SSR, sitemap, or API handlers
-  if (urlPath !== '/api/health' && urlPath !== '/api/admin/supabase/pull' && urlPath !== '/api/admin/supabase/push') {
-    await ensureHydratedFromSupabase();
-  }
-
   if (routeParam === 'sitemap.xml' || urlPath === '/sitemap.xml') {
     const catalogModels = catalogPersisted ? memoryCatalog : readCatalogFromDisk().models;
     const xml = generateSitemapXml(catalogModels, getMergedVercelBlogs(), CANONICAL_ORIGIN);
@@ -898,11 +814,6 @@ export default async function handler(req: any, res: any) {
       },
     };
     writePaymentConfigToDisk(memoryPaymentConfig);
-    if (isSupabaseConfigured()) {
-      try {
-        await savePaymentConfigToSupabase(memoryPaymentConfig);
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       message: 'Payment settings updated successfully',
@@ -915,9 +826,7 @@ export default async function handler(req: any, res: any) {
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.setHeader('Pragma', 'no-cache');
     res.setHeader('Expires', '0');
-    if (!isSupabaseConfigured()) {
-      syncMemoryCatalogFromTmp();
-    }
+    syncMemoryCatalogFromTmp();
     return res.status(200).json({
       success: true,
       count: memoryCatalog.length,
@@ -933,11 +842,6 @@ export default async function handler(req: any, res: any) {
     }
     memoryCatalog = [];
     writeCatalogToDisk(memoryCatalog);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncCatalogToSupabase(memoryCatalog, { cleared: true, direction: 'auto' });
-      } catch {}
-    }
     return res.status(200).json({ success: true, count: 0, models: [], persisted: true, updatedAt: catalogUpdatedAt });
   }
 
@@ -952,11 +856,6 @@ export default async function handler(req: any, res: any) {
       return b !== targetBrand && normalizeBrandMatchKey(b) !== normalizeBrandMatchKey(targetBrand);
     });
     writeCatalogToDisk(memoryCatalog);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncCatalogToSupabase(memoryCatalog, { cleared: memoryCatalog.length === 0, direction: 'auto' });
-      } catch {}
-    }
     return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
@@ -978,11 +877,6 @@ export default async function handler(req: any, res: any) {
       memoryCatalog[idx] = savedModel;
     }
     writeCatalogToDisk(memoryCatalog);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertSingleModelToSupabase(savedModel, idx === -1 ? 0 : idx);
-      } catch {}
-    }
     return res.status(200).json({ success: true, model: savedModel, count: memoryCatalog.length, updatedAt: catalogUpdatedAt });
   }
 
@@ -993,11 +887,6 @@ export default async function handler(req: any, res: any) {
     const targetId = decodeURIComponent(url.replace('/api/catalog/models/', '').trim());
     memoryCatalog = memoryCatalog.filter(m => String(m?.id || '').trim() !== targetId);
     writeCatalogToDisk(memoryCatalog);
-    if (isSupabaseConfigured()) {
-      try {
-        await deleteSingleModelFromSupabase(targetId);
-      } catch {}
-    }
     return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
@@ -1017,11 +906,6 @@ export default async function handler(req: any, res: any) {
       memoryCatalog = savedModels;
     }
     writeCatalogToDisk(memoryCatalog);
-    if (chunkMode !== 'start' && isSupabaseConfigured()) {
-      try {
-        await syncCatalogToSupabase(memoryCatalog, { cleared: memoryCatalog.length === 0, direction: 'auto' });
-      } catch {}
-    }
     return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, persisted: true, updatedAt: catalogUpdatedAt });
   }
 
@@ -1035,11 +919,6 @@ export default async function handler(req: any, res: any) {
     try {
       if (fs.existsSync(TMP_CATALOG_FILE)) fs.unlinkSync(TMP_CATALOG_FILE);
     } catch {}
-    if (isSupabaseConfigured()) {
-      try {
-        await syncCatalogToSupabase(memoryCatalog, { cleared: false, direction: 'auto' });
-      } catch {}
-    }
     return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
@@ -1058,11 +937,6 @@ export default async function handler(req: any, res: any) {
       targetBrand
     );
     writeCatalogToDisk(memoryCatalog);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncCatalogToSupabase(memoryCatalog, { cleared: memoryCatalog.length === 0, direction: 'auto' });
-      } catch {}
-    }
     return res.status(200).json({ success: true, count: memoryCatalog.length, models: memoryCatalog, updatedAt: catalogUpdatedAt });
   }
 
@@ -1112,11 +986,6 @@ export default async function handler(req: any, res: any) {
       existing.passwordHash = passHash;
       existing.updatedAt = new Date().toISOString();
       writeSubscriptionsToDisk(memorySubscriptions);
-      if (isSupabaseConfigured()) {
-        try {
-          await upsertSubscriptionToSupabase(existing);
-        } catch {}
-      }
       const { passwordHash: _unused, ...safeUser } = existing;
       const userToken = signAuthToken({
         role: 'user',
@@ -1145,11 +1014,6 @@ export default async function handler(req: any, res: any) {
     };
     memorySubscriptions.unshift(newUser);
     writeSubscriptionsToDisk(memorySubscriptions);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertSubscriptionToSupabase(newUser);
-      } catch {}
-    }
     const { passwordHash: _unused, ...safeUser } = newUser;
     const userToken = signAuthToken({
       role: 'user',
@@ -1216,11 +1080,6 @@ export default async function handler(req: any, res: any) {
     }
 
     writeSubscriptionsToDisk(memorySubscriptions);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertSubscriptionToSupabase(user);
-      } catch {}
-    }
 
     const { passwordHash: _unused, ...safeUser } = user;
     const userToken = signAuthToken({
@@ -1260,11 +1119,6 @@ export default async function handler(req: any, res: any) {
     if (user.status === 'approved') {
       user.updatedAt = new Date().toISOString();
       writeSubscriptionsToDisk(memorySubscriptions);
-      if (isSupabaseConfigured()) {
-        try {
-          await upsertSubscriptionToSupabase(user);
-        } catch {}
-      }
       const { passwordHash: _unused, ...safeUser } = user;
       return res.status(200).json({
         status: 'approved',
@@ -1279,11 +1133,6 @@ export default async function handler(req: any, res: any) {
       user.freeUsesCount = (user.freeUsesCount || 0) + 1;
       user.updatedAt = new Date().toISOString();
       writeSubscriptionsToDisk(memorySubscriptions);
-      if (isSupabaseConfigured()) {
-        try {
-          await upsertSubscriptionToSupabase(user);
-        } catch {}
-      }
     }
     const isLocked = (user.freeUsesCount || 0) >= MAX_FREE;
     const { passwordHash: _unused, ...safeUser } = user;
@@ -1433,11 +1282,6 @@ export default async function handler(req: any, res: any) {
       item.disallowedReason = sanitizeText(reason, 250) || 'Subscription disallowed by Admin';
     }
     writeSubscriptionsToDisk(memorySubscriptions);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertSubscriptionToSupabase(item);
-      } catch {}
-    }
     const { passwordHash: _u, ...safeItem } = item;
     return res.status(200).json({ success: true, message: `User status changed to ${status}`, user: safeItem });
   }
@@ -1455,11 +1299,6 @@ export default async function handler(req: any, res: any) {
     user.freeUsesCount = 0;
     user.updatedAt = new Date().toISOString();
     writeSubscriptionsToDisk(memorySubscriptions);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertSubscriptionToSupabase(user);
-      } catch {}
-    }
     const { passwordHash: _u, ...safeUser } = user;
     return res.status(200).json({ success: true, message: 'Free calculator uses reset to 7', user: safeUser });
   }
@@ -1494,11 +1333,6 @@ export default async function handler(req: any, res: any) {
     };
     memorySubscriptions.unshift(newSub);
     writeSubscriptionsToDisk(memorySubscriptions);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertSubscriptionToSupabase(newSub);
-      } catch {}
-    }
     return res.status(201).json({ success: true, user: newSub });
   }
 
@@ -1510,11 +1344,6 @@ export default async function handler(req: any, res: any) {
     const targetId = decodeURIComponent(subDeleteMatch[1] || '');
     memorySubscriptions = memorySubscriptions.filter((s) => s.id !== targetId);
     writeSubscriptionsToDisk(memorySubscriptions);
-    if (isSupabaseConfigured()) {
-      try {
-        await deleteSubscriptionFromSupabase(targetId);
-      } catch {}
-    }
     return res.status(200).json({ success: true, message: 'Subscription deleted successfully' });
   }
 
@@ -1636,11 +1465,6 @@ export default async function handler(req: any, res: any) {
           company.toLowerCase() === 'all' ? undefined : company
         );
         writeCatalogToDisk(memoryCatalog);
-        if (isSupabaseConfigured()) {
-          try {
-            await syncCatalogToSupabase(memoryCatalog, { cleared: memoryCatalog.length === 0, direction: 'auto' });
-          } catch {}
-        }
         recordSyncHistory(`Pulled ${extracted.length} ${company} models`);
       }
 
@@ -1710,11 +1534,6 @@ export default async function handler(req: any, res: any) {
     );
     memoryCatalog = nextCatalog;
     writeCatalogToDisk(memoryCatalog);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncCatalogToSupabase(memoryCatalog, { cleared: memoryCatalog.length === 0, direction: 'auto' });
-      } catch {}
-    }
     recordSyncHistory(`Product Sync API: ${createdCount} created, ${updatedCount} updated`);
 
     return res.status(200).json({
@@ -1794,11 +1613,6 @@ export default async function handler(req: any, res: any) {
       image: imageUrl,
     };
     writeCatalogToDisk(memoryCatalog);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertSingleModelToSupabase(memoryCatalog[existingIdx], existingIdx);
-      } catch {}
-    }
 
     return res.status(200).json({
       success: true,
@@ -1849,11 +1663,6 @@ export default async function handler(req: any, res: any) {
       .filter((m): m is EVModel => Boolean(m));
     memoryCatalog = mergeCatalogCompanyWise(memoryCatalog, normalized, mode, targetCompany);
     writeCatalogToDisk(memoryCatalog);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncCatalogToSupabase(memoryCatalog, { cleared: memoryCatalog.length === 0, direction: 'auto' });
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       brand: targetCompany || normalized[0]?.brand || 'Mixed',
@@ -1865,9 +1674,7 @@ export default async function handler(req: any, res: any) {
 
   // 11. Blogs & Guides Management APIs
   if (url === '/api/blogs' && req.method === 'GET') {
-    if (!isSupabaseConfigured()) {
-      memoryBlogs = readBlogsFromDisk();
-    }
+    memoryBlogs = readBlogsFromDisk();
     return res.status(200).json({
       customBlogs: memoryBlogs.customBlogs,
       deletedIds: memoryBlogs.deletedIds,
@@ -1882,18 +1689,13 @@ export default async function handler(req: any, res: any) {
     if (!blog) {
       return res.status(400).json({ error: 'Blog title and content are required.' });
     }
-    if (!isSupabaseConfigured()) memoryBlogs = readBlogsFromDisk();
+    memoryBlogs = readBlogsFromDisk();
     memoryBlogs.customBlogs = [
       blog,
       ...memoryBlogs.customBlogs.filter((b) => b.id !== blog.id),
     ];
     memoryBlogs.deletedIds = memoryBlogs.deletedIds.filter((id) => id !== blog.id);
     writeBlogsToDisk(memoryBlogs);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncBlogsStateToSupabase(memoryBlogs);
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       blog,
@@ -1926,7 +1728,7 @@ export default async function handler(req: any, res: any) {
       return res.status(400).json({ error: 'No valid blog articles found in upload.' });
     }
 
-    if (!isSupabaseConfigured()) memoryBlogs = readBlogsFromDisk();
+    memoryBlogs = readBlogsFromDisk();
     const incomingIds = new Set(sanitized.map((b) => b.id));
     memoryBlogs.customBlogs = [
       ...sanitized,
@@ -1934,11 +1736,6 @@ export default async function handler(req: any, res: any) {
     ];
     memoryBlogs.deletedIds = memoryBlogs.deletedIds.filter((id) => !incomingIds.has(id));
     writeBlogsToDisk(memoryBlogs);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncBlogsStateToSupabase(memoryBlogs);
-      } catch {}
-    }
 
     return res.status(200).json({
       success: true,
@@ -1999,7 +1796,7 @@ export default async function handler(req: any, res: any) {
       });
     }
 
-    if (!isSupabaseConfigured()) memoryBlogs = readBlogsFromDisk();
+    memoryBlogs = readBlogsFromDisk();
     const incomingIds = new Set(sanitized.map((b) => b.id));
     memoryBlogs.customBlogs = [
       ...sanitized,
@@ -2007,11 +1804,6 @@ export default async function handler(req: any, res: any) {
     ];
     memoryBlogs.deletedIds = memoryBlogs.deletedIds.filter((id) => !incomingIds.has(id));
     writeBlogsToDisk(memoryBlogs);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncBlogsStateToSupabase(memoryBlogs);
-      } catch {}
-    }
 
     return res.status(200).json({
       success: true,
@@ -2030,14 +1822,9 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'Admin authentication required.' });
     }
     const targetId = sanitizeSlug(decodeURIComponent(blogRestoreMatch[1] || ''));
-    if (!isSupabaseConfigured()) memoryBlogs = readBlogsFromDisk();
+    memoryBlogs = readBlogsFromDisk();
     memoryBlogs.deletedIds = memoryBlogs.deletedIds.filter((id) => id !== targetId);
     writeBlogsToDisk(memoryBlogs);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncBlogsStateToSupabase(memoryBlogs);
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       id: targetId,
@@ -2055,18 +1842,13 @@ export default async function handler(req: any, res: any) {
     if (!targetId) {
       return res.status(400).json({ error: 'Invalid blog ID.' });
     }
-    if (!isSupabaseConfigured()) memoryBlogs = readBlogsFromDisk();
+    memoryBlogs = readBlogsFromDisk();
     memoryBlogs.customBlogs = memoryBlogs.customBlogs.filter((b) => b.id !== targetId);
     const isDefault = ALL_BLOG_POSTS.some((b) => b.id === targetId);
     if (isDefault && !memoryBlogs.deletedIds.includes(targetId)) {
       memoryBlogs.deletedIds.push(targetId);
     }
     writeBlogsToDisk(memoryBlogs);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncBlogsStateToSupabase(memoryBlogs);
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       id: targetId,
@@ -2077,9 +1859,7 @@ export default async function handler(req: any, res: any) {
 
   // Guides endpoints
   if (url === '/api/guides' && req.method === 'GET') {
-    if (!isSupabaseConfigured()) {
-      memoryGuides = readGuidesFromDisk();
-    }
+    memoryGuides = readGuidesFromDisk();
     return res.status(200).json({
       customGuides: memoryGuides.customGuides,
       deletedIds: memoryGuides.deletedIds,
@@ -2094,18 +1874,13 @@ export default async function handler(req: any, res: any) {
     if (!guide) {
       return res.status(400).json({ error: 'Guide title and summary are required.' });
     }
-    if (!isSupabaseConfigured()) memoryGuides = readGuidesFromDisk();
+    memoryGuides = readGuidesFromDisk();
     memoryGuides.customGuides = [
       guide,
       ...memoryGuides.customGuides.filter((g) => g.id !== guide.id),
     ];
     memoryGuides.deletedIds = memoryGuides.deletedIds.filter((id) => id !== guide.id);
     writeGuidesToDisk(memoryGuides);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncGuidesStateToSupabase(memoryGuides);
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       guide,
@@ -2133,7 +1908,7 @@ export default async function handler(req: any, res: any) {
     if (sanitized.length === 0) {
       return res.status(400).json({ error: 'No valid guides found in upload.' });
     }
-    if (!isSupabaseConfigured()) memoryGuides = readGuidesFromDisk();
+    memoryGuides = readGuidesFromDisk();
     const incomingIds = new Set(sanitized.map((g) => g.id));
     memoryGuides.customGuides = [
       ...sanitized,
@@ -2141,11 +1916,6 @@ export default async function handler(req: any, res: any) {
     ];
     memoryGuides.deletedIds = memoryGuides.deletedIds.filter((id) => !incomingIds.has(id));
     writeGuidesToDisk(memoryGuides);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncGuidesStateToSupabase(memoryGuides);
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       importedCount: sanitized.length,
@@ -2160,14 +1930,9 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'Admin authentication required.' });
     }
     const targetId = sanitizeSlug(decodeURIComponent(guideRestoreMatch[1] || ''));
-    if (!isSupabaseConfigured()) memoryGuides = readGuidesFromDisk();
+    memoryGuides = readGuidesFromDisk();
     memoryGuides.deletedIds = memoryGuides.deletedIds.filter((id) => id !== targetId);
     writeGuidesToDisk(memoryGuides);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncGuidesStateToSupabase(memoryGuides);
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       id: targetId,
@@ -2185,17 +1950,12 @@ export default async function handler(req: any, res: any) {
     if (!targetId) {
       return res.status(400).json({ error: 'Invalid guide ID.' });
     }
-    if (!isSupabaseConfigured()) memoryGuides = readGuidesFromDisk();
+    memoryGuides = readGuidesFromDisk();
     memoryGuides.customGuides = memoryGuides.customGuides.filter((g) => g.id !== targetId);
     if (!memoryGuides.deletedIds.includes(targetId)) {
       memoryGuides.deletedIds.push(targetId);
     }
     writeGuidesToDisk(memoryGuides);
-    if (isSupabaseConfigured()) {
-      try {
-        await syncGuidesStateToSupabase(memoryGuides);
-      } catch {}
-    }
     return res.status(200).json({
       success: true,
       id: targetId,
@@ -2247,9 +2007,7 @@ export default async function handler(req: any, res: any) {
       source: 'website',
     };
 
-    memoryInquiries = isSupabaseConfigured()
-      ? [inquiry, ...memoryInquiries.filter((i) => i.id !== inquiry.id)]
-      : [inquiry, ...readInquiriesFromDisk()];
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
     writeInquiriesToDisk(memoryInquiries);
 
     const mailCfg = getVercelMailTransport();
@@ -2264,12 +2022,6 @@ export default async function handler(req: any, res: any) {
         });
         inquiry.status = 'dispatched';
         writeInquiriesToDisk(memoryInquiries);
-      } catch {}
-    }
-
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertInquiryToSupabase(inquiry);
       } catch {}
     }
 
@@ -2317,9 +2069,7 @@ export default async function handler(req: any, res: any) {
       source: 'website',
     };
 
-    memoryInquiries = isSupabaseConfigured()
-      ? [inquiry, ...memoryInquiries.filter((i) => i.id !== inquiry.id)]
-      : [inquiry, ...readInquiriesFromDisk()];
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
     writeInquiriesToDisk(memoryInquiries);
 
     let emailDispatched = false;
@@ -2339,12 +2089,6 @@ export default async function handler(req: any, res: any) {
         inquiry.status = 'dispatched';
         dispatchMessage = `Email successfully dispatched via SMTP to both ${primaryEmail} and ${secondaryEmail}.`;
         writeInquiriesToDisk(memoryInquiries);
-      } catch {}
-    }
-
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertInquiryToSupabase(inquiry);
       } catch {}
     }
 
@@ -2369,7 +2113,7 @@ export default async function handler(req: any, res: any) {
     if (!checkAdminAuthorized(req)) {
       return res.status(401).json({ error: 'Admin authentication required.' });
     }
-    if (!isSupabaseConfigured()) memoryInquiries = readInquiriesFromDisk();
+    memoryInquiries = readInquiriesFromDisk();
     const pendingCount = memoryInquiries.filter((i) => i.status === 'logged' || i.status === 'dispatched').length;
     const calledCount = memoryInquiries.filter((i) => i.status === 'called').length;
     const resolvedCount = memoryInquiries.filter((i) => i.status === 'resolved').length;
@@ -2418,15 +2162,8 @@ export default async function handler(req: any, res: any) {
       source: 'admin-manual',
     };
 
-    memoryInquiries = isSupabaseConfigured()
-      ? [inquiry, ...memoryInquiries.filter((i) => i.id !== inquiry.id)]
-      : [inquiry, ...readInquiriesFromDisk()];
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
     writeInquiriesToDisk(memoryInquiries);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertInquiryToSupabase(inquiry);
-      } catch {}
-    }
     return res.status(201).json({ success: true, inquiry });
   }
 
@@ -2436,7 +2173,7 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'Admin authentication required.' });
     }
     const targetId = sanitizeText(decodeURIComponent(inquiryItemMatch[1] || ''), 64);
-    if (!isSupabaseConfigured()) memoryInquiries = readInquiriesFromDisk();
+    memoryInquiries = readInquiriesFromDisk();
     const idx = memoryInquiries.findIndex((item) => item.id === targetId);
     if (idx === -1) {
       return res.status(404).json({ error: 'Call request / inquiry not found.' });
@@ -2457,11 +2194,6 @@ export default async function handler(req: any, res: any) {
       updatedAt: new Date().toISOString(),
     };
     writeInquiriesToDisk(memoryInquiries);
-    if (isSupabaseConfigured()) {
-      try {
-        await upsertInquiryToSupabase(memoryInquiries[idx]);
-      } catch {}
-    }
     return res.status(200).json({ success: true, inquiry: memoryInquiries[idx] });
   }
 
@@ -2470,102 +2202,14 @@ export default async function handler(req: any, res: any) {
       return res.status(401).json({ error: 'Admin authentication required.' });
     }
     const targetId = sanitizeText(decodeURIComponent(inquiryItemMatch[1] || ''), 64);
-    if (!isSupabaseConfigured()) memoryInquiries = readInquiriesFromDisk();
+    memoryInquiries = readInquiriesFromDisk();
     const before = memoryInquiries.length;
     memoryInquiries = memoryInquiries.filter((item) => item.id !== targetId);
     if (memoryInquiries.length === before) {
       return res.status(404).json({ error: 'Inquiry not found.' });
     }
     writeInquiriesToDisk(memoryInquiries);
-    if (isSupabaseConfigured()) {
-      try {
-        await deleteInquiryFromSupabase(targetId);
-      } catch {}
-    }
     return res.status(200).json({ success: true, id: targetId });
-  }
-
-  // 12. Admin Supabase Persistent Cloud Sync Endpoints
-  const getVercelCounts = () => ({
-    evModels: memoryCatalog.length,
-    customBlogs: memoryBlogs.customBlogs.length,
-    customGuides: memoryGuides.customGuides.length,
-    inquiries: memoryInquiries.length,
-    subscriptions: memorySubscriptions.length,
-  });
-
-  if (url === '/api/admin/supabase/status' && req.method === 'GET') {
-    if (!checkAdminAuthorized(req)) {
-      return res.status(401).json({ error: 'Admin authentication required.' });
-    }
-    const summary = await getSupabaseStatusSummary(getVercelCounts());
-    return res.status(200).json({ success: true, ...summary });
-  }
-
-  if (url === '/api/admin/supabase/push' && req.method === 'POST') {
-    if (!checkAdminAuthorized(req)) {
-      return res.status(401).json({ error: 'Admin authentication required.' });
-    }
-    const result = await pushAllToSupabase(
-      {
-        models: memoryCatalog,
-        catalogCleared: memoryCatalog.length === 0,
-        blogsState: memoryBlogs,
-        guidesState: memoryGuides,
-        inquiries: memoryInquiries,
-        subscriptions: memorySubscriptions,
-        paymentConfig: memoryPaymentConfig,
-      },
-      'push'
-    );
-    if (!result.ok) {
-      return res.status(400).json({
-        error: result.error || 'Failed to push data to Supabase.',
-        schemaSql: SUPABASE_SCHEMA_SQL,
-      });
-    }
-    lastSupabaseHydrateAt = Date.now();
-    const status = await getSupabaseStatusSummary(getVercelCounts());
-    return res.status(200).json({
-      success: true,
-      summary: result.summary,
-      counts: result.counts,
-      status,
-    });
-  }
-
-  if (url === '/api/admin/supabase/pull' && req.method === 'POST') {
-    if (!checkAdminAuthorized(req)) {
-      return res.status(401).json({ error: 'Admin authentication required.' });
-    }
-    const pulled = await fetchAllFromSupabase();
-    if (!pulled.ok) {
-      return res.status(400).json({
-        error: pulled.error || 'Failed to pull data from Supabase.',
-        schemaSql: SUPABASE_SCHEMA_SQL,
-      });
-    }
-    const applied = applyPulledToVercelMemory(pulled);
-    if (applied.length === 0) {
-      return res.status(400).json({
-        error: "Supabase tables are connected, but empty. Click 'Push All Data to Supabase' first to upload your website database.",
-      });
-    }
-    lastSupabaseHydrateAt = Date.now();
-    const summary = `Pulled ${applied.join(', ')} from Supabase`;
-    await recordSupabaseSyncMeta({
-      at: new Date().toISOString(),
-      summary,
-      direction: 'pull',
-    });
-    const status = await getSupabaseStatusSummary(getVercelCounts());
-    return res.status(200).json({
-      success: true,
-      summary,
-      counts: getVercelCounts(),
-      paymentConfig: memoryPaymentConfig,
-      status,
-    });
   }
 
   return res.status(404).json({ error: 'API endpoint not found.' });

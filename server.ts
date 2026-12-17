@@ -23,15 +23,18 @@ import { extractBlogsFromZipData } from "./src/utils/blogParsers";
 import {
   ADMIN_COOKIE_NAME,
   USER_COOKIE_NAME,
+  applyAdminAuthSnapshot,
   clearAdminResetOtp,
   clearAuthCookie,
   createAdminResetOtp,
   createRateLimiter,
   escapeHtml,
   extractAuthToken,
+  getAdminAuthSnapshot,
   getAdminRecoveryEmail,
   hasStoredAdminPasscode,
   hashPassword,
+  isAdminPasscodeConfigured,
   isValidEmail,
   maskEmail,
   requireAdminAuth,
@@ -68,25 +71,27 @@ import {
   verifyInboundSyncApiKey,
 } from "./src/server/fleetSync";
 import {
-  SUPABASE_SCHEMA_SQL,
-  isSupabaseConfigured,
-  syncCatalogToSupabase,
-  upsertSingleModelToSupabase,
-  deleteSingleModelFromSupabase,
-  syncBlogsStateToSupabase,
-  syncGuidesStateToSupabase,
-  upsertInquiryToSupabase,
-  deleteInquiryFromSupabase,
-  syncInquiriesToSupabase,
-  upsertSubscriptionToSupabase,
-  deleteSubscriptionFromSupabase,
-  syncSubscriptionsToSupabase,
-  savePaymentConfigToSupabase,
-  fetchAllFromSupabase,
-  pushAllToSupabase,
-  getSupabaseStatusSummary,
-  recordSupabaseSyncMeta,
-} from "./src/server/supabaseSync";
+  HOSTINGER_MYSQL_SCHEMA_SQL,
+  ensureMysqlSchema,
+  isMysqlConfigured,
+  syncCatalogToMysql,
+  upsertSingleModelToMysql,
+  deleteSingleModelFromMysql,
+  syncBlogsStateToMysql,
+  syncGuidesStateToMysql,
+  upsertInquiryToMysql,
+  deleteInquiryFromMysql,
+  syncInquiriesToMysql,
+  upsertSubscriptionToMysql,
+  deleteSubscriptionFromMysql,
+  syncSubscriptionsToMysql,
+  savePaymentConfigToMysql,
+  saveAdminAuthToMysql,
+  fetchAllFromMysql,
+  pushAllToMysql,
+  getMysqlStatusSummary,
+  recordMysqlSyncMeta,
+} from "./src/server/mysqlSync";
 import { initializeApp } from "firebase/app";
 import { getFirestore, collection, getDocs, setDoc, doc, deleteDoc, getDoc, getDocFromServer } from "firebase/firestore";
 import firebaseConfig from "./firebase-applet-config.json";
@@ -179,20 +184,20 @@ try {
   console.warn("Could not read inquiries.json on startup:", err);
 }
 
-function saveInquiriesToDisk(singleInquiry?: ContactInquiry, opts?: { skipSupabaseSync?: boolean }) {
+function saveInquiriesToDisk(singleInquiry?: ContactInquiry, opts?: { skipDbSync?: boolean }) {
   try {
     fs.writeFileSync(inquiriesFilePath, JSON.stringify(contactInquiries.slice(0, 500), null, 2));
   } catch (fileErr) {
     console.warn("Could not write inquiries.json:", fileErr);
   }
-  if (!opts?.skipSupabaseSync && isSupabaseConfigured()) {
+  if (!opts?.skipDbSync && isMysqlConfigured()) {
     if (singleInquiry) {
-      void upsertInquiryToSupabase(singleInquiry).catch((err) =>
-        console.warn("[Supabase] Inquiry upsert skipped:", err?.message || err)
+      void upsertInquiryToMysql(singleInquiry).catch((err) =>
+        console.warn("[MySQL] Inquiry upsert skipped:", err?.message || err)
       );
     } else {
-      void syncInquiriesToSupabase(contactInquiries).catch((err) =>
-        console.warn("[Supabase] Inquiries sync skipped:", err?.message || err)
+      void syncInquiriesToMysql(contactInquiries).catch((err) =>
+        console.warn("[MySQL] Inquiries sync skipped:", err?.message || err)
       );
     }
   }
@@ -200,9 +205,9 @@ function saveInquiriesToDisk(singleInquiry?: ContactInquiry, opts?: { skipSupaba
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
 
-  if (!process.env.ADMIN_PASSCODE || !process.env.SESSION_SECRET) {
+  if (!isAdminPasscodeConfigured() || !process.env.SESSION_SECRET) {
     console.warn("[Security] ADMIN_PASSCODE or SESSION_SECRET env var not set; set strong secrets in production environment.");
   }
 
@@ -269,7 +274,12 @@ async function startServer() {
 
   // API Routes
   app.get("/api/health", (req, res) => {
-    res.json({ status: "ok", timestamp: new Date().toISOString() });
+    res.json({
+      status: "ok",
+      timestamp: new Date().toISOString(),
+      database: isMysqlConfigured() ? "mysql" : "file",
+      mysqlConfigured: isMysqlConfigured(),
+    });
   });
 
   app.get("/api/public-maps-config", (_req, res) => {
@@ -283,6 +293,12 @@ async function startServer() {
 
   // Admin Session Authentication
   app.post("/api/admin/login", adminLoginLimiter, (req, res) => {
+    if (!isAdminPasscodeConfigured()) {
+      return res.status(409).json({
+        code: "SETUP_REQUIRED",
+        error: "Admin passcode has not been initialized yet. Use Sign Up to set your initial admin passcode.",
+      });
+    }
     const passcode = typeof req.body?.passcode === "string" ? req.body.passcode : "";
     if (!verifyAdminPasscode(passcode)) {
       return res.status(401).json({ error: "Invalid admin security passcode." });
@@ -294,15 +310,56 @@ async function startServer() {
     return res.json({ success: true, token, expiresAt });
   });
 
+  // One-time Admin initial setup (only permitted when neither ADMIN_PASSCODE env nor stored hash exists)
+  app.post("/api/admin/bootstrap", adminLoginLimiter, (req, res) => {
+    if (isAdminPasscodeConfigured()) {
+      return res.status(403).json({
+        error: "Admin passcode is already configured. Please sign in with your passcode.",
+      });
+    }
+    const newPasscode = typeof req.body?.passcode === "string" ? req.body.passcode.trim() : "";
+    const email = typeof req.body?.email === "string" ? req.body.email.trim() : "";
+    if (newPasscode.length < 4 || newPasscode.length > 128) {
+      return res.status(400).json({ error: "Admin passcode must be at least 4 characters long." });
+    }
+    try {
+      updateAdminPasscode(newPasscode);
+      if (email) {
+        updateAdminRecoveryEmail(email);
+      }
+      if (isMysqlConfigured()) {
+        void saveAdminAuthToMysql(getAdminAuthSnapshot()).catch((err) =>
+          console.warn("[MySQL] Admin auth save skipped:", err?.message || err)
+        );
+      }
+      const maxAgeMs = 12 * 60 * 60 * 1000;
+      const expiresAt = Date.now() + maxAgeMs;
+      const token = signAuthToken({ role: "admin", sub: "admin", exp: expiresAt });
+      setAuthCookie(res, req, ADMIN_COOKIE_NAME, token, maxAgeMs);
+      return res.status(201).json({ success: true, token, expiresAt });
+    } catch (err: any) {
+      return res.status(400).json({ error: err?.message || "Failed to initialize admin passcode." });
+    }
+  });
+
   app.get("/api/admin/session", (req, res) => {
     const token = extractAuthToken(req, ADMIN_COOKIE_NAME);
     const verified = verifyAuthToken(token);
+    const configured = isAdminPasscodeConfigured();
 
     if (verified && verified.role === "admin") {
-      return res.json({ authenticated: true, passcodeConfigured: true });
+      return res.json({
+        authenticated: true,
+        passcodeConfigured: configured,
+        needsInitialSetup: !configured,
+      });
     }
 
-    return res.json({ authenticated: false, passcodeConfigured: true });
+    return res.json({
+      authenticated: false,
+      passcodeConfigured: configured,
+      needsInitialSetup: !configured,
+    });
   });
 
   app.post("/api/admin/logout", (req, res) => {
@@ -475,6 +532,11 @@ If you did not request this reset, ignore this email — your Admin Passcode has
 
     try {
       updateAdminPasscode(newPasscode);
+      if (isMysqlConfigured()) {
+        void saveAdminAuthToMysql(getAdminAuthSnapshot()).catch((err) =>
+          console.warn("[MySQL] Admin auth save skipped:", err?.message || err)
+        );
+      }
     } catch (err: any) {
       return res.status(400).json({ error: err?.message || "Failed to update passcode." });
     }
@@ -518,6 +580,11 @@ If you did not request this reset, ignore this email — your Admin Passcode has
       let savedEmail = getAdminRecoveryEmail();
       if (recoveryEmail) {
         savedEmail = updateAdminRecoveryEmail(recoveryEmail);
+      }
+      if (isMysqlConfigured()) {
+        void saveAdminAuthToMysql(getAdminAuthSnapshot()).catch((err) =>
+          console.warn("[MySQL] Admin auth save skipped:", err?.message || err)
+        );
       }
       return res.json({
         success: true,
@@ -1037,10 +1104,10 @@ Time: ${new Date().toISOString()}`,
     if (contactInquiries.length === before) {
       return res.status(404).json({ error: "Inquiry not found." });
     }
-    saveInquiriesToDisk(undefined, { skipSupabaseSync: true });
-    if (isSupabaseConfigured()) {
-      void deleteInquiryFromSupabase(targetId).catch((err) =>
-        console.warn("[Supabase] Inquiry delete skipped:", err?.message || err)
+    saveInquiriesToDisk(undefined, { skipDbSync: true });
+    if (isMysqlConfigured()) {
+      void deleteInquiryFromMysql(targetId).catch((err) =>
+        console.warn("[MySQL] Inquiry delete skipped:", err?.message || err)
       );
     }
     return res.json({ success: true, id: targetId });
@@ -1099,9 +1166,9 @@ Time: ${new Date().toISOString()}`,
     } catch (err) {
       console.error("Failed to save custom_blogs.json:", err);
     }
-    if (isSupabaseConfigured()) {
-      void syncBlogsStateToSupabase(storedBlogs).catch((err) =>
-        console.warn("[Supabase] Blogs sync skipped:", err?.message || err)
+    if (isMysqlConfigured()) {
+      void syncBlogsStateToMysql(storedBlogs).catch((err) =>
+        console.warn("[MySQL] Blogs sync skipped:", err?.message || err)
       );
     }
   }
@@ -1112,9 +1179,9 @@ Time: ${new Date().toISOString()}`,
     } catch (err) {
       console.error("Failed to save custom_guides.json:", err);
     }
-    if (isSupabaseConfigured()) {
-      void syncGuidesStateToSupabase(storedGuides).catch((err) =>
-        console.warn("[Supabase] Guides sync skipped:", err?.message || err)
+    if (isMysqlConfigured()) {
+      void syncGuidesStateToMysql(storedGuides).catch((err) =>
+        console.warn("[MySQL] Guides sync skipped:", err?.message || err)
       );
     }
   }
@@ -1830,9 +1897,9 @@ Time: ${new Date().toISOString()}`,
     } catch (err) {
       console.error("Failed to save payment-config.json:", err);
     }
-    if (isSupabaseConfigured()) {
-      void savePaymentConfigToSupabase(paymentConfig).catch((err) =>
-        console.warn("[Supabase] Payment config sync skipped:", err?.message || err)
+    if (isMysqlConfigured()) {
+      void savePaymentConfigToMysql(paymentConfig).catch((err) =>
+        console.warn("[MySQL] Payment config sync skipped:", err?.message || err)
       );
     }
   }
@@ -1924,20 +1991,20 @@ Time: ${new Date().toISOString()}`,
     console.warn("Could not read/write subscriptions.json:", err);
   }
 
-  function saveSubscriptions(singleSub?: SubscriptionRecord, opts?: { skipSupabaseSync?: boolean }) {
+  function saveSubscriptions(singleSub?: SubscriptionRecord, opts?: { skipDbSync?: boolean }) {
     try {
       fs.writeFileSync(subscriptionsFile, JSON.stringify(subscriptions, null, 2));
     } catch (err) {
       console.error("Failed to save subscriptions.json:", err);
     }
-    if (!opts?.skipSupabaseSync && isSupabaseConfigured()) {
+    if (!opts?.skipDbSync && isMysqlConfigured()) {
       if (singleSub) {
-        void upsertSubscriptionToSupabase(singleSub).catch((err) =>
-          console.warn("[Supabase] Subscription upsert skipped:", err?.message || err)
+        void upsertSubscriptionToMysql(singleSub).catch((err) =>
+          console.warn("[MySQL] Subscription upsert skipped:", err?.message || err)
         );
       } else {
-        void syncSubscriptionsToSupabase(subscriptions).catch((err) =>
-          console.warn("[Supabase] Subscriptions sync skipped:", err?.message || err)
+        void syncSubscriptionsToMysql(subscriptions).catch((err) =>
+          console.warn("[MySQL] Subscriptions sync skipped:", err?.message || err)
         );
       }
     }
@@ -2335,10 +2402,10 @@ Time: ${new Date().toISOString()}`,
   app.delete("/api/admin/subscriptions/:id", requireAdminAuth, (req, res) => {
     const { id } = req.params;
     subscriptions = subscriptions.filter(s => s.id !== id);
-    saveSubscriptions(undefined, { skipSupabaseSync: true });
-    if (isSupabaseConfigured()) {
-      void deleteSubscriptionFromSupabase(id).catch((err) =>
-        console.warn("[Supabase] Subscription delete skipped:", err?.message || err)
+    saveSubscriptions(undefined, { skipDbSync: true });
+    if (isMysqlConfigured()) {
+      void deleteSubscriptionFromMysql(id).catch((err) =>
+        console.warn("[MySQL] Subscription delete skipped:", err?.message || err)
       );
     }
     res.json({ success: true, message: "Subscription deleted successfully" });
@@ -2403,29 +2470,29 @@ Time: ${new Date().toISOString()}`,
     console.warn("[Catalog] Could not load custom_catalog.json, using default EV_MODELS:", err);
   }
 
-  function persistCatalogToDiskAndSupabase(opts?: {
+  function persistCatalogToDiskAndDb(opts?: {
     cleared?: boolean;
     upsertModel?: EVModel;
     sortOrder?: number;
     deleteModelId?: string;
-    deferSupabase?: boolean;
+    deferDbSync?: boolean;
   }) {
     catalogUpdatedAt = Date.now();
     fs.writeFileSync(catalogFile, JSON.stringify(liveCatalog, null, 2), "utf-8");
-    if (!opts?.deferSupabase && isSupabaseConfigured()) {
+    if (!opts?.deferDbSync && isMysqlConfigured()) {
       if (opts?.upsertModel) {
-        void upsertSingleModelToSupabase(opts.upsertModel, opts.sortOrder ?? 0).catch((err) =>
-          console.warn("[Supabase] EV model upsert skipped:", err?.message || err)
+        void upsertSingleModelToMysql(opts.upsertModel, opts.sortOrder ?? 0).catch((err) =>
+          console.warn("[MySQL] EV model upsert skipped:", err?.message || err)
         );
       } else if (opts?.deleteModelId) {
-        void deleteSingleModelFromSupabase(opts.deleteModelId).catch((err) =>
-          console.warn("[Supabase] EV model delete skipped:", err?.message || err)
+        void deleteSingleModelFromMysql(opts.deleteModelId).catch((err) =>
+          console.warn("[MySQL] EV model delete skipped:", err?.message || err)
         );
       } else {
-        void syncCatalogToSupabase(liveCatalog, {
+        void syncCatalogToMysql(liveCatalog, {
           cleared: Boolean(opts?.cleared),
           direction: "auto",
-        }).catch((err) => console.warn("[Supabase] EV catalog sync skipped:", err?.message || err));
+        }).catch((err) => console.warn("[MySQL] EV catalog sync skipped:", err?.message || err));
       }
     }
   }
@@ -2470,7 +2537,7 @@ Time: ${new Date().toISOString()}`,
     }
 
     try {
-      persistCatalogToDiskAndSupabase({ upsertModel: savedModel, sortOrder: index === -1 ? 0 : index });
+      persistCatalogToDiskAndDb({ upsertModel: savedModel, sortOrder: index === -1 ? 0 : index });
       console.log(`[Catalog] ${index === -1 ? "Added" : "Updated"} product '${id}' (${savedModel.brand} ${savedModel.model}) in custom_catalog.json`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
@@ -2488,7 +2555,7 @@ Time: ${new Date().toISOString()}`,
     liveCatalog = liveCatalog.filter(m => String(m?.id || '').trim() !== targetId);
     
     try {
-      persistCatalogToDiskAndSupabase({ deleteModelId: targetId });
+      persistCatalogToDiskAndDb({ deleteModelId: targetId });
       console.log(`[Catalog] Deleted product '${targetId}'. Count: ${prevCount} -> ${liveCatalog.length}`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
@@ -2511,7 +2578,7 @@ Time: ${new Date().toISOString()}`,
     const removedCount = prevCount - liveCatalog.length;
 
     try {
-      persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
+      persistCatalogToDiskAndDb({ cleared: liveCatalog.length === 0 });
       console.log(`[Catalog] Deleted brand fleet '${brand}' (${removedCount} models removed). Count: ${liveCatalog.length}`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
@@ -2525,7 +2592,7 @@ Time: ${new Date().toISOString()}`,
   app.delete("/api/catalog/clear", requireAdminAuth, (req, res) => {
     liveCatalog = [];
     try {
-      persistCatalogToDiskAndSupabase({ cleared: true });
+      persistCatalogToDiskAndDb({ cleared: true });
       console.log(`[Catalog] Cleared all models from custom_catalog.json`);
     } catch (e: any) {
       console.error("[Catalog] Failed to write custom_catalog.json:", e);
@@ -2577,9 +2644,9 @@ Time: ${new Date().toISOString()}`,
       liveCatalog = models;
     }
     try {
-      persistCatalogToDiskAndSupabase({
+      persistCatalogToDiskAndDb({
         cleared: liveCatalog.length === 0,
-        deferSupabase: chunkMode === "start",
+        deferDbSync: chunkMode === "start",
       });
       console.log(`[Catalog] Saved ${liveCatalog.length} models to custom_catalog.json`);
     } catch (e: any) {
@@ -2602,7 +2669,7 @@ Time: ${new Date().toISOString()}`,
       targetBrand
     );
     try {
-      persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
+      persistCatalogToDiskAndDb({ cleared: liveCatalog.length === 0 });
     } catch (e: any) {
       return res.status(500).json({ error: `Failed to persist imported models: ${e?.message || "Write error"}` });
     }
@@ -2617,9 +2684,9 @@ Time: ${new Date().toISOString()}`,
       if (fs.existsSync(catalogFile)) {
         fs.unlinkSync(catalogFile);
       }
-      if (isSupabaseConfigured()) {
-        void syncCatalogToSupabase(liveCatalog, { cleared: false, direction: "auto" }).catch((err) =>
-          console.warn("[Supabase] Catalog reset sync skipped:", err?.message || err)
+      if (isMysqlConfigured()) {
+        void syncCatalogToMysql(liveCatalog, { cleared: false, direction: "auto" }).catch((err) =>
+          console.warn("[MySQL] Catalog reset sync skipped:", err?.message || err)
         );
       }
       console.log(`[Catalog] Reset to factory baseline (${liveCatalog.length} models)`);
@@ -2803,7 +2870,7 @@ Time: ${new Date().toISOString()}`,
           mode,
           company.toLowerCase() === "all" ? undefined : company
         );
-        persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
+        persistCatalogToDiskAndDb({ cleared: liveCatalog.length === 0 });
         recordSyncHistory(
           `Pulled ${finalModels.length} ${company === "all" ? "all-brand" : company} models (${mirroredImagesCount} images mirrored)`
         );
@@ -2895,7 +2962,7 @@ Time: ${new Date().toISOString()}`,
       }
 
       liveCatalog = mergeCatalogCompanyWise(liveCatalog, finalModels, mode, targetCompany);
-      persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
+      persistCatalogToDiskAndDb({ cleared: liveCatalog.length === 0 });
 
       const summaryBrand = targetCompany || finalModels[0]?.brand || "Mixed";
       recordSyncHistory(
@@ -2979,7 +3046,7 @@ Time: ${new Date().toISOString()}`,
         validItems
       );
       liveCatalog = nextCatalog;
-      persistCatalogToDiskAndSupabase({ cleared: liveCatalog.length === 0 });
+      persistCatalogToDiskAndDb({ cleared: liveCatalog.length === 0 });
 
       recordSyncHistory(
         `Product Sync API: ${createdCount} created, ${updatedCount} updated`
@@ -3064,7 +3131,7 @@ Time: ${new Date().toISOString()}`,
           slug: cleanSlug,
           image: publicUrl,
         };
-        persistCatalogToDiskAndSupabase({
+        persistCatalogToDiskAndDb({
           upsertModel: liveCatalog[existingIdx],
           sortOrder: existingIdx,
         });
@@ -3087,7 +3154,7 @@ Time: ${new Date().toISOString()}`,
   );
 
   // ==========================================
-  // SUPABASE PERSISTENT CLOUD SYNC & STARTUP HYDRATION
+  // HOSTINGER MYSQL PERSISTENT SYNC & STARTUP HYDRATION
   // ==========================================
   function getLocalSyncCounts() {
     return {
@@ -3099,7 +3166,9 @@ Time: ${new Date().toISOString()}`,
     };
   }
 
-  function applyPulledSnapshotToServerState(pulled: Awaited<ReturnType<typeof fetchAllFromSupabase>>) {
+  function applyPulledSnapshotToServerState(
+    pulled: Awaited<ReturnType<typeof fetchAllFromMysql>>
+  ) {
     const appliedDatasets: string[] = [];
     if (pulled.hasCatalogData) {
       liveCatalog = pulled.catalogCleared ? [] : pulled.models;
@@ -3151,44 +3220,79 @@ Time: ${new Date().toISOString()}`,
       } catch {}
       appliedDatasets.push("payment settings");
     }
+    if ("adminAuth" in pulled && pulled.adminAuth) {
+      applyAdminAuthSnapshot(pulled.adminAuth);
+    }
     return appliedDatasets;
   }
 
-  async function hydrateAllFromSupabase() {
-    if (!isSupabaseConfigured()) return;
+  async function hydrateAllFromMysqlAndEnsureSchema() {
+    if (!isMysqlConfigured()) {
+      return;
+    }
+
     try {
-      const pulled = await fetchAllFromSupabase();
-      if (pulled.ok && pulled.schemaReady) {
+      const schema = await ensureMysqlSchema();
+      if (!schema.ok) {
+        console.warn("[MySQL] Auto-schema notice:", schema.error);
+        return;
+      }
+
+      const pulled = await fetchAllFromMysql();
+      const hasAnyData =
+        pulled.hasCatalogData ||
+        pulled.hasBlogsData ||
+        pulled.hasGuidesData ||
+        pulled.hasInquiriesData ||
+        pulled.hasSubscriptionsData ||
+        Boolean(pulled.paymentConfig);
+
+      if (pulled.ok && hasAnyData) {
         const applied = applyPulledSnapshotToServerState(pulled);
-        if (applied.length > 0) {
-          console.log(`[Supabase] Hydrated live data from Supabase: ${applied.join(", ")}`);
-        } else {
-          console.log("[Supabase] Connected cleanly; cloud tables ready for initial Push.");
+        console.log(`[MySQL] Auto-created/verified schema & loaded live data: ${applied.join(", ")}`);
+      } else if (pulled.ok) {
+        const seedRes = await pushAllToMysql(
+          {
+            models: liveCatalog,
+            catalogCleared: liveCatalog.length === 0,
+            blogsState: storedBlogs,
+            guidesState: storedGuides,
+            inquiries: contactInquiries,
+            subscriptions,
+            paymentConfig,
+            adminAuth: getAdminAuthSnapshot(),
+          },
+          "auto"
+        );
+        if (seedRes.ok) {
+          console.log(`[MySQL] Initialized empty Hostinger MySQL database cleanly (${seedRes.summary}).`);
+        } else if (seedRes.error) {
+          console.warn("[MySQL] Initial auto-seed notice:", seedRes.error);
         }
       } else if (pulled.error) {
-        console.warn("[Supabase] Startup hydration notice:", pulled.error);
+        console.warn("[MySQL] Startup hydration notice:", pulled.error);
       }
     } catch (err: any) {
-      console.warn("[Supabase] Startup hydration skipped:", err?.message || err);
+      console.warn("[MySQL] Startup check skipped:", err?.message || err);
     }
   }
 
-  await hydrateAllFromSupabase();
+  await hydrateAllFromMysqlAndEnsureSchema();
 
-  // Admin: Get Supabase connection, table counts & SQL schema
-  app.get("/api/admin/supabase/status", requireAdminAuth, async (_req, res) => {
+  // Admin: Get Hostinger MySQL status, row counts & schema
+  app.get("/api/admin/mysql/status", requireAdminAuth, async (_req, res) => {
     try {
-      const summary = await getSupabaseStatusSummary(getLocalSyncCounts());
+      const summary = await getMysqlStatusSummary(getLocalSyncCounts());
       return res.json({ success: true, ...summary });
     } catch (err: any) {
-      return res.status(500).json({ error: err?.message || "Failed to inspect Supabase status." });
+      return res.status(500).json({ error: err?.message || "Failed to inspect Hostinger MySQL status." });
     }
   });
 
-  // Admin: Push ALL website data (Catalog, Blogs, Guides, Inquiries, Subscriptions, Payment Config) to Supabase
-  app.post("/api/admin/supabase/push", requireAdminAuth, async (_req, res) => {
+  // Admin: Push ALL website data into Hostinger MySQL database
+  app.post("/api/admin/mysql/push", requireAdminAuth, async (_req, res) => {
     try {
-      const result = await pushAllToSupabase(
+      const result = await pushAllToMysql(
         {
           models: liveCatalog,
           catalogCleared: liveCatalog.length === 0,
@@ -3197,18 +3301,19 @@ Time: ${new Date().toISOString()}`,
           inquiries: contactInquiries,
           subscriptions,
           paymentConfig,
+          adminAuth: getAdminAuthSnapshot(),
         },
         "push"
       );
 
       if (!result.ok) {
         return res.status(400).json({
-          error: result.error || "Failed to push data to Supabase.",
-          schemaSql: SUPABASE_SCHEMA_SQL,
+          error: result.error || "Failed to push data to Hostinger MySQL.",
+          schemaSql: HOSTINGER_MYSQL_SCHEMA_SQL,
         });
       }
 
-      const status = await getSupabaseStatusSummary(getLocalSyncCounts());
+      const status = await getMysqlStatusSummary(getLocalSyncCounts());
       return res.json({
         success: true,
         summary: result.summary,
@@ -3217,37 +3322,37 @@ Time: ${new Date().toISOString()}`,
       });
     } catch (err: any) {
       return res.status(500).json({
-        error: err?.message || "Unexpected error pushing data to Supabase.",
+        error: err?.message || "Unexpected error pushing data to Hostinger MySQL.",
       });
     }
   });
 
-  // Admin: Pull ALL website data from Supabase into live server & disk cache
-  app.post("/api/admin/supabase/pull", requireAdminAuth, async (_req, res) => {
+  // Admin: Pull ALL website data from Hostinger MySQL into live server & disk cache
+  app.post("/api/admin/mysql/pull", requireAdminAuth, async (_req, res) => {
     try {
-      const pulled = await fetchAllFromSupabase();
+      const pulled = await fetchAllFromMysql();
       if (!pulled.ok) {
         return res.status(400).json({
-          error: pulled.error || "Failed to pull data from Supabase.",
-          schemaSql: SUPABASE_SCHEMA_SQL,
+          error: pulled.error || "Failed to pull data from Hostinger MySQL.",
+          schemaSql: HOSTINGER_MYSQL_SCHEMA_SQL,
         });
       }
 
       const applied = applyPulledSnapshotToServerState(pulled);
       if (applied.length === 0) {
         return res.status(400).json({
-          error: "Supabase tables are connected, but empty. Click 'Push All Data to Supabase' first to upload your current website database.",
+          error: "Hostinger MySQL tables are ready, but currently empty. Click 'Push All Data to MySQL' first.",
         });
       }
 
-      const summary = `Pulled ${applied.join(", ")} from Supabase`;
-      await recordSupabaseSyncMeta({
+      const summary = `Pulled ${applied.join(", ")} from Hostinger MySQL`;
+      await recordMysqlSyncMeta({
         at: new Date().toISOString(),
         summary,
         direction: "pull",
       });
 
-      const status = await getSupabaseStatusSummary(getLocalSyncCounts());
+      const status = await getMysqlStatusSummary(getLocalSyncCounts());
       return res.json({
         success: true,
         summary,
@@ -3257,7 +3362,7 @@ Time: ${new Date().toISOString()}`,
       });
     } catch (err: any) {
       return res.status(500).json({
-        error: err?.message || "Unexpected error pulling data from Supabase.",
+        error: err?.message || "Unexpected error pulling data from Hostinger MySQL.",
       });
     }
   });
@@ -3289,7 +3394,13 @@ Time: ${new Date().toISOString()}`,
   });
 
   // Vite development middleware or production static handling
-  if (process.env.NODE_ENV !== "production") {
+  const distPath = path.join(process.cwd(), "dist");
+  const isBuiltServerCjs = path.basename(process.argv[1] || "").endsWith(".cjs");
+  const isProductionMode =
+    process.env.NODE_ENV === "production" ||
+    (isBuiltServerCjs && fs.existsSync(path.join(distPath, "index.html")));
+
+  if (!isProductionMode) {
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
@@ -3334,7 +3445,6 @@ Time: ${new Date().toISOString()}`,
 
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath, { index: false }));
     app.get("*", (req, res) => {
       const indexPath = path.join(distPath, "index.html");

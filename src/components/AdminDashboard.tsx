@@ -38,7 +38,8 @@ import {
   Database,
   CloudUpload,
   CloudDownload,
-  Download
+  Download,
+  Server
 } from 'lucide-react';
 import { UserSubscription, SubscriptionStats, PaymentConfig } from '../types/subscription';
 import { AdminFleetManager } from './AdminFleetManager';
@@ -68,7 +69,7 @@ import {
 } from '../utils/authHeaders';
 import { getLocalUsersDb, saveLocalUsersDb } from '../context/SubscriptionContext';
 
-interface SupabaseSyncCounts {
+interface DbSyncCounts {
   evModels: number;
   customBlogs: number;
   customGuides: number;
@@ -76,13 +77,13 @@ interface SupabaseSyncCounts {
   subscriptions: number;
 }
 
-interface SupabaseStatusResponse {
+interface MysqlStatusResponse {
   configured: boolean;
   connected: boolean;
   schemaReady: boolean;
-  projectHost: string;
-  localCounts: SupabaseSyncCounts;
-  remoteCounts: SupabaseSyncCounts;
+  targetLabel: string;
+  localCounts: DbSyncCounts;
+  remoteCounts: DbSyncCounts;
   lastSync: {
     at: string;
     summary: string;
@@ -155,7 +156,7 @@ export const AdminDashboard: React.FC = () => {
     | 'payment-system'
     | 'blogs-panel'
     | 'guides-panel'
-    | 'supabase-sync';
+    | 'mysql-sync';
 
   const [adminTab, setAdminTab] = useState<AdminSidebarTab>(() => {
     if (typeof window !== 'undefined') {
@@ -167,7 +168,7 @@ export const AdminDashboard: React.FC = () => {
       }
       if (sub === 'blogs') return 'blogs-panel';
       if (sub === 'guides') return 'guides-panel';
-      if (sub === 'supabase' || sub === 'sync' || sub === 'cloud') return 'supabase-sync';
+      if (sub === 'sync' || sub === 'cloud' || sub === 'mysql' || sub === 'hostinger' || sub === 'database') return 'mysql-sync';
     }
     return 'fleet-csv';
   });
@@ -186,13 +187,13 @@ export const AdminDashboard: React.FC = () => {
   const [liveBlogsCount, setLiveBlogsCount] = useState<number>(0);
   const [liveGuidesCount, setLiveGuidesCount] = useState<number>(0);
 
-  // Supabase Cloud Sync state
-  const [supabaseStatus, setSupabaseStatus] = useState<SupabaseStatusResponse | null>(null);
-  const [supabaseLoading, setSupabaseLoading] = useState<boolean>(false);
-  const [supabaseBusy, setSupabaseBusy] = useState<'push' | 'pull' | null>(null);
-  const [supabaseNotice, setSupabaseNotice] = useState<string>('');
-  const [supabaseError, setSupabaseError] = useState<string>('');
-  const [showSqlSchema, setShowSqlSchema] = useState<boolean>(false);
+  // Hostinger MySQL Database Sync state
+  const [mysqlStatus, setMysqlStatus] = useState<MysqlStatusResponse | null>(null);
+  const [mysqlLoading, setMysqlLoading] = useState<boolean>(false);
+  const [mysqlBusy, setMysqlBusy] = useState<'push' | 'pull' | null>(null);
+  const [mysqlNotice, setMysqlNotice] = useState<string>('');
+  const [mysqlError, setMysqlError] = useState<string>('');
+  const [showMysqlSchema, setShowMysqlSchema] = useState<boolean>(false);
 
   // Data states
   const [subscriptions, setSubscriptions] = useState<UserSubscription[]>([]);
@@ -265,7 +266,10 @@ export const AdminDashboard: React.FC = () => {
         if (res.ok && isJson) {
           const data = await res.json();
           if (active) {
-            setHasCustomPasscode(true);
+            setHasCustomPasscode(Boolean(data.passcodeConfigured ?? true));
+            if (data.needsInitialSetup) {
+              setAuthMode('signup');
+            }
             if (data.authenticated) {
               if (data.token) {
                 setAdminToken(data.token);
@@ -395,10 +399,10 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const fetchSupabaseStatus = async () => {
-    setSupabaseLoading(true);
+  const fetchMysqlStatus = async () => {
+    setMysqlLoading(true);
     try {
-      const res = await fetch('/api/admin/supabase/status', {
+      const res = await fetch('/api/admin/mysql/status', {
         headers: getAdminAuthHeaders(),
         credentials: 'include',
       });
@@ -410,15 +414,12 @@ export const AdminDashboard: React.FC = () => {
       }
       if (res.ok && isJson) {
         const data = await res.json();
-        setSupabaseStatus(data);
-        if (data?.configured && data?.connected && !data?.schemaReady) {
-          setShowSqlSchema(true);
-        }
+        setMysqlStatus(data);
       }
     } catch {
       // Ignore transient status fetch issues
     } finally {
-      setSupabaseLoading(false);
+      setMysqlLoading(false);
     }
   };
 
@@ -427,16 +428,16 @@ export const AdminDashboard: React.FC = () => {
       fetchSubscriptions();
       fetchPaymentConfig();
       fetchSidebarSummaryCounts();
-      fetchSupabaseStatus();
+      fetchMysqlStatus();
     }
   }, [isAuthenticated]);
 
-  const handlePushToSupabase = async () => {
-    setSupabaseBusy('push');
-    setSupabaseNotice('');
-    setSupabaseError('');
+  const handlePushToMysql = async () => {
+    setMysqlBusy('push');
+    setMysqlNotice('');
+    setMysqlError('');
     try {
-      const res = await fetch('/api/admin/supabase/push', {
+      const res = await fetch('/api/admin/mysql/push', {
         method: 'POST',
         headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
         credentials: 'include',
@@ -448,37 +449,33 @@ export const AdminDashboard: React.FC = () => {
       }
       const data = isJson ? await res.json().catch(() => null) : null;
       if (!res.ok || !data?.success) {
-        setSupabaseError(
-          data?.error || 'Could not push data to Supabase. Check environment variables and SQL schema.'
+        setMysqlError(
+          data?.error || 'Could not push data to Hostinger MySQL. Verify MYSQL_* environment variables.'
         );
-        if (data?.schemaSql) {
-          setShowSqlSchema(true);
-        }
-        await fetchSupabaseStatus();
+        await fetchMysqlStatus();
         return;
       }
-
       if (data.status) {
-        setSupabaseStatus(data.status);
+        setMysqlStatus(data.status);
       } else {
-        await fetchSupabaseStatus();
+        await fetchMysqlStatus();
       }
-      setSupabaseNotice(
-        `Pushed live website database to Supabase (${data.summary || 'all tables synced'}). Future deploys will auto-load this data.`
+      setMysqlNotice(
+        `Saved full live database into Hostinger MySQL (${data.summary || 'all tables synced'}). Future deploys will keep this data.`
       );
     } catch (err: any) {
-      setSupabaseError(err?.message || 'Network error while pushing data to Supabase.');
+      setMysqlError(err?.message || 'Network error while pushing data to Hostinger MySQL.');
     } finally {
-      setSupabaseBusy(null);
+      setMysqlBusy(null);
     }
   };
 
-  const handlePullFromSupabase = async () => {
-    setSupabaseBusy('pull');
-    setSupabaseNotice('');
-    setSupabaseError('');
+  const handlePullFromMysql = async () => {
+    setMysqlBusy('pull');
+    setMysqlNotice('');
+    setMysqlError('');
     try {
-      const res = await fetch('/api/admin/supabase/pull', {
+      const res = await fetch('/api/admin/mysql/pull', {
         method: 'POST',
         headers: getAdminAuthHeaders({ 'Content-Type': 'application/json' }),
         credentials: 'include',
@@ -490,13 +487,10 @@ export const AdminDashboard: React.FC = () => {
       }
       const data = isJson ? await res.json().catch(() => null) : null;
       if (!res.ok || !data?.success) {
-        setSupabaseError(
-          data?.error || 'Could not pull data from Supabase. Verify your Supabase connection first.'
+        setMysqlError(
+          data?.error || 'Could not pull data from Hostinger MySQL. Verify your MySQL connection first.'
         );
-        if (data?.schemaSql) {
-          setShowSqlSchema(true);
-        }
-        await fetchSupabaseStatus();
+        await fetchMysqlStatus();
         return;
       }
 
@@ -519,23 +513,23 @@ export const AdminDashboard: React.FC = () => {
       ]);
 
       if (data.status) {
-        setSupabaseStatus(data.status);
+        setMysqlStatus(data.status);
       } else {
-        await fetchSupabaseStatus();
+        await fetchMysqlStatus();
       }
-      setSupabaseNotice(
-        `${data.summary || 'Pulled latest cloud data from Supabase'} and refreshed the live website.`
+      setMysqlNotice(
+        `${data.summary || 'Pulled latest data from Hostinger MySQL'} and refreshed the live website.`
       );
     } catch (err: any) {
-      setSupabaseError(err?.message || 'Network error while pulling data from Supabase.');
+      setMysqlError(err?.message || 'Network error while pulling data from Hostinger MySQL.');
     } finally {
-      setSupabaseBusy(null);
+      setMysqlBusy(null);
     }
   };
 
-  const handleDownloadSqlSchema = () => {
-    if (!supabaseStatus?.schemaSql) return;
-    downloadTextFile('supabase_schema.sql', supabaseStatus.schemaSql, 'application/sql;charset=utf-8');
+  const handleDownloadMysqlSchema = () => {
+    if (!mysqlStatus?.schemaSql) return;
+    downloadTextFile('hostinger_mysql_schema.sql', mysqlStatus.schemaSql, 'application/sql;charset=utf-8');
   };
 
   const handleSavePaymentConfig = async (e: React.FormEvent) => {
@@ -571,23 +565,43 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  const handleSignup = (e: React.FormEvent) => {
+  const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setPinError('');
     if (!signupEmail.trim() || !signupPin.trim() || signupPin.trim().length < 4) {
       setPinError('Please enter a valid email and a PIN of at least 4 characters.');
       return;
     }
+    setLoginLoading(true);
     try {
-      localStorage.setItem('goinfoev_admin_email', signupEmail.trim().toLowerCase());
-      localStorage.setItem('goinfoev_admin_pin', signupPin.trim());
-      setAdminEmail(signupEmail.trim().toLowerCase());
-      setAdminToken('local-admin-session');
-      setIsAuthenticated(true);
-      setSignupEmail('');
-      setSignupPin('');
+      const res = await fetch('/api/admin/bootstrap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          email: signupEmail.trim().toLowerCase(),
+          passcode: signupPin.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.success && data.token) {
+        localStorage.setItem('goinfoev_admin_email', signupEmail.trim().toLowerCase());
+        setAdminEmail(signupEmail.trim().toLowerCase());
+        setAdminToken(data.token);
+        setHasCustomPasscode(true);
+        setIsAuthenticated(true);
+        setSignupEmail('');
+        setSignupPin('');
+      } else {
+        setPinError(
+          data.error ||
+            'Admin passcode is already configured on the server. Please use Sign In with your Admin Passcode.'
+        );
+      }
     } catch {
-      setPinError('Failed to save admin account credentials.');
+      setPinError('Network error while initializing admin passcode.');
+    } finally {
+      setLoginLoading(false);
     }
   };
 
@@ -1170,14 +1184,14 @@ export const AdminDashboard: React.FC = () => {
                   Admin PIN / Passcode
                 </label>
                 <div className="relative">
-                  <input
-                    type={showAdminPin ? 'text' : 'password'}
-                    required
-                    placeholder="Enter PIN (e.g. 123456)"
-                    value={adminPin}
-                    onChange={(e) => setAdminPin(e.target.value)}
-                    className="w-full pl-4 pr-11 py-3 rounded-xl border border-slate-300 font-mono text-center tracking-widest text-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                  />
+                    <input
+                      type={showAdminPin ? 'text' : 'password'}
+                      required
+                      placeholder="Enter Admin Passcode"
+                      value={adminPin}
+                      onChange={(e) => setAdminPin(e.target.value)}
+                      className="w-full pl-4 pr-11 py-3 rounded-xl border border-slate-300 font-mono text-center tracking-widest text-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    />
                   <button
                     type="button"
                     onClick={() => setShowAdminPin((v) => !v)}
@@ -1475,9 +1489,9 @@ export const AdminDashboard: React.FC = () => {
       badgeTone: 'neutral',
     },
     {
-      id: 'supabase-sync',
-      label: 'Supabase Cloud Sync',
-      subtitle: 'Push, pull & deploy-safe DB',
+      id: 'mysql-sync',
+      label: 'Hostinger MySQL DB',
+      subtitle: 'Auto tables & Push/Pull backup',
       icon: <Database className="w-4 h-4" />,
     },
   ];
@@ -1508,10 +1522,10 @@ export const AdminDashboard: React.FC = () => {
       title: 'EV Owner & Technical Guides Manager',
       description: 'Create, bulk import, edit, or hide Battery Master Guides and Maintenance Troubleshooting articles.',
     },
-    'supabase-sync': {
-      breadcrumb: 'Supabase Cloud Sync',
-      title: 'Supabase Cloud Database & Deploy Sync',
-      description: 'Keep all website changes safe across code pushes and new deployments with two-way Supabase Push & Pull sync.',
+    'mysql-sync': {
+      breadcrumb: 'Hostinger MySQL Database',
+      title: 'Hostinger Web App & MySQL Database',
+      description: 'Auto-created Hostinger MySQL tables, live row counts, and one-click Push/Pull backup.',
     },
   }[adminTab];
 
@@ -1661,24 +1675,24 @@ export const AdminDashboard: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handlePushToSupabase}
-                disabled={supabaseBusy !== null}
+                onClick={handlePushToMysql}
+                disabled={mysqlBusy !== null}
                 className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                title="Upload all live website data (models, blogs, guides, leads, users) to Supabase"
+                title="Save all live website data (models, blogs, guides, leads, users) into Hostinger MySQL"
               >
-                <CloudUpload className={`w-3.5 h-3.5 ${supabaseBusy === 'push' ? 'animate-bounce' : 'text-emerald-400'}`} />
-                <span>{supabaseBusy === 'push' ? 'Pushing...' : 'Push to Supabase'}</span>
+                <CloudUpload className={`w-3.5 h-3.5 ${mysqlBusy === 'push' ? 'animate-bounce' : 'text-emerald-400'}`} />
+                <span>{mysqlBusy === 'push' ? 'Saving...' : 'Save to MySQL'}</span>
               </button>
 
               <button
                 type="button"
-                onClick={handlePullFromSupabase}
-                disabled={supabaseBusy !== null}
+                onClick={handlePullFromMysql}
+                disabled={mysqlBusy !== null}
                 className="px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                title="Download latest cloud data from Supabase onto the website"
+                title="Load latest saved data from Hostinger MySQL onto the live website"
               >
-                <CloudDownload className={`w-3.5 h-3.5 text-blue-600 ${supabaseBusy === 'pull' ? 'animate-bounce' : ''}`} />
-                <span>{supabaseBusy === 'pull' ? 'Pulling...' : 'Pull from Supabase'}</span>
+                <CloudDownload className={`w-3.5 h-3.5 text-blue-600 ${mysqlBusy === 'pull' ? 'animate-bounce' : ''}`} />
+                <span>{mysqlBusy === 'pull' ? 'Syncing...' : 'Sync from MySQL'}</span>
               </button>
 
               {adminTab === 'payment-system' && (
@@ -1722,29 +1736,29 @@ export const AdminDashboard: React.FC = () => {
             </div>
           </div>
 
-          {(supabaseNotice || supabaseError) && (
+          {(mysqlNotice || mysqlError) && (
             <div
               className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
-                supabaseError
+                mysqlError
                   ? 'bg-rose-50 border-rose-200 text-rose-900'
                   : 'bg-emerald-50 border-emerald-200 text-emerald-950'
               }`}
             >
               <div className="flex items-start gap-2.5 min-w-0">
-                {supabaseError ? (
+                {mysqlError ? (
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
                 ) : (
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                 )}
                 <div className="min-w-0 space-y-1">
-                  <p className="font-bold leading-snug">{supabaseError || supabaseNotice}</p>
-                  {supabaseError && adminTab !== 'supabase-sync' && (
+                  <p className="font-bold leading-snug">{mysqlError || mysqlNotice}</p>
+                  {mysqlError && adminTab !== 'mysql-sync' && (
                     <button
                       type="button"
-                      onClick={() => setAdminTab('supabase-sync')}
+                      onClick={() => setAdminTab('mysql-sync')}
                       className="text-blue-700 font-extrabold underline cursor-pointer"
                     >
-                      Open Supabase Cloud Sync setup & SQL schema
+                      Open Hostinger MySQL status &amp; deployment guide
                     </button>
                   )}
                 </div>
@@ -1752,8 +1766,8 @@ export const AdminDashboard: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  setSupabaseNotice('');
-                  setSupabaseError('');
+                  setMysqlNotice('');
+                  setMysqlError('');
                 }}
                 className="text-slate-500 hover:text-slate-800 font-bold self-end sm:self-center shrink-0 cursor-pointer"
               >
@@ -2535,49 +2549,48 @@ export const AdminDashboard: React.FC = () => {
             </ErrorBoundary>
           )}
 
-          {/* 6. SUPABASE CLOUD SYNC PANEL */}
-          {adminTab === 'supabase-sync' && (
-            <div className="space-y-5">
-              {/* Connection Overview & Primary Push/Pull Action Card */}
+          {/* 6. HOSTINGER MYSQL PANEL */}
+          {adminTab === 'mysql-sync' && (
+            <div className="space-y-6">
+              {/* HOSTINGER BUSINESS MYSQL DATABASE CARD */}
               <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-5">
+
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-slate-200">
                   <div className="flex items-start gap-3 min-w-0">
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                        supabaseStatus?.connected && supabaseStatus?.schemaReady
+                        mysqlStatus?.connected && mysqlStatus?.schemaReady
                           ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-amber-50 text-amber-700 border border-amber-200'
+                          : 'bg-slate-100 text-slate-700 border border-slate-200'
                       }`}
                     >
-                      <Database className="w-5 h-5" />
+                      <Server className="w-5 h-5" />
                     </div>
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-base font-black text-slate-900">
-                          {supabaseStatus?.connected && supabaseStatus?.schemaReady
-                            ? 'Supabase Connected & Schema Ready'
-                            : supabaseStatus?.connected
-                            ? 'Supabase Connected — Tables Missing'
-                            : supabaseStatus?.configured
-                            ? 'Supabase Connection Attention Needed'
-                            : 'Supabase Environment Variables Needed'}
+                          {mysqlStatus?.connected && mysqlStatus?.schemaReady
+                            ? 'Hostinger MySQL Connected & Auto-Tables Ready'
+                            : mysqlStatus?.configured
+                            ? 'Hostinger MySQL Attention Needed'
+                            : 'Hostinger MySQL Environment Variables Needed'}
                         </h2>
-                        {supabaseStatus?.projectHost && (
+                        {mysqlStatus?.targetLabel && (
                           <span className="text-xs font-mono text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
-                            {supabaseStatus.projectHost}
+                            {mysqlStatus.targetLabel}
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        {supabaseStatus?.connected && supabaseStatus?.schemaReady
-                          ? 'Every EV model edit, blog post, guide, lead, VIP user, and payment change saves automatically to Supabase and survives new deployments.'
-                          : supabaseStatus?.error ||
-                            'Configure SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on the server so new code pushes never overwrite your live database.'}
+                        {mysqlStatus?.connected && mysqlStatus?.schemaReady
+                          ? 'All 6 tables (EV catalog, blogs, guides, WhatsApp leads, VIP users, and payment settings) save automatically inside your Hostinger MySQL database.'
+                          : mysqlStatus?.error ||
+                            'Set MYSQL_HOST, MYSQL_USER, MYSQL_PASSWORD, and MYSQL_DATABASE in Hostinger hPanel. All tables are created automatically on server startup.'}
                       </p>
-                      {supabaseStatus?.lastSync && (
+                      {mysqlStatus?.lastSync && (
                         <p className="text-xs text-slate-500 font-mono tabular-nums pt-0.5">
-                          Last {supabaseStatus.lastSync.direction} sync:{' '}
-                          {new Date(supabaseStatus.lastSync.at).toLocaleString()} — {supabaseStatus.lastSync.summary}
+                          Last {mysqlStatus.lastSync.direction} sync:{' '}
+                          {new Date(mysqlStatus.lastSync.at).toLocaleString()} — {mysqlStatus.lastSync.summary}
                         </p>
                       )}
                     </div>
@@ -2586,44 +2599,44 @@ export const AdminDashboard: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
-                      onClick={handlePushToSupabase}
-                      disabled={supabaseBusy !== null}
+                      onClick={handlePushToMysql}
+                      disabled={mysqlBusy !== null}
                       className="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
                     >
                       <CloudUpload className="w-4 h-4 text-emerald-400" />
-                      <span>{supabaseBusy === 'push' ? 'Pushing Data...' : 'Push All Data to Supabase'}</span>
+                      <span>{mysqlBusy === 'push' ? 'Saving to MySQL...' : 'Push All Data to MySQL'}</span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={handlePullFromSupabase}
-                      disabled={supabaseBusy !== null}
+                      onClick={handlePullFromMysql}
+                      disabled={mysqlBusy !== null}
                       className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-extrabold transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap shrink-0"
                     >
                       <CloudDownload className="w-4 h-4" />
-                      <span>{supabaseBusy === 'pull' ? 'Pulling Data...' : 'Pull Data from Supabase'}</span>
+                      <span>{mysqlBusy === 'pull' ? 'Loading from MySQL...' : 'Pull Data from MySQL'}</span>
                     </button>
 
                     <button
                       type="button"
-                      onClick={fetchSupabaseStatus}
-                      disabled={supabaseLoading}
+                      onClick={fetchMysqlStatus}
+                      disabled={mysqlLoading}
                       className="p-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 cursor-pointer shrink-0"
-                      title="Refresh Supabase status & row counts"
+                      title="Refresh Hostinger MySQL status & table counts"
                     >
-                      <RefreshCw className={`w-4 h-4 ${supabaseLoading ? 'animate-spin' : ''}`} />
+                      <RefreshCw className={`w-4 h-4 ${mysqlLoading ? 'animate-spin' : ''}`} />
                     </button>
                   </div>
                 </div>
 
-                {/* Live Website vs Supabase Cloud Comparison Table */}
+                {/* Live Website vs Hostinger MySQL Comparison Table */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                      Synchronized Datasets Overview
+                      Hostinger MySQL Live Table Counts
                     </h3>
                     <span className="text-[11px] text-slate-500">
-                      Auto-sync on every edit + manual Push &amp; Pull anytime
+                      Auto-creates tables on boot + instant write-through
                     </span>
                   </div>
 
@@ -2632,9 +2645,9 @@ export const AdminDashboard: React.FC = () => {
                       <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
                         <tr>
                           <th className="px-4 py-2.5 font-extrabold">Dataset</th>
-                          <th className="px-4 py-2.5 font-extrabold">Supabase Table</th>
+                          <th className="px-4 py-2.5 font-extrabold">MySQL Table</th>
                           <th className="px-4 py-2.5 font-extrabold text-right">Website Live</th>
-                          <th className="px-4 py-2.5 font-extrabold text-right">Supabase Cloud</th>
+                          <th className="px-4 py-2.5 font-extrabold text-right">Hostinger MySQL</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white">
@@ -2642,38 +2655,38 @@ export const AdminDashboard: React.FC = () => {
                           {
                             label: 'EV Catalog Models',
                             table: 'ev_models',
-                            local: supabaseStatus?.localCounts?.evModels ?? totalCount,
-                            remote: supabaseStatus?.remoteCounts?.evModels,
+                            local: mysqlStatus?.localCounts?.evModels ?? totalCount,
+                            remote: mysqlStatus?.remoteCounts?.evModels,
                           },
                           {
                             label: 'Custom & Edited Blogs',
                             table: 'custom_blogs',
-                            local: supabaseStatus?.localCounts?.customBlogs ?? 0,
-                            remote: supabaseStatus?.remoteCounts?.customBlogs,
+                            local: mysqlStatus?.localCounts?.customBlogs ?? 0,
+                            remote: mysqlStatus?.remoteCounts?.customBlogs,
                           },
                           {
                             label: 'Technical Guides',
                             table: 'custom_guides',
-                            local: supabaseStatus?.localCounts?.customGuides ?? 0,
-                            remote: supabaseStatus?.remoteCounts?.customGuides,
+                            local: mysqlStatus?.localCounts?.customGuides ?? 0,
+                            remote: mysqlStatus?.remoteCounts?.customGuides,
                           },
                           {
                             label: 'WhatsApp Leads & Inquiries',
                             table: 'contact_inquiries',
-                            local: supabaseStatus?.localCounts?.inquiries ?? 0,
-                            remote: supabaseStatus?.remoteCounts?.inquiries,
+                            local: mysqlStatus?.localCounts?.inquiries ?? 0,
+                            remote: mysqlStatus?.remoteCounts?.inquiries,
                           },
                           {
                             label: 'Registered Users & VIP Plans',
                             table: 'subscriptions',
-                            local: supabaseStatus?.localCounts?.subscriptions ?? subscriptions.length,
-                            remote: supabaseStatus?.remoteCounts?.subscriptions,
+                            local: mysqlStatus?.localCounts?.subscriptions ?? subscriptions.length,
+                            remote: mysqlStatus?.remoteCounts?.subscriptions,
                           },
                           {
-                            label: 'Payment Accounts, Pricing & Delete State',
+                            label: 'Payment, Security & Delete State',
                             table: 'app_settings',
                             local: 1,
-                            remote: supabaseStatus?.schemaReady ? 1 : undefined,
+                            remote: mysqlStatus?.schemaReady ? 1 : undefined,
                           },
                         ].map((row) => (
                           <tr key={row.table} className="hover:bg-slate-50/70">
@@ -2683,7 +2696,7 @@ export const AdminDashboard: React.FC = () => {
                               {row.local}
                             </td>
                             <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-slate-700">
-                              {supabaseStatus?.schemaReady && row.remote !== undefined ? row.remote : '—'}
+                              {mysqlStatus?.schemaReady && row.remote !== undefined ? row.remote : '—'}
                             </td>
                           </tr>
                         ))}
@@ -2691,83 +2704,88 @@ export const AdminDashboard: React.FC = () => {
                     </table>
                   </div>
                 </div>
-              </div>
 
-              {/* Setup Instructions & SQL Schema */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <h3 className="text-sm font-black text-slate-900">
-                      Supabase Setup &amp; SQL Schema (Deploy-Safe Storage)
-                    </h3>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      Run this schema once in your Supabase SQL Editor and set server environment secrets before pushing.
-                    </p>
+                {/* Hostinger Business Node.js Web App Setup Reference */}
+                <div className="pt-2 space-y-4 border-t border-slate-200">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-black text-slate-900">
+                        Hostinger Business Web App Deployment Settings
+                      </h3>
+                      <p className="text-xs text-slate-500 mt-0.5">
+                        Configure these commands and environment variables in Hostinger hPanel &rarr; Node.js Web App. Tables auto-create on startup.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {mysqlStatus?.schemaSql && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(mysqlStatus.schemaSql, 'mysql-sql')}
+                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            {copiedKey === 'mysql-sql' ? (
+                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                            <span>{copiedKey === 'mysql-sql' ? 'Copied SQL' : 'Copy MySQL SQL'}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={handleDownloadMysqlSchema}
+                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                            <span>Download MySQL Schema</span>
+                          </button>
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setShowMysqlSchema((v) => !v)}
+                        className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {showMysqlSchema ? 'Hide SQL' : 'View SQL'}
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {supabaseStatus?.schemaSql && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => handleCopy(supabaseStatus.schemaSql, 'supabase-sql')}
-                          className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                        >
-                          {copiedKey === 'supabase-sql' ? (
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          ) : (
-                            <Copy className="w-3.5 h-3.5" />
-                          )}
-                          <span>{copiedKey === 'supabase-sql' ? 'Copied SQL' : 'Copy SQL'}</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={handleDownloadSqlSchema}
-                          className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-                        >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>Download supabase_schema.sql</span>
-                        </button>
-                      </>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => setShowSqlSchema((v) => !v)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-                    >
-                      {showSqlSchema ? 'Hide SQL' : 'View SQL'}
-                    </button>
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div className="font-extrabold text-slate-900">1. Web App Build &amp; Start</div>
+                      <p className="text-slate-600 leading-relaxed">
+                        Node.js: <code className="font-mono">20+</code><br />
+                        Build: <code className="font-mono">npm install &amp;&amp; npm run build</code><br />
+                        Start: <code className="font-mono">npm start</code>
+                      </p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div className="font-extrabold text-slate-900">2. MySQL Env Variables</div>
+                      <p className="text-slate-600 leading-relaxed">
+                        Create MySQL DB in hPanel and set{' '}
+                        <code className="font-mono">MYSQL_HOST</code>,{' '}
+                        <code className="font-mono">MYSQL_USER</code>,{' '}
+                        <code className="font-mono">MYSQL_PASSWORD</code>, and{' '}
+                        <code className="font-mono">MYSQL_DATABASE</code>.
+                      </p>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
+                      <div className="font-extrabold text-slate-900">3. Security &amp; Sessions</div>
+                      <p className="text-slate-600 leading-relaxed">
+                        Add <code className="font-mono">ADMIN_PASSCODE</code>, <code className="font-mono">SESSION_SECRET</code> &amp; <code className="font-mono">APP_URL</code> so admin login &amp; SEO canonicals persist cleanly.
+                      </p>
+                    </div>
                   </div>
+
+                  {showMysqlSchema && mysqlStatus?.schemaSql && (
+                    <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-80 leading-relaxed border border-slate-800">
+                      {mysqlStatus.schemaSql}
+                    </pre>
+                  )}
                 </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                    <div className="font-extrabold text-slate-900">1. Run Schema in Supabase</div>
-                    <p className="text-slate-600 leading-relaxed">
-                      Open Supabase Dashboard &rarr; <strong>SQL Editor</strong>, paste <code className="font-mono">supabase_schema.sql</code>, and click <strong>Run</strong>.
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                    <div className="font-extrabold text-slate-900">2. Set Server Env Variables</div>
-                    <p className="text-slate-600 leading-relaxed">
-                      Add <code className="font-mono">SUPABASE_URL</code> and <code className="font-mono">SUPABASE_SERVICE_ROLE_KEY</code> in your hosting Environment Variables / Secrets.
-                    </p>
-                  </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-                    <div className="font-extrabold text-slate-900">3. Push Initial Snapshot</div>
-                    <p className="text-slate-600 leading-relaxed">
-                      Click <strong>Push All Data to Supabase</strong> once. New code deploys will always load your Supabase data automatically.
-                    </p>
-                  </div>
-                </div>
-
-                {showSqlSchema && supabaseStatus?.schemaSql && (
-                  <pre className="p-4 rounded-xl bg-slate-950 text-slate-100 text-[11px] font-mono overflow-x-auto max-h-80 leading-relaxed border border-slate-800">
-                    {supabaseStatus.schemaSql}
-                  </pre>
-                )}
               </div>
             </div>
           )}
@@ -2988,7 +3006,7 @@ export const AdminDashboard: React.FC = () => {
                   autoComplete="new-password"
                   value={secNewPasscode}
                   onChange={(e) => setSecNewPasscode(e.target.value)}
-                  placeholder={hasCustomPasscode ? 'Leave blank to keep current passcode' : 'e.g. 123456'}
+                  placeholder={hasCustomPasscode ? 'Leave blank to keep current passcode' : 'Enter strong passcode'}
                   className="w-full px-3 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>

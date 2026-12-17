@@ -81,6 +81,36 @@ export function hasStoredAdminPasscode(): boolean {
   return Boolean(store.passcodeHash && store.passcodeHash.startsWith("scrypt:"));
 }
 
+export function isAdminPasscodeConfigured(): boolean {
+  return hasStoredAdminPasscode() || Boolean(getConfiguredAdminPasscode());
+}
+
+export function getAdminAuthSnapshot(): AdminAuthStore {
+  return readAdminAuthStore();
+}
+
+export function applyAdminAuthSnapshot(snapshot: AdminAuthStore | null | undefined): void {
+  if (!snapshot || typeof snapshot !== "object") return;
+  const current = readAdminAuthStore();
+  const next: AdminAuthStore = {
+    ...current,
+    ...(snapshot.passcodeHash && snapshot.passcodeHash.startsWith("scrypt:")
+      ? { passcodeHash: snapshot.passcodeHash }
+      : {}),
+    ...(snapshot.recoveryEmail && isValidEmail(snapshot.recoveryEmail)
+      ? { recoveryEmail: snapshot.recoveryEmail }
+      : {}),
+    ...(snapshot.updatedAt ? { updatedAt: snapshot.updatedAt } : {}),
+  };
+  if (next.passcodeHash || next.recoveryEmail) {
+    try {
+      writeAdminAuthStore(next);
+    } catch {
+      // ignore disk write errors during read-only hydration
+    }
+  }
+}
+
 export function verifyAdminPasscode(input: string): boolean {
   if (typeof input !== "string" || !input.trim()) return false;
   const trimmed = input.trim();
