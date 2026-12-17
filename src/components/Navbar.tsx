@@ -114,7 +114,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     user,
     isSubscriber,
     isPending,
-    remainingUses,
     openSubscriptionModal
   } = useSubscription();
 
@@ -486,11 +485,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ? 'bg-[#F0B429] text-[#071B2B] hover:bg-amber-400'
                   : 'bg-[#16A36A] hover:bg-[#138e5b] text-white'
               }`}
-              title={isSubscriber ? 'VIP Unlimited Access' : `Global Free Quota: ${remainingUses} of 7 total uses remaining`}
+              title={isSubscriber ? 'VIP Unlimited Access' : 'Free Access'}
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>
-                {isSubscriber ? 'VIP Active' : isPending ? 'Pending' : `Pro (${remainingUses}/7 Free)`}
+                {isSubscriber ? 'VIP Active' : isPending ? 'Pending' : 'Free'}
               </span>
             </button>
           </div>
@@ -575,10 +574,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   ? 'bg-[#F0B429] text-[#071B2B] border-[#F0B429]'
                   : 'bg-[#16A36A] text-white border-[#16A36A]'
               }`}
-              title={isSubscriber ? 'VIP Unlimited Access' : `Global Free Quota: ${remainingUses} of 7 total free uses remaining`}
+              title={isSubscriber ? 'VIP Unlimited Access' : 'Free Access'}
             >
               <Sparkles className="w-3 h-3" />
-              <span>{isSubscriber ? 'VIP' : `${remainingUses}/7`}</span>
+              <span>{isSubscriber ? 'VIP' : isPending ? 'Pending' : 'Free'}</span>
             </button>
           </div>
 
@@ -755,7 +754,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     {isSubscriber ? (
                       <span className="text-[#16A36A]">VIP Unlimited Access Active</span>
                     ) : (
-                      <span>{remainingUses} of 7 Free Uses Remaining</span>
+                      <span className="text-[#16A36A]">Free Access</span>
                     )}
                   </div>
                 </div>
@@ -1091,7 +1090,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     <div className="font-extrabold flex items-center gap-1.5">
                       <span>VIP Pro Subscription</span>
                       <span className="text-[9px] bg-white text-[#071B2B] px-1.5 py-0.2 rounded-full font-black">
-                        {isSubscriber ? 'Active' : `${remainingUses}/7 Free`}
+                        {isSubscriber ? 'Active' : 'Free'}
                       </span>
                     </div>
                     <div className="text-[10px] text-slate-100 font-normal">

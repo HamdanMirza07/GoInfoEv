@@ -35,7 +35,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, set
   const [toolsSheetOpen, setToolsSheetOpen] = useState(false);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const { totalCount } = useCatalog();
-  const { user, isSubscriber, isPending, remainingUses, openSubscriptionModal } = useSubscription();
+  const { user, isSubscriber, isPending, openSubscriptionModal } = useSubscription();
 
   const handleNavClick = (tab: TabType) => {
     setActiveTab(tab);
@@ -226,7 +226,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, set
                   <div className="font-extrabold flex items-center gap-1.5">
                     <span>VIP Pro Subscription</span>
                     <span className="text-[9px] bg-white text-[#071B2B] px-1.5 py-0.2 rounded-full font-black">
-                      {isSubscriber ? 'Active' : `${remainingUses}/7 Free`}
+                      {isSubscriber ? 'Active' : 'Free'}
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-100 font-normal">

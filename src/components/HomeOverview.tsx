@@ -10,11 +10,6 @@ import {
   AnimatedSolarPVSvg, 
   AnimatedEVBikeSvg 
 } from './EVSvgIllustrations';
-import modernScootyImg from '../assets/images/ev_modern_scooty_1795876654271.jpg';
-import commuterEbikeImg from '../assets/images/ev_commuter_ebike_1795876654767.jpg';
-import retroScootyImg from '../assets/images/ev_retro_scooter_1795876655207.jpg';
-import sportEbikeImg from '../assets/images/ev_sport_motorcycle_1795876655437.jpg';
-import smartMopedImg from '../assets/images/ev_smart_moped_1795876656472.jpg';
 import { 
   Calculator, 
   Sun, 
@@ -33,7 +28,6 @@ import {
   Flame,
   LayoutGrid,
   List,
-  Sparkles,
   ArrowUpRight,
   Clock,
   RotateCcw,
@@ -171,62 +165,68 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
     setCurrentPage(1);
   }, [searchTerm, brandFilter, batteryFilter, priceTier, sortBy]);
 
-  // Curated Hero E-Bike & Electric Scooty Slider (100% local bundled assets — zero broken external links)
-  const heroSlides = useMemo(() => [
-    {
-      id: 'slide-modern-scooty',
-      title: 'Modern Electric Scooty',
-      category: 'Electric Scooty',
-      specs: 'PKR 145,000 – 235,000 • 70–110 km Range',
-      alt: 'Modern white and emerald electric commuter scooty',
-      image: modernScootyImg,
-      targetBrand: 'Crown Electric'
-    },
-    {
-      id: 'slide-commuter-ebike',
-      title: 'Commuter 70cc-Style E-Bike',
-      category: 'Electric Bike',
-      specs: 'PKR 195,000 – 325,000 • 80–120 km Range',
-      alt: 'Midnight navy commuter electric motorcycle bike with hub motor',
-      image: commuterEbikeImg,
-      targetBrand: 'Jolta Electric'
-    },
-    {
-      id: 'slide-retro-scooty',
-      title: 'Retro-Modern City Scooty',
-      category: 'Electric Scooty',
-      specs: 'PKR 185,000 – 260,000 • 80–100 km Range',
-      alt: 'Matte sage retro electric scooty with round LED headlight',
-      image: retroScootyImg,
-      targetBrand: 'YADEA'
-    },
-    {
-      id: 'slide-sport-ebike',
-      title: 'Performance Sport E-Bike',
-      category: 'Electric Motorcycle',
-      specs: 'PKR 295,000 – 450,000 • 120–180 km Range',
-      alt: 'Performance electric street sport motorcycle in deep navy carbon finish',
-      image: sportEbikeImg,
-      targetBrand: 'VLEKTRA'
-    },
-    {
-      id: 'slide-smart-moped',
-      title: 'Smart Urban Electric Scooty',
-      category: 'Smart Scooty',
-      specs: 'PKR 165,000 – 245,000 • 70–90 km Range',
-      alt: 'Compact smart urban electric scooty with digital display',
-      image: smartMopedImg,
-      targetBrand: 'REVOO'
+  // Fleet Catalog Hero Slider (live products from allModels only)
+  const heroSlides = useMemo(() => {
+    const MAX_SLIDES = 8;
+    const withImages = allModels.filter((m) => m && m.image && m.image.trim() !== '');
+    const pool = withImages.length > 0 ? withImages : allModels;
+
+    const selected: EVModel[] = [];
+    const selectedIds = new Set<string>();
+    const seenBrands = new Set<string>();
+
+    // First pass: pick up to one flagship model per brand with valid price/range
+    for (const m of pool) {
+      if (selected.length >= MAX_SLIDES) break;
+      if (!m || !m.id || selectedIds.has(m.id)) continue;
+      const brandKey = (m.brand || '').trim().toLowerCase();
+      if (!seenBrands.has(brandKey)) {
+        seenBrands.add(brandKey);
+        selected.push(m);
+        selectedIds.add(m.id);
+      }
     }
-  ], []);
+
+    // Second pass: fill remaining slots up to MAX_SLIDES from remaining fleet products
+    for (const m of pool) {
+      if (selected.length >= MAX_SLIDES) break;
+      if (!m || !m.id || selectedIds.has(m.id)) continue;
+      selected.push(m);
+      selectedIds.add(m.id);
+    }
+
+    return selected.map((m) => {
+      const priceLabel = m.price && m.price > 0 ? formatPKR(m.price) : 'Price on Request';
+      const rangeLabel =
+        m.rangeMin && m.rangeMax && m.rangeMax > m.rangeMin
+          ? `${m.rangeMin}–${m.rangeMax} km Range`
+          : m.rangeMax || m.rangeMin
+          ? `${m.rangeMax || m.rangeMin} km Range`
+          : m.topSpeed || '';
+      const specs = [priceLabel, rangeLabel].filter(Boolean).join(' • ');
+      const fullName = getFullName(m);
+
+      return {
+        id: `fleet-slide-${m.id}`,
+        modelId: m.id,
+        title: fullName,
+        category: m.category || m.brand || 'EV Fleet',
+        specs,
+        alt: `${fullName}${m.category ? ` - ${m.category}` : ''}`,
+        image: m.image || '',
+        targetBrand: m.brand,
+      };
+    });
+  }, [allModels]);
 
   const [sliderIndex, setSliderIndex] = useState(0);
   const [failedSlideIds, setFailedSlideIds] = useState<Record<string, boolean>>({});
+  const activeSlideIndex = heroSlides.length > 0 ? sliderIndex % heroSlides.length : 0;
 
   useEffect(() => {
-    if (heroSlides.length === 0) return;
+    if (heroSlides.length <= 1) return;
     const interval = setInterval(() => {
-      setSliderIndex(prev => (prev + 1) % heroSlides.length);
+      setSliderIndex((prev) => (prev + 1) % heroSlides.length);
     }, 3500);
     return () => clearInterval(interval);
   }, [heroSlides.length]);
@@ -275,106 +275,115 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
     return [...allModels].sort((a, b) => (b.rangeMax || 0) - (a.rangeMax || 0))[0];
   }, [allModels]);
 
+  const maxRangeKm = maxRangeModel?.rangeMax || 180;
+
   const toolCards = useMemo(() => [
     {
       id: 'savings' as TabType,
+      index: '01',
       title: 'Fuel Savings',
       category: 'Calculators',
       tag: 'EV vs Petrol',
-      badge: 'High ROI',
-      description: 'Compare petrol bike fuel costs vs EV power. Monthly & yearly net savings with breakeven timeline.',
-      icon: <Calculator className="w-5 h-5 text-[#16A36A]" />,
-      accent: 'emerald',
-      bgGlow: 'from-emerald-500/10 to-transparent',
-      borderColor: 'hover:border-[#16A36A]/60'
+      metric: `Rs ${petrolPrice}/L vs Rs ${elecRate}/kWh`,
+      description: 'Compare petrol bike fuel expenses against EV charging costs with monthly savings and breakeven timeline.',
+      ctaLabel: 'Calculate Savings',
+      featured: true,
+      darkFeature: true,
+      icon: <Calculator className="w-5 h-5" />,
     },
     {
       id: 'range' as TabType,
+      index: '02',
       title: 'Range Estimator',
       category: 'Battery & Range',
-      tag: 'Live Physics',
-      badge: 'Google Maps',
-      description: 'Calculate realistic riding range based on passenger load, speed, terrain, tire pressure, and route elevation.',
-      icon: <Gauge className="w-5 h-5 text-blue-600" />,
-      accent: 'blue',
-      bgGlow: 'from-blue-500/10 to-transparent',
-      borderColor: 'hover:border-blue-500/60'
+      tag: 'Live Physics & Maps',
+      metric: `Up to ${maxRangeKm} km Fleet Range`,
+      description: 'Estimate real-world riding range from rider weight, speed, terrain slope, tire pressure, and route map distance.',
+      ctaLabel: 'Estimate Range',
+      featured: true,
+      darkFeature: false,
+      icon: <Gauge className="w-5 h-5" />,
     },
     {
       id: 'charging' as TabType,
+      index: '03',
       title: 'Charging Cost',
       category: 'Charging & Energy',
       tag: 'WAPDA 2026',
-      badge: 'Tariff Slabs',
-      description: 'Analyze electric bills and per-full-charge costs using verified Pakistani residential and commercial slabs.',
-      icon: <Zap className="w-5 h-5 text-amber-500" />,
-      accent: 'amber',
-      bgGlow: 'from-amber-500/10 to-transparent',
-      borderColor: 'hover:border-amber-500/60'
+      metric: 'Residential & Commercial Slabs',
+      description: 'Calculate exact electricity bill impact and per-charge costs across verified Pakistani tariff slabs.',
+      ctaLabel: 'Check Bill Impact',
+      featured: false,
+      darkFeature: false,
+      icon: <Zap className="w-5 h-5" />,
     },
     {
       id: 'solar' as TabType,
+      index: '04',
       title: 'Solar Power',
       category: 'Charging & Energy',
-      tag: 'Zero Fuel Cost',
-      badge: 'Net Metering',
-      description: 'Size solar PV systems and inverter capacities to achieve 100% free sunshine-powered electric mobility.',
-      icon: <Sun className="w-5 h-5 text-yellow-500" />,
-      accent: 'yellow',
-      bgGlow: 'from-yellow-500/10 to-transparent',
-      borderColor: 'hover:border-yellow-500/60'
+      tag: 'Solar Sizing',
+      metric: 'PV & Inverter Calculator',
+      description: 'Size solar panels and inverter capacity to charge your electric two-wheeler completely off sunshine.',
+      ctaLabel: 'Size Solar Setup',
+      featured: false,
+      darkFeature: false,
+      icon: <Sun className="w-5 h-5" />,
     },
     {
       id: 'battery' as TabType,
+      index: '05',
       title: 'Battery Health',
       category: 'Battery & Range',
-      tag: 'Degradation Model',
-      badge: 'LFP / Graphene',
-      description: 'Track cycle lifespan, State of Health (SOH) retention, thermal stress, and replacement timelines.',
-      icon: <ShieldCheck className="w-5 h-5 text-indigo-600" />,
-      accent: 'indigo',
-      bgGlow: 'from-indigo-500/10 to-transparent',
-      borderColor: 'hover:border-indigo-500/60'
+      tag: 'SOH Model',
+      metric: 'LFP · Graphene · NMC',
+      description: 'Project cycle lifespan, State of Health retention, thermal wear, and battery replacement milestones.',
+      ctaLabel: 'Track SOH',
+      featured: false,
+      darkFeature: false,
+      icon: <ShieldCheck className="w-5 h-5" />,
     },
     {
       id: 'rider' as TabType,
+      index: '06',
       title: 'Rider Profit',
       category: 'Business Tools',
-      tag: 'Bykea / InDrive',
-      badge: 'Gig Economy',
-      description: 'Calculate net daily and monthly take-home earnings per trip after platform commission and energy cost.',
-      icon: <Bike className="w-5 h-5 text-rose-600" />,
-      accent: 'rose',
-      bgGlow: 'from-rose-500/10 to-transparent',
-      borderColor: 'hover:border-rose-500/60'
+      tag: 'Bykea & InDrive',
+      metric: 'Daily Net Take-Home',
+      description: 'Compute net daily and monthly earnings per ride after platform commission and EV charging cost.',
+      ctaLabel: 'Analyze Earnings',
+      featured: false,
+      darkFeature: false,
+      icon: <Bike className="w-5 h-5" />,
     },
     {
       id: 'comparison' as TabType,
+      index: '07',
       title: 'Side-by-Side Comparison',
       category: 'EV Research',
-      tag: 'Side-by-Side',
-      badge: `${totalModelsCount} Bikes`,
-      description: 'Compare battery capacities, top speed, motor power, warranties, and pricing across multiple models.',
-      icon: <Sliders className="w-5 h-5 text-violet-600" />,
-      accent: 'violet',
-      bgGlow: 'from-violet-500/10 to-transparent',
-      borderColor: 'hover:border-violet-500/60'
+      tag: 'Multi-Model Matrix',
+      metric: `${totalModelsCount} Models Indexed`,
+      description: 'Compare battery capacity, top speed, motor power, warranty coverage, and retail pricing side by side.',
+      ctaLabel: 'Compare Bikes',
+      featured: false,
+      darkFeature: false,
+      icon: <Sliders className="w-5 h-5" />,
     },
     {
       id: 'products' as TabType,
+      index: '08',
       title: 'Fleet Catalog',
       category: 'EV Research',
-      tag: 'Verified Specs',
-      badge: 'Official Datasheets',
-      description: 'Detailed specification sheets, motor variants, braking systems, and genuine warranty terms.',
-      icon: <Database className="w-5 h-5 text-cyan-600" />,
-      accent: 'cyan',
-      bgGlow: 'from-cyan-500/10 to-transparent',
-      borderColor: 'hover:border-cyan-500/60'
+      tag: 'Official Datasheets',
+      metric: `${totalBrandsCount} Verified Brands`,
+      description: 'Browse full technical datasheets, motor variants, braking systems, and local dealer warranties.',
+      ctaLabel: 'Browse Catalog',
+      featured: false,
+      darkFeature: false,
+      icon: <Database className="w-5 h-5" />,
     }
-  ], [totalModelsCount]);
+  ], [totalModelsCount, totalBrandsCount, maxRangeKm, petrolPrice, elecRate]);
 
-  const [toolSearch, setToolSearch] = useState('');
   const [activeToolCategory, setActiveToolCategory] = useState('All Tools');
 
   const toolCategories = [
@@ -387,17 +396,10 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
   ];
 
   const filteredTools = useMemo(() => {
-    return toolCards.filter(tool => {
-      const matchesCategory = activeToolCategory === 'All Tools' || tool.category === activeToolCategory;
-      const query = toolSearch.toLowerCase().trim();
-      const matchesSearch = !query || 
-        tool.title.toLowerCase().includes(query) || 
-        tool.description.toLowerCase().includes(query) || 
-        tool.tag.toLowerCase().includes(query) ||
-        tool.badge.toLowerCase().includes(query);
-      return matchesCategory && matchesSearch;
-    });
-  }, [toolCards, toolSearch, activeToolCategory]);
+    return toolCards.filter(
+      (tool) => activeToolCategory === 'All Tools' || tool.category === activeToolCategory
+    );
+  }, [toolCards, activeToolCategory]);
 
   return (
     <div className="space-y-12 pb-16">
@@ -494,7 +496,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
           <div className="lg:col-span-6 relative">
             <div className="relative h-[290px] sm:h-[380px] lg:h-[420px] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-white via-[#F5F8F6] to-emerald-50/50 border border-slate-200/80 shadow-xs">
               {heroSlides.map((slide, idx) => {
-                const isActive = idx === sliderIndex;
+                const isActive = idx === activeSlideIndex;
                 const isBroken = Boolean(failedSlideIds[slide.id]);
 
                 return (
@@ -514,10 +516,18 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                         src={slide.image}
                         alt={slide.alt}
                         referrerPolicy="no-referrer"
+                        onClick={() => {
+                          if (onOpenModel) {
+                            onOpenModel(slide.modelId);
+                          } else {
+                            setBrandFilter(slide.targetBrand);
+                            fleetSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+                          }
+                        }}
                         onError={() =>
                           setFailedSlideIds((prev) => ({ ...prev, [slide.id]: true }))
                         }
-                        className="relative z-10 w-full h-full max-h-[220px] sm:max-h-[300px] lg:max-h-[330px] object-contain mix-blend-multiply drop-shadow-xl transition-transform duration-500"
+                        className="relative z-10 w-full h-full max-h-[220px] sm:max-h-[300px] lg:max-h-[330px] object-contain mix-blend-multiply drop-shadow-xl transition-transform duration-500 cursor-pointer"
                       />
                     ) : (
                       <div className="relative z-10 flex items-center justify-center w-48 h-48 sm:w-64 sm:h-64 text-[#16A36A]">
@@ -530,9 +540,13 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                       <button
                         type="button"
                         onClick={() => {
-                          setBrandFilter(slide.targetBrand);
-                          if (fleetSectionRef.current) {
-                            fleetSectionRef.current.scrollIntoView({ behavior: 'smooth' });
+                          if (onOpenModel) {
+                            onOpenModel(slide.modelId);
+                          } else {
+                            setBrandFilter(slide.targetBrand);
+                            if (fleetSectionRef.current) {
+                              fleetSectionRef.current.scrollIntoView({ behavior: 'smooth' });
+                            }
                           }
                         }}
                         className="flex items-center gap-3 text-left min-w-0 cursor-pointer group"
@@ -546,50 +560,56 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                           </div>
                           <div className="text-[10px] sm:text-xs font-semibold text-slate-600 truncate">
                             <span className="text-[#16A36A] font-bold">{slide.category}</span>
-                            <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-                            <span>{slide.specs}</span>
+                            {slide.specs && (
+                              <>
+                                <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+                                <span>{slide.specs}</span>
+                              </>
+                            )}
                           </div>
                         </div>
                       </button>
 
                       {/* Prev / Dots / Next Controls */}
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSliderIndex((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)
-                          }
-                          aria-label="Previous vehicle slide"
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#071B2B] transition-colors cursor-pointer"
-                        >
-                          <ChevronLeft className="w-3.5 h-3.5" />
-                        </button>
-                        <div className="hidden sm:flex items-center gap-1 px-1">
-                          {heroSlides.map((dotSlide, dotIdx) => (
-                            <button
-                              key={dotSlide.id}
-                              type="button"
-                              onClick={() => setSliderIndex(dotIdx)}
-                              aria-label={`View ${dotSlide.title}`}
-                              className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                dotIdx === sliderIndex
-                                  ? 'w-5 bg-[#16A36A]'
-                                  : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-                              }`}
-                            />
-                          ))}
+                      {heroSlides.length > 1 && (
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSliderIndex((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)
+                            }
+                            aria-label="Previous vehicle slide"
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#071B2B] transition-colors cursor-pointer"
+                          >
+                            <ChevronLeft className="w-3.5 h-3.5" />
+                          </button>
+                          <div className="hidden sm:flex items-center gap-1 px-1">
+                            {heroSlides.map((dotSlide, dotIdx) => (
+                              <button
+                                key={dotSlide.id}
+                                type="button"
+                                onClick={() => setSliderIndex(dotIdx)}
+                                aria-label={`View ${dotSlide.title}`}
+                                className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                                  dotIdx === activeSlideIndex
+                                    ? 'w-5 bg-[#16A36A]'
+                                    : 'w-1.5 bg-slate-300 hover:bg-slate-400'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSliderIndex((prev) => (prev + 1) % heroSlides.length)
+                            }
+                            aria-label="Next vehicle slide"
+                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#071B2B] transition-colors cursor-pointer"
+                          >
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setSliderIndex((prev) => (prev + 1) % heroSlides.length)
-                          }
-                          aria-label="Next vehicle slide"
-                          className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#071B2B] transition-colors cursor-pointer"
-                        >
-                          <ChevronRight className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
+                      )}
                     </div>
                   </div>
                 );
@@ -662,64 +682,156 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
       </section>
 
       {/* ───────────────────────────────────────────────────────────
-          2. PREMIUM EV TOOLS & CALCULATORS DASHBOARD
+          2. MODERN BENTO EV TOOLS & CALCULATORS WORKBENCH
       ──────────────────────────────────────────────────────────── */}
       <section className="space-y-6">
-        {/* Section Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 className="text-2xl sm:text-3xl font-black text-[#071B2B] tracking-tight">
+        {/* Section Header & Segmented Category Filter */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <div className="space-y-1.5 max-w-xl">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#16A36A] tabular-nums">
+              <span>{toolCards.length} Interactive Calculators &amp; Specs</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#071B2B] tracking-tight text-balance">
               EV Tools &amp; Calculators
             </h2>
-            <p className="text-xs sm:text-sm text-slate-600 mt-1 font-medium">
-              Everything you need to make smarter electric mobility decisions.
+            <p className="text-sm text-slate-600 leading-relaxed">
+              Calibrated for local electricity tariffs, solar charging, and real-world two-wheeler specs.
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#16A36A] bg-emerald-50 px-3.5 py-1.5 rounded-full border border-emerald-200 shadow-2xs shrink-0">
-            <Sparkles className="w-3.5 h-3.5" />
-            {toolCards.length} Available Tools
-          </span>
+
+          {/* Interactive Category Switcher */}
+          <div
+            role="tablist"
+            aria-label="Filter EV tools by category"
+            className="flex items-center gap-1 p-1 rounded-xl bg-white border border-slate-200/90 overflow-x-auto no-scrollbar max-w-full"
+          >
+            {toolCategories.map((cat) => {
+              const isSelected = activeToolCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveToolCategory(cat)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer ${
+                    isSelected
+                      ? 'bg-[#071B2B] text-white'
+                      : 'text-slate-600 hover:text-[#071B2B] hover:bg-slate-100/80'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Tool Card Grid (4 Columns) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {toolCards.map((tool) => (
-            <button
-              key={tool.id}
-              onClick={() => onNavigate(tool.id)}
-              className="group text-left bg-white border border-slate-200/90 hover:border-[#16A36A]/60 rounded-3xl p-6 transition-all duration-200 hover:-translate-y-1 hover:shadow-xl hover:shadow-slate-200/60 flex flex-col justify-between cursor-pointer relative overflow-hidden"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="p-3 rounded-2xl bg-[#F5F8F6] group-hover:scale-110 transition-all text-[#16A36A]">
-                    {tool.icon}
+        {/* Modern Bento Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
+          {filteredTools.map((tool) => {
+            const isAllView = activeToolCategory === 'All Tools';
+            const spanClass = isAllView
+              ? tool.featured
+                ? 'lg:col-span-6'
+                : 'lg:col-span-4'
+              : filteredTools.length === 1
+              ? 'lg:col-span-12'
+              : filteredTools.length === 2
+              ? 'lg:col-span-6'
+              : 'lg:col-span-4';
+
+            const isDark = isAllView && tool.darkFeature;
+
+            return (
+              <button
+                key={tool.id}
+                type="button"
+                onClick={() => onNavigate(tool.id)}
+                className={`group text-left rounded-2xl p-6 transition-all duration-200 ease-out hover:-translate-y-0.5 flex flex-col justify-between cursor-pointer relative overflow-hidden border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16A36A] ${spanClass} ${
+                  isDark
+                    ? 'bg-[#071B2B] text-white border-[#071B2B] hover:border-[#16A36A] hover:shadow-lg hover:shadow-[#071B2B]/15'
+                    : 'bg-white text-[#071B2B] border-slate-200/90 hover:border-[#16A36A]/70 hover:shadow-lg hover:shadow-slate-200/60'
+                }`}
+              >
+                {/* Top Metadata + Visual Header */}
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between gap-4">
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                        isDark
+                          ? 'bg-[#16A36A]/20 text-[#34D399]'
+                          : 'bg-[#F5F8F6] text-[#16A36A] border border-slate-200/70'
+                      }`}
+                    >
+                      {tool.icon}
+                    </div>
+                    <span
+                      className={`text-xs font-semibold tabular-nums tracking-tight ${
+                        isDark ? 'text-slate-400' : 'text-slate-400'
+                      }`}
+                    >
+                      {tool.index}
+                    </span>
                   </div>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">
-                    {tool.badge}
+
+                  <div className="space-y-1.5">
+                    <div
+                      className={`flex flex-wrap items-center gap-1.5 text-xs font-semibold ${
+                        isDark ? 'text-emerald-300' : 'text-[#16A36A]'
+                      }`}
+                    >
+                      <span>{tool.tag}</span>
+                      <span className={isDark ? 'text-slate-600' : 'text-slate-300'} aria-hidden="true">
+                        ·
+                      </span>
+                      <span className={`tabular-nums ${isDark ? 'text-slate-300' : 'text-slate-500'}`}>
+                        {tool.metric}
+                      </span>
+                    </div>
+
+                    <h3
+                      className={`text-lg sm:text-xl font-extrabold tracking-tight transition-colors duration-150 ${
+                        isDark
+                          ? 'text-white group-hover:text-[#34D399]'
+                          : 'text-[#071B2B] group-hover:text-[#16A36A]'
+                      }`}
+                    >
+                      {tool.title}
+                    </h3>
+
+                    <p
+                      className={`text-sm leading-relaxed ${
+                        isDark ? 'text-slate-300' : 'text-slate-600'
+                      }`}
+                    >
+                      {tool.description}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Clean Action Footer */}
+                <div
+                  className={`pt-4 mt-5 border-t flex items-center justify-between text-xs font-bold ${
+                    isDark
+                      ? 'border-white/10 text-white'
+                      : 'border-slate-100 text-[#071B2B]'
+                  }`}
+                >
+                  <span className="whitespace-nowrap">{tool.ctaLabel}</span>
+                  <span
+                    className={`inline-flex items-center justify-center w-8 h-8 rounded-lg transition-all duration-150 ${
+                      isDark
+                        ? 'bg-white/10 text-white group-hover:bg-[#16A36A]'
+                        : 'bg-[#F5F8F6] text-slate-600 group-hover:bg-[#16A36A] group-hover:text-white'
+                    }`}
+                  >
+                    <ArrowUpRight className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </span>
                 </div>
-
-                <div>
-                  <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#16A36A] mb-1">
-                    {tool.tag}
-                  </div>
-                  <h3 className="text-lg font-bold text-[#071B2B] group-hover:text-[#16A36A] transition-colors">
-                    {tool.title}
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-600 line-clamp-2 mt-1.5 leading-relaxed font-normal">
-                    {tool.description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-5 mt-4 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-[#071B2B] group-hover:text-[#16A36A]">
-                <span>Open Tool</span>
-                <div className="w-7 h-7 rounded-full bg-[#F5F8F6] group-hover:bg-[#16A36A] group-hover:text-white flex items-center justify-center transition-all">
-                  <ArrowUpRight className="w-4 h-4 text-slate-500 group-hover:text-white transition-all" />
-                </div>
-              </div>
-            </button>
-          ))}
+              </button>
+            );
+          })}
         </div>
       </section>
 

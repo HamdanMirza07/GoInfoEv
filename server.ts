@@ -92,6 +92,12 @@ import {
   getMysqlStatusSummary,
   recordMysqlSyncMeta,
 } from "./src/server/mysqlSync";
+import {
+  buildExportPayload,
+  formatDatabaseJsonDump,
+  formatDatabaseSqlDump,
+  parseExportTablesParam,
+} from "./src/server/dbExport";
 import { initializeApp } from "firebase/app";
 import { getFirestore, collection, getDocs, setDoc, doc, deleteDoc, getDoc, getDocFromServer } from "firebase/firestore";
 import firebaseConfig from "./firebase-applet-config.json";
@@ -3363,6 +3369,51 @@ Time: ${new Date().toISOString()}`,
     } catch (err: any) {
       return res.status(500).json({
         error: err?.message || "Unexpected error pulling data from Hostinger MySQL.",
+      });
+    }
+  });
+
+  // Admin: Export database tables (all or specific tables) as downloadable JSON or MySQL SQL dump
+  app.get("/api/admin/mysql/export", requireAdminAuth, async (req, res) => {
+    try {
+      const rawFormat = String(req.query.format || "json").trim().toLowerCase();
+      if (rawFormat !== "json" && rawFormat !== "sql") {
+        return res.status(400).json({ error: "Invalid export format. Use 'json' or 'sql'." });
+      }
+
+      const parsedTables = parseExportTablesParam(req.query.tables);
+      if (parsedTables.ok === false) {
+        return res.status(400).json({ error: parsedTables.error });
+      }
+
+      const payload = await buildExportPayload(parsedTables.tables, {
+        models: liveCatalog,
+        catalogCleared: liveCatalog.length === 0,
+        catalogUpdatedAt,
+        blogsState: storedBlogs,
+        guidesState: storedGuides,
+        inquiries: contactInquiries,
+        subscriptions,
+        paymentConfig,
+      });
+
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const scopeSlug = parsedTables.tables.length === 1 ? parsedTables.tables[0] : "all-tables";
+      const fileName = `goinfoev-${scopeSlug}-${dateStamp}.${rawFormat}`;
+
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+
+      if (rawFormat === "sql") {
+        res.setHeader("Content-Type", "application/sql; charset=utf-8");
+        return res.send(formatDatabaseSqlDump(parsedTables.tables, payload));
+      }
+
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      return res.send(formatDatabaseJsonDump(payload));
+    } catch (err: any) {
+      return res.status(500).json({
+        error: err?.message || "Failed to export database tables.",
       });
     }
   });

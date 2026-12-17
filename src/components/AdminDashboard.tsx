@@ -43,7 +43,6 @@ import {
 } from 'lucide-react';
 import { UserSubscription, SubscriptionStats, PaymentConfig } from '../types/subscription';
 import { AdminFleetManager } from './AdminFleetManager';
-import { AdminCallRequestsPanel } from './admin/AdminCallRequestsPanel';
 import { AdminBlogsPanel } from './admin/AdminBlogsPanel';
 import { AdminGuidesPanel } from './admin/AdminGuidesPanel';
 import { useCatalog } from '../context/CatalogContext';
@@ -154,7 +153,6 @@ export const AdminDashboard: React.FC = () => {
   // Left Vertical Sidebar Menu Tabs
   type AdminSidebarTab =
     | 'fleet-csv'
-    | 'call-requests'
     | 'payment-system'
     | 'blogs-panel'
     | 'guides-panel'
@@ -164,7 +162,6 @@ export const AdminDashboard: React.FC = () => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
       const sub = params.get('subtab') || params.get('view');
-      if (sub === 'calls' || sub === 'inquiries') return 'call-requests';
       if (sub === 'users' || sub === 'payment' || sub === 'payments' || sub === 'settings') {
         return 'payment-system';
       }
@@ -185,7 +182,6 @@ export const AdminDashboard: React.FC = () => {
   });
 
   // Live sidebar counters
-  const [pendingCallsCount, setPendingCallsCount] = useState<number>(0);
   const [liveBlogsCount, setLiveBlogsCount] = useState<number>(0);
   const [liveGuidesCount, setLiveGuidesCount] = useState<number>(0);
 
@@ -196,6 +192,7 @@ export const AdminDashboard: React.FC = () => {
   const [mysqlNotice, setMysqlNotice] = useState<string>('');
   const [mysqlError, setMysqlError] = useState<string>('');
   const [showMysqlSchema, setShowMysqlSchema] = useState<boolean>(false);
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
 
   // Data states
   const [subscriptions, setSubscriptions] = useState<UserSubscription[]>([]);
@@ -374,28 +371,13 @@ export const AdminDashboard: React.FC = () => {
 
   const fetchSidebarSummaryCounts = async () => {
     try {
-      const [inqRes, blogsState, guidesState] = await Promise.all([
-        fetch('/api/contact/inquiries', {
-          headers: getAdminAuthHeaders(),
-          credentials: 'include',
-        }).catch(() => null),
+      const [blogsState, guidesState] = await Promise.all([
         fetchBlogsStateFromServer(),
         fetchGuidesStateFromServer(),
       ]);
 
       setLiveBlogsCount(mergeBlogsList(blogsState).length);
       setLiveGuidesCount(mergeGuidesList('all', guidesState).length);
-
-      if (inqRes && inqRes.ok && inqRes.headers.get('content-type')?.includes('application/json')) {
-        const inqData = await inqRes.json();
-        const pending =
-          typeof inqData?.stats?.pending === 'number'
-            ? inqData.stats.pending
-            : Array.isArray(inqData?.inquiries)
-            ? inqData.inquiries.filter((i: any) => i.status === 'logged' || i.status === 'dispatched').length
-            : 0;
-        setPendingCallsCount(pending);
-      }
     } catch {
       // ignore summary fetch error
     }
@@ -582,6 +564,60 @@ export const AdminDashboard: React.FC = () => {
   const handleDownloadMysqlSchema = () => {
     if (!mysqlStatus?.schemaSql) return;
     downloadTextFile('hostinger_mysql_schema.sql', mysqlStatus.schemaSql, 'application/sql;charset=utf-8');
+  };
+
+  const handleExportDatabase = async (format: 'json' | 'sql', tableName?: string) => {
+    const busyId = `${tableName || 'all'}:${format}`;
+    setExportingKey(busyId);
+    setMysqlNotice('');
+    setMysqlError('');
+    try {
+      const qs = new URLSearchParams({ format });
+      if (tableName) {
+        qs.set('tables', tableName);
+      }
+      const res = await fetch(`/api/admin/mysql/export?${qs.toString()}`, {
+        headers: getAdminAuthHeaders(),
+        credentials: 'include',
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.status === 401 && contentType.includes('application/json')) {
+        handleAdminUnauthorized();
+        return;
+      }
+      if (!res.ok) {
+        const errData = contentType.includes('application/json')
+          ? await res.json().catch(() => null)
+          : null;
+        setMysqlError(errData?.error || `Failed to export ${format.toUpperCase()} dump (HTTP ${res.status}).`);
+        return;
+      }
+
+      const rawText = await res.text();
+      if (contentType.includes('text/html')) {
+        setMysqlError('Server export endpoint returned HTML instead of a database file. Verify backend server is running.');
+        return;
+      }
+
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      const fallbackName = `goinfoev-${tableName || 'all-tables'}-${dateStamp}.${format}`;
+      const disp = res.headers.get('content-disposition') || '';
+      const matched = disp.match(/filename="([^"]+)"/i);
+      const safeFileName = matched?.[1]?.replace(/[^a-zA-Z0-9._-]/g, '_') || fallbackName;
+
+      downloadTextFile(
+        safeFileName,
+        rawText,
+        format === 'sql' ? 'application/sql;charset=utf-8' : 'application/json;charset=utf-8'
+      );
+      setMysqlNotice(
+        `Exported ${tableName ? `table "${tableName}"` : 'all 6 database tables'} as ${format.toUpperCase()} (${safeFileName}).`
+      );
+    } catch (err: any) {
+      setMysqlError(err?.message || `Network error while exporting ${format.toUpperCase()} dump.`);
+    } finally {
+      setExportingKey(null);
+    }
   };
 
   const handleSavePaymentConfig = async (e: React.FormEvent) => {
@@ -1517,14 +1553,6 @@ export const AdminDashboard: React.FC = () => {
       badgeTone: 'neutral',
     },
     {
-      id: 'call-requests',
-      label: 'User Call Requests',
-      subtitle: 'Callbacks & contact inquiries',
-      icon: <Phone className="w-4 h-4" />,
-      badge: pendingCallsCount > 0 ? pendingCallsCount : undefined,
-      badgeTone: 'amber',
-    },
-    {
       id: 'payment-system',
       label: 'Payment System',
       subtitle: 'VIP approvals, EasyPaisa & Bank',
@@ -1582,11 +1610,6 @@ export const AdminDashboard: React.FC = () => {
       breadcrumb: 'Fleet Data Management',
       title: 'EV Catalog & Fleet Manager',
       description: 'Manage electric two-wheeler brands, upload bulk CSV sheets, and verify live catalog data.',
-    },
-    'call-requests': {
-      breadcrumb: 'User Call Requests',
-      title: 'User Call Requests & Inquiries',
-      description: 'Track visitor callbacks, launch WhatsApp/phone calls, log manual phone inquiries, and add notes.',
     },
     'payment-system': {
       breadcrumb: 'Payment System',
@@ -1939,17 +1962,7 @@ export const AdminDashboard: React.FC = () => {
             </ErrorBoundary>
           )}
 
-          {/* 2. USER CALL REQUESTS */}
-          {adminTab === 'call-requests' && (
-            <ErrorBoundary fallbackTitle="Call Requests Panel Error">
-              <AdminCallRequestsPanel
-                onPendingCountChange={setPendingCallsCount}
-                onAuthExpired={handleAdminUnauthorized}
-              />
-            </ErrorBoundary>
-          )}
-
-          {/* 3. PAYMENT SYSTEM (SUBSCRIPTIONS + PAYMENT ACCOUNTS & PRICING) */}
+          {/* 2. PAYMENT SYSTEM (SUBSCRIPTIONS + PAYMENT ACCOUNTS & PRICING) */}
           {adminTab === 'payment-system' && (
             <div className="space-y-5">
               {/* Sub-tab Switcher inside Payment System */}
@@ -2795,15 +2808,39 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Live Website vs Hostinger MySQL Comparison Table */}
+                {/* Live Website vs Hostinger MySQL Comparison & Export Table */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
-                      Hostinger MySQL Live Table Counts
-                    </h3>
-                    <span className="text-[11px] text-slate-500">
-                      Auto-creates tables on boot + instant write-through
-                    </span>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div>
+                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                        Hostinger MySQL Live Table Counts &amp; Data Export
+                      </h3>
+                      <span className="text-[11px] text-slate-500">
+                        Download individual tables or a complete backup as JSON or MySQL SQL dump
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleExportDatabase('json')}
+                        disabled={exportingKey !== null}
+                        className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Download className="w-3.5 h-3.5 text-blue-600" />
+                        <span>{exportingKey === 'all:json' ? 'Exporting JSON...' : 'Export All JSON'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleExportDatabase('sql')}
+                        disabled={exportingKey !== null}
+                        className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        <Download className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>{exportingKey === 'all:sql' ? 'Exporting SQL...' : 'Export All SQL Dump'}</span>
+                      </button>
+                    </div>
                   </div>
 
                   <div className="overflow-x-auto border border-slate-200 rounded-xl">
@@ -2814,6 +2851,7 @@ export const AdminDashboard: React.FC = () => {
                           <th className="px-4 py-2.5 font-extrabold">MySQL Table</th>
                           <th className="px-4 py-2.5 font-extrabold text-right">Website Live</th>
                           <th className="px-4 py-2.5 font-extrabold text-right">Hostinger MySQL</th>
+                          <th className="px-4 py-2.5 font-extrabold text-right">Export Table</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200 bg-white">
@@ -2863,6 +2901,28 @@ export const AdminDashboard: React.FC = () => {
                             </td>
                             <td className="px-4 py-3 text-right font-mono font-bold tabular-nums text-slate-700">
                               {mysqlStatus?.schemaReady && row.remote !== undefined ? row.remote : '—'}
+                            </td>
+                            <td className="px-4 py-2.5 text-right">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => handleExportDatabase('json', row.table)}
+                                  disabled={exportingKey !== null}
+                                  title={`Download ${row.table} as JSON`}
+                                  className="px-2 py-1 rounded-md border border-slate-200 hover:bg-slate-100 disabled:opacity-50 text-slate-700 font-mono text-[11px] font-bold cursor-pointer whitespace-nowrap"
+                                >
+                                  {exportingKey === `${row.table}:json` ? '...' : 'JSON'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleExportDatabase('sql', row.table)}
+                                  disabled={exportingKey !== null}
+                                  title={`Download ${row.table} as SQL dump`}
+                                  className="px-2 py-1 rounded-md border border-slate-200 hover:bg-slate-900 hover:text-white hover:border-slate-900 disabled:opacity-50 text-slate-700 font-mono text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  {exportingKey === `${row.table}:sql` ? '...' : 'SQL'}
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
