@@ -38,8 +38,29 @@ import {
   ChevronsLeft,
   ChevronsRight,
   CreditCard,
-  ArrowLeftRight
+  ArrowLeftRight,
+  Pause,
+  Play
 } from 'lucide-react';
+
+const HERO_STAGE_THEMES = [
+  {
+    bgGradient: 'linear-gradient(135deg, #041827 0%, #071B2B 52%, #063830 100%)',
+    glow: 'radial-gradient(circle at 54% 48%, rgba(22, 163, 106, 0.28), transparent 62%)',
+  },
+  {
+    bgGradient: 'linear-gradient(135deg, #03122A 0%, #071B2B 52%, #0C3160 100%)',
+    glow: 'radial-gradient(circle at 54% 48%, rgba(56, 189, 248, 0.24), transparent 62%)',
+  },
+  {
+    bgGradient: 'linear-gradient(135deg, #071625 0%, #0B2034 52%, #2B240D 100%)',
+    glow: 'radial-gradient(circle at 54% 48%, rgba(240, 180, 41, 0.22), transparent 62%)',
+  },
+  {
+    bgGradient: 'linear-gradient(135deg, #041522 0%, #0A2538 52%, #0C3E4A 100%)',
+    glow: 'radial-gradient(circle at 54% 48%, rgba(45, 212, 191, 0.24), transparent 62%)',
+  },
+];
 
 interface HomeOverviewProps {
   onNavigate: (tab: TabType) => void;
@@ -197,21 +218,28 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
 
     return selected.map((m) => {
       const priceLabel = m.price && m.price > 0 ? formatPKR(m.price) : 'Price on Request';
-      const rangeLabel =
+      const rangeValue =
         m.rangeMin && m.rangeMax && m.rangeMax > m.rangeMin
-          ? `${m.rangeMin}–${m.rangeMax} km Range`
+          ? `${m.rangeMin}–${m.rangeMax} km`
           : m.rangeMax || m.rangeMin
-          ? `${m.rangeMax || m.rangeMin} km Range`
-          : m.topSpeed || '';
-      const specs = [priceLabel, rangeLabel].filter(Boolean).join(' • ');
+          ? `${m.rangeMax || m.rangeMin} km`
+          : '';
       const fullName = getFullName(m);
+      const shortName = [m.model, m.variant].filter(Boolean).join(' ') || fullName;
 
       return {
         id: `fleet-slide-${m.id}`,
         modelId: m.id,
+        brand: m.brand || 'EV Fleet',
+        shortName,
         title: fullName,
-        category: m.category || m.brand || 'EV Fleet',
-        specs,
+        category: m.category || m.brand || 'Electric Two-Wheeler',
+        priceLabel,
+        rangeLabel: rangeValue ? `${rangeValue} Range` : (m.topSpeed || ''),
+        rangeShort: rangeValue || '—',
+        topSpeed: m.topSpeed || '',
+        motor: m.motor || '',
+        batteryLabel: m.batteryLabel || m.batteryType || '',
         alt: `${fullName}${m.category ? ` - ${m.category}` : ''}`,
         image: m.image || '',
         targetBrand: m.brand,
@@ -220,16 +248,22 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
   }, [allModels]);
 
   const [sliderIndex, setSliderIndex] = useState(0);
+  const [isSliderPaused, setIsSliderPaused] = useState(false);
+  const [isHeroHovered, setIsHeroHovered] = useState(false);
   const [failedSlideIds, setFailedSlideIds] = useState<Record<string, boolean>>({});
   const activeSlideIndex = heroSlides.length > 0 ? sliderIndex % heroSlides.length : 0;
+  const nextSlideIndex = heroSlides.length > 0 ? (activeSlideIndex + 1) % heroSlides.length : 0;
+  const currentHeroSlide = heroSlides[activeSlideIndex];
+  const nextHeroSlide = heroSlides[nextSlideIndex];
+  const currentHeroTheme = HERO_STAGE_THEMES[activeSlideIndex % HERO_STAGE_THEMES.length];
 
   useEffect(() => {
-    if (heroSlides.length <= 1) return;
+    if (heroSlides.length <= 1 || isSliderPaused || isHeroHovered) return;
     const interval = setInterval(() => {
       setSliderIndex((prev) => (prev + 1) % heroSlides.length);
-    }, 3500);
+    }, 3800);
     return () => clearInterval(interval);
-  }, [heroSlides.length]);
+  }, [heroSlides.length, isSliderPaused, isHeroHovered]);
 
   const isBrandSelected = brandFilter !== 'all';
   const totalFiltered = filteredModels.length;
@@ -404,38 +438,330 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
   return (
     <div className="space-y-12 pb-16">
       
-      {/* 1. PREMIUM LIGHT AUTOMOTIVE EV HERO SECTION */}
-      <section className="relative overflow-hidden rounded-3xl bg-[#F5F8F6] p-6 sm:p-10 lg:p-12 border border-slate-200/90 shadow-xs">
-        {/* Soft Ambient Glows */}
-        <div className="absolute top-0 right-0 -mr-20 -mt-20 w-96 h-96 rounded-full bg-[#16A36A]/10 blur-3xl pointer-events-none"></div>
-        <div className="absolute bottom-0 left-0 -ml-20 -mb-20 w-96 h-96 rounded-full bg-[#F0B429]/10 blur-3xl pointer-events-none"></div>
+      {/* 1. ATMOSPHERIC FLEET SHOWCASE HERO SECTION */}
+      <section
+        onMouseEnter={() => setIsHeroHovered(true)}
+        onMouseLeave={() => setIsHeroHovered(false)}
+        style={{ background: currentHeroTheme.bgGradient }}
+        className="relative overflow-hidden rounded-3xl text-white border border-slate-800/80 shadow-xl transition-[background] duration-700"
+      >
+        {/* Dynamic Per-Slide Radial Spotlight & Dark Vignette */}
+        <div
+          style={{ background: currentHeroTheme.glow }}
+          className="pointer-events-none absolute inset-0 transition-opacity duration-700"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_40%,rgba(2,10,20,0.48)_100%)]"
+          aria-hidden="true"
+        />
 
-        <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
-          {/* Left Hero Copy & Stats */}
-          <div className="lg:col-span-6 space-y-5 text-left">
-            {/* Clean Metadata Kicker */}
-            <div className="inline-flex items-center gap-2 text-xs font-bold text-[#071B2B]">
-              <span>2026 Collection</span>
-              <span className="text-slate-300" aria-hidden="true">·</span>
-              <span className="text-[#16A36A]">{totalModelsCount}+ Verified EV Bikes &amp; Scooties</span>
+        <div className="relative z-10 mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-10 lg:px-12 lg:py-11">
+          <div className="grid grid-cols-1 items-center gap-7 lg:grid-cols-12 lg:gap-8">
+            {/* LEFT COLUMN: Kicker, Headline, Copy, Mobile Price, CTAs & Slider Controls */}
+            <div className="order-2 lg:order-1 lg:col-span-5 text-left">
+              <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-300">
+                <span>2026 Pakistan EV Fleet</span>
+                <span className="text-white/30" aria-hidden="true">·</span>
+                <span className="text-amber-300 tabular-nums">{totalModelsCount}+ Verified Models</span>
+              </div>
+
+              <h1 className="mt-3 text-3xl font-extrabold leading-[1.06] tracking-tight text-white sm:text-4xl lg:text-[44px] text-balance">
+                The Future <br className="hidden sm:inline" />
+                <span className="text-emerald-400">Drives Electric.</span>
+              </h1>
+
+              <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-200 sm:text-base">
+                Real-world EV range analytics, WAPDA charging calculators, and verified electric bike &amp; scooty pricing built for Pakistan.
+              </p>
+
+              {/* Compact Mobile Active Vehicle Readout */}
+              {currentHeroSlide && (
+                <div className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 lg:hidden">
+                  <span className="text-2xl font-black tracking-tight text-white tabular-nums">
+                    {currentHeroSlide.priceLabel}
+                  </span>
+                  <span className="text-xs font-semibold text-emerald-300">
+                    {currentHeroSlide.shortName}
+                    {currentHeroSlide.rangeShort !== '—' ? ` · ${currentHeroSlide.rangeShort}` : ''}
+                  </span>
+                </div>
+              )}
+
+              {/* Primary & Secondary CTAs */}
+              <div className="mt-5 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (fleetSectionRef.current) {
+                      fleetSectionRef.current.scrollIntoView({ behavior: 'smooth' });
+                    } else {
+                      onNavigate('products');
+                    }
+                  }}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#F0B429] px-6 py-3 text-sm font-extrabold text-[#071B2B] shadow-lg shadow-black/25 transition-all hover:bg-amber-300 hover:-translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <span>Explore Fleet</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onNavigate('comparison')}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3 text-sm font-semibold text-white backdrop-blur-xs transition-all hover:bg-white/20 cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Zap className="w-4 h-4 text-emerald-400" />
+                  <span>Compare Models</span>
+                </button>
+              </div>
+
+              {/* Prev / Next / Play-Pause Controls + Counter */}
+              {heroSlides.length > 1 && (
+                <div className="mt-6 flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSliderIndex((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)
+                    }
+                    aria-label="Previous fleet vehicle"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 cursor-pointer"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSliderIndex((prev) => (prev + 1) % heroSlides.length)
+                    }
+                    aria-label="Next fleet vehicle"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 cursor-pointer"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsSliderPaused((prev) => !prev)}
+                    aria-label={isSliderPaused ? 'Resume vehicle showcase' : 'Pause vehicle showcase'}
+                    title={isSliderPaused ? 'Resume showcase' : 'Pause showcase'}
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20 cursor-pointer"
+                  >
+                    {isSliderPaused ? <Play className="h-4 w-4 fill-current" /> : <Pause className="h-4 w-4" />}
+                  </button>
+
+                  <span className="ml-2 text-xs font-bold tracking-widest text-white/75 tabular-nums">
+                    {String(activeSlideIndex + 1).padStart(2, '0')} / {String(heroSlides.length).padStart(2, '0')}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {/* Big Headline in Deep Navy & Electric Green */}
-            <h1 className="text-4xl sm:text-5xl xl:text-6xl font-extrabold tracking-tight leading-[1.06] text-[#071B2B] text-balance">
-              The Future <br />
-              <span className="text-[#16A36A]">
-                Drives Now.
-              </span>
-            </h1>
+            {/* CENTER COLUMN: Halo Ring, Levitating Showcase Card & Frosted Caption */}
+            <div className="order-1 lg:order-2 lg:col-span-4 flex flex-col items-center justify-center">
+              {currentHeroSlide ? (
+                <div className="relative flex w-full max-w-[300px] sm:max-w-[340px] lg:max-w-[360px] flex-col items-center">
+                  {/* Frosted Circular Halo */}
+                  <div
+                    className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[58%] h-56 w-56 sm:h-68 sm:w-68 rounded-full border border-white/15 bg-white/[0.04] backdrop-blur-[2px]"
+                    aria-hidden="true"
+                  />
 
-            {/* Subtitle Description */}
-            <p className="text-slate-600 text-sm sm:text-base max-w-xl leading-relaxed">
-              Precision EV calculators, real-world range analytics, and verified electric bike &amp; scooty specs built for Pakistan and global EV riders. Zero emissions. Infinite savings.
-            </p>
+                  {/* Levitating Showcase Frame */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onOpenModel) {
+                        onOpenModel(currentHeroSlide.modelId);
+                      } else {
+                        setBrandFilter(currentHeroSlide.targetBrand);
+                        fleetSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+                      }
+                    }}
+                    aria-label={`Inspect ${currentHeroSlide.title}`}
+                    className="animate-float relative z-10 w-full aspect-[4/3] overflow-hidden rounded-[24px] lg:rounded-[28px] border-2 border-white/30 bg-white p-4 shadow-[0_32px_68px_-16px_rgba(0,0,0,0.68)] transition-transform duration-300 hover:scale-[1.02] cursor-pointer"
+                  >
+                    {!failedSlideIds[currentHeroSlide.id] && currentHeroSlide.image ? (
+                      <img
+                        key={currentHeroSlide.id}
+                        src={currentHeroSlide.image}
+                        alt={currentHeroSlide.alt}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedSlideIds((prev) => ({ ...prev, [currentHeroSlide.id]: true }))
+                        }
+                        className="h-full w-full object-contain transition-opacity duration-500"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[#16A36A]">
+                        <AnimatedEVBikeSvg className="h-40 w-40 sm:h-48 sm:w-48" />
+                      </div>
+                    )}
+                  </button>
 
-            {/* Action Buttons */}
-            <div className="flex flex-wrap items-center gap-3.5 pt-1">
-              <button 
+                  {/* Soft Ground Shadow */}
+                  <div
+                    className="pointer-events-none mt-2.5 h-3.5 w-36 rounded-full bg-black/50 blur-md"
+                    aria-hidden="true"
+                  />
+
+                  {/* Frosted Glass Caption Plate */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onOpenModel) {
+                        onOpenModel(currentHeroSlide.modelId);
+                      } else {
+                        setBrandFilter(currentHeroSlide.targetBrand);
+                        fleetSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+                      }
+                    }}
+                    className="relative z-10 mt-2 w-full rounded-2xl border border-white/15 bg-black/35 px-4 py-2.5 text-center backdrop-blur-md transition-colors hover:bg-black/45 cursor-pointer"
+                  >
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 truncate">
+                      {currentHeroSlide.brand} · {currentHeroSlide.category}
+                    </div>
+                    <div className="mt-0.5 text-sm sm:text-base font-extrabold text-white truncate">
+                      {currentHeroSlide.title}
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-300 truncate tabular-nums">
+                      {[currentHeroSlide.rangeLabel, currentHeroSlide.topSpeed].filter(Boolean).join(' · ') || currentHeroSlide.batteryLabel}
+                    </div>
+                  </button>
+                </div>
+              ) : (
+                <div className="flex h-64 w-64 items-center justify-center rounded-3xl border border-white/15 bg-white/5 text-emerald-400">
+                  <AnimatedEVBikeSvg className="h-40 w-40" />
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT COLUMN: Tabular Price, Spec Highlight, Interactive Thumbnail Dock & Next Up Card */}
+            <div className="order-3 lg:col-span-3 flex flex-col justify-between gap-4">
+              {currentHeroSlide && (
+                <div className="hidden lg:block text-left">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-300">
+                    Estimated Ex-Showroom
+                  </div>
+                  <div className="mt-1 text-3xl font-black tracking-tight text-white tabular-nums">
+                    {currentHeroSlide.priceLabel}
+                  </div>
+                  <div className="mt-1.5 text-xs font-semibold text-emerald-300 truncate">
+                    {[currentHeroSlide.rangeLabel, currentHeroSlide.motor].filter(Boolean).join(' · ') || currentHeroSlide.batteryLabel}
+                  </div>
+                </div>
+              )}
+
+              {/* Clickable Fleet Thumbnail Dock */}
+              {heroSlides.length > 1 && (
+                <div className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+                  {heroSlides.map((thumbSlide, idx) => {
+                    const isActive = idx === activeSlideIndex;
+                    const isBroken = Boolean(failedSlideIds[thumbSlide.id]);
+
+                    return (
+                      <button
+                        key={thumbSlide.id}
+                        type="button"
+                        onClick={() => setSliderIndex(idx)}
+                        aria-label={`Select ${thumbSlide.title}`}
+                        title={thumbSlide.title}
+                        className={`h-11 w-11 overflow-hidden rounded-xl border bg-white p-1 transition-all cursor-pointer ${
+                          isActive
+                            ? 'scale-105 border-[#F0B429] ring-2 ring-[#F0B429]/50 shadow-md'
+                            : 'border-white/25 opacity-70 hover:opacity-100 hover:border-white/60'
+                        }`}
+                      >
+                        {!isBroken && thumbSlide.image ? (
+                          <img
+                            src={thumbSlide.image}
+                            alt={thumbSlide.shortName}
+                            referrerPolicy="no-referrer"
+                            onError={() =>
+                              setFailedSlideIds((prev) => ({ ...prev, [thumbSlide.id]: true }))
+                            }
+                            className="h-full w-full object-contain"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-[#071B2B]">
+                            <Bike className="h-5 w-5" />
+                          </div>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Desktop "Next Up →" Card */}
+              {heroSlides.length > 1 && nextHeroSlide && (
+                <button
+                  type="button"
+                  onClick={() => setSliderIndex(nextSlideIndex)}
+                  className="hidden lg:flex items-center gap-3 rounded-2xl border border-white/15 bg-white/[0.08] p-2.5 text-left backdrop-blur-md transition-colors hover:bg-white/[0.15] cursor-pointer"
+                >
+                  <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white p-1">
+                    {!failedSlideIds[nextHeroSlide.id] && nextHeroSlide.image ? (
+                      <img
+                        src={nextHeroSlide.image}
+                        alt={nextHeroSlide.shortName}
+                        referrerPolicy="no-referrer"
+                        onError={() =>
+                          setFailedSlideIds((prev) => ({ ...prev, [nextHeroSlide.id]: true }))
+                        }
+                        className="h-full w-full object-contain"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-[#071B2B]">
+                        <Bike className="h-5 w-5" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                      Next Up →
+                    </div>
+                    <div className="truncate text-xs font-bold text-white">
+                      {nextHeroSlide.title}
+                    </div>
+                    <div className="truncate text-[11px] text-slate-300 tabular-nums">
+                      {nextHeroSlide.priceLabel}
+                    </div>
+                  </div>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Bottom Hairline Meta & Progress Bar */}
+          {currentHeroSlide && (
+            <div className="mt-7 hidden lg:flex items-center justify-between border-t border-white/15 pt-4">
+              <div className="text-xs font-medium text-slate-300 truncate max-w-sm">
+                {currentHeroSlide.brand}
+                {currentHeroSlide.batteryLabel ? ` · ${currentHeroSlide.batteryLabel}` : ''}
+                {currentHeroSlide.motor ? ` · ${currentHeroSlide.motor}` : ''}
+              </div>
+
+              {heroSlides.length > 1 && (
+                <div className="flex items-center gap-1.5">
+                  {heroSlides.map((dotSlide, dotIdx) => (
+                    <button
+                      key={dotSlide.id}
+                      type="button"
+                      onClick={() => setSliderIndex(dotIdx)}
+                      aria-label={`Jump to ${dotSlide.title}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        dotIdx === activeSlideIndex
+                          ? 'w-8 bg-[#F0B429]'
+                          : 'w-2 bg-white/30 hover:bg-white/55'
+                      }`}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <button
+                type="button"
                 onClick={() => {
                   if (fleetSectionRef.current) {
                     fleetSectionRef.current.scrollIntoView({ behavior: 'smooth' });
@@ -443,179 +769,13 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
                     onNavigate('products');
                   }
                 }}
-                className="px-7 py-3.5 rounded-full bg-[#16A36A] hover:bg-[#138a59] text-white font-bold text-sm sm:text-base shadow-lg shadow-[#16A36A]/20 transition-all transform hover:-translate-y-0.5 flex items-center gap-2.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-white transition-colors hover:text-[#F0B429] cursor-pointer whitespace-nowrap shrink-0"
               >
-                <span>Explore Models</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-
-              <button 
-                onClick={() => onNavigate('comparison')}
-                className="px-7 py-3.5 rounded-full bg-white hover:bg-slate-50 text-[#071B2B] border border-slate-200 shadow-xs hover:border-[#16A36A]/40 text-sm sm:text-base font-semibold transition-all flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Zap className="w-4 h-4 text-[#16A36A]" />
-                <span>Side-by-Side Comparison</span>
+                <span>Browse All {totalModelsCount} Models</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
-
-            {/* Bottom Floating Stats Cards Row in Pure White */}
-            <div className="pt-4 grid grid-cols-3 gap-3 sm:gap-4 max-w-xl">
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
-                <div className="text-2xl sm:text-3xl font-black text-[#071B2B] tracking-tight tabular-nums flex items-baseline gap-1">
-                  <span>{maxRangeModel?.rangeMax || 180}</span>
-                  <span className="text-xs sm:text-sm font-bold text-[#16A36A]">km</span>
-                </div>
-                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
-                  Max Range
-                </div>
-              </div>
-
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
-                <div className="text-2xl sm:text-3xl font-black text-[#071B2B] tracking-tight tabular-nums flex items-baseline gap-1">
-                  <span>4.2</span>
-                  <span className="text-xs sm:text-sm font-bold text-[#16A36A]">s</span>
-                </div>
-                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
-                  0-50 km/h
-                </div>
-              </div>
-
-              <div className="bg-white border border-slate-200 rounded-2xl p-3.5 sm:p-4 shadow-xs transition-colors">
-                <div className="text-2xl sm:text-3xl font-black text-[#071B2B] tracking-tight tabular-nums flex items-baseline gap-1">
-                  <span>90</span>
-                  <span className="text-xs sm:text-sm font-bold text-[#16A36A]">kph</span>
-                </div>
-                <div className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-slate-500 mt-1">
-                  Top Speed
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Right Animated E-Bike & Electric Scooty Slider Showcase */}
-          <div className="lg:col-span-6 relative">
-            <div className="relative h-[290px] sm:h-[380px] lg:h-[420px] w-full rounded-2xl overflow-hidden bg-gradient-to-br from-white via-[#F5F8F6] to-emerald-50/50 border border-slate-200/80 shadow-xs">
-              {heroSlides.map((slide, idx) => {
-                const isActive = idx === activeSlideIndex;
-                const isBroken = Boolean(failedSlideIds[slide.id]);
-
-                return (
-                  <div
-                    key={slide.id}
-                    className={`absolute inset-0 flex items-center justify-center p-4 sm:p-6 transition-all duration-700 ease-out ${
-                      isActive
-                        ? 'opacity-100 scale-100 translate-x-0'
-                        : 'opacity-0 scale-95 translate-x-6 pointer-events-none'
-                    }`}
-                  >
-                    {/* Subtle backdrop glow */}
-                    <div className="absolute w-56 h-56 sm:w-72 sm:h-72 rounded-full bg-[#16A36A]/10 blur-3xl pointer-events-none"></div>
-
-                    {!isBroken && slide.image ? (
-                      <img
-                        src={slide.image}
-                        alt={slide.alt}
-                        referrerPolicy="no-referrer"
-                        onClick={() => {
-                          if (onOpenModel) {
-                            onOpenModel(slide.modelId);
-                          } else {
-                            setBrandFilter(slide.targetBrand);
-                            fleetSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
-                          }
-                        }}
-                        onError={() =>
-                          setFailedSlideIds((prev) => ({ ...prev, [slide.id]: true }))
-                        }
-                        className="relative z-10 w-full h-full max-h-[220px] sm:max-h-[300px] lg:max-h-[330px] object-contain mix-blend-multiply drop-shadow-xl transition-transform duration-500 cursor-pointer"
-                      />
-                    ) : (
-                      <div className="relative z-10 flex items-center justify-center w-48 h-48 sm:w-64 sm:h-64 text-[#16A36A]">
-                        <AnimatedEVBikeSvg className="w-full h-full" />
-                      </div>
-                    )}
-
-                    {/* Floating Model Info Card */}
-                    <div className="absolute bottom-3 left-3 right-3 sm:bottom-4 sm:left-4 sm:right-4 z-20 flex items-center justify-between gap-3 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-3.5 py-2.5 shadow-sm">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onOpenModel) {
-                            onOpenModel(slide.modelId);
-                          } else {
-                            setBrandFilter(slide.targetBrand);
-                            if (fleetSectionRef.current) {
-                              fleetSectionRef.current.scrollIntoView({ behavior: 'smooth' });
-                            }
-                          }
-                        }}
-                        className="flex items-center gap-3 text-left min-w-0 cursor-pointer group"
-                      >
-                        <div className="w-9 h-9 rounded-xl bg-[#071B2B] text-[#16A36A] flex items-center justify-center shrink-0">
-                          <Zap className="w-4 h-4 fill-[#F0B429] text-[#F0B429]" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-black text-[#071B2B] truncate group-hover:text-[#16A36A] transition-colors">
-                            {slide.title}
-                          </div>
-                          <div className="text-[10px] sm:text-xs font-semibold text-slate-600 truncate">
-                            <span className="text-[#16A36A] font-bold">{slide.category}</span>
-                            {slide.specs && (
-                              <>
-                                <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
-                                <span>{slide.specs}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* Prev / Dots / Next Controls */}
-                      {heroSlides.length > 1 && (
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSliderIndex((prev) => (prev - 1 + heroSlides.length) % heroSlides.length)
-                            }
-                            aria-label="Previous vehicle slide"
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#071B2B] transition-colors cursor-pointer"
-                          >
-                            <ChevronLeft className="w-3.5 h-3.5" />
-                          </button>
-                          <div className="hidden sm:flex items-center gap-1 px-1">
-                            {heroSlides.map((dotSlide, dotIdx) => (
-                              <button
-                                key={dotSlide.id}
-                                type="button"
-                                onClick={() => setSliderIndex(dotIdx)}
-                                aria-label={`View ${dotSlide.title}`}
-                                className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                                  dotIdx === activeSlideIndex
-                                    ? 'w-5 bg-[#16A36A]'
-                                    : 'w-1.5 bg-slate-300 hover:bg-slate-400'
-                                }`}
-                              />
-                            ))}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSliderIndex((prev) => (prev + 1) % heroSlides.length)
-                            }
-                            aria-label="Next vehicle slide"
-                            className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[#071B2B] transition-colors cursor-pointer"
-                          >
-                            <ChevronRight className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          )}
         </div>
       </section>
 
