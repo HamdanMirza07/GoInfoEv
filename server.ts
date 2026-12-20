@@ -88,6 +88,7 @@ import {
   savePaymentConfigToMysql,
   saveAdminAuthToMysql,
   fetchAllFromMysql,
+  fetchSitemapDataFromMysql,
   pushAllToMysql,
   getMysqlStatusSummary,
   recordMysqlSyncMeta,
@@ -1198,6 +1199,9 @@ Time: ${new Date().toISOString()}`,
     console.warn("Could not read custom_guides.json:", err);
   }
 
+  let pendingBlogsSync: Promise<{ ok: boolean; error?: string }> | null = null;
+  let lastBlogsSyncFailed = false;
+
   function saveCustomBlogs() {
     try {
       fs.writeFileSync(customBlogsFile, JSON.stringify(storedBlogs, null, 2));
@@ -1205,9 +1209,22 @@ Time: ${new Date().toISOString()}`,
       console.error("Failed to save custom_blogs.json:", err);
     }
     if (isMysqlConfigured()) {
-      void syncBlogsStateToMysql(storedBlogs).catch((err) =>
-        console.warn("[MySQL] Blogs sync skipped:", err?.message || err)
-      );
+      const syncPromise = syncBlogsStateToMysql(storedBlogs)
+        .then((res) => {
+          lastBlogsSyncFailed = !res.ok;
+          return res;
+        })
+        .catch((err) => {
+          lastBlogsSyncFailed = true;
+          console.warn("[MySQL] Blogs sync skipped:", err?.message || err);
+          return { ok: false, error: err?.message || String(err) };
+        })
+        .finally(() => {
+          if (pendingBlogsSync === syncPromise) {
+            pendingBlogsSync = null;
+          }
+        });
+      pendingBlogsSync = syncPromise;
     }
   }
 
@@ -1462,16 +1479,20 @@ Time: ${new Date().toISOString()}`,
     };
   }
 
-  function getMergedServerBlogs() {
-    const deletedSet = new Set(storedBlogs.deletedIds);
+  function mergeBlogsState(state: StoredBlogsState) {
+    const deletedSet = new Set(state.deletedIds);
     const customMap = new Map<string, any>();
-    for (const b of storedBlogs.customBlogs) {
+    for (const b of state.customBlogs) {
       if (b && b.id && !deletedSet.has(b.id)) {
         customMap.set(b.id, b);
       }
     }
     const baseFiltered = ALL_BLOG_POSTS.filter((b) => !deletedSet.has(b.id) && !customMap.has(b.id));
     return [...Array.from(customMap.values()), ...baseFiltered];
+  }
+
+  function getMergedServerBlogs() {
+    return mergeBlogsState(storedBlogs);
   }
 
   // Public Blogs endpoint
@@ -3478,9 +3499,30 @@ Time: ${new Date().toISOString()}`,
   });
 
   // SEO: Dynamic sitemap.xml covering /ev, /products, tools, guides, blogs & all live EV models
-  app.get("/sitemap.xml", (_req, res) => {
-    const xml = generateSitemapXml(liveCatalog, getMergedServerBlogs(), CANONICAL_ORIGIN);
-    res.type("application/xml").send(xml);
+  app.get("/sitemap.xml", async (_req, res) => {
+    let sitemapCatalog = liveCatalog;
+    let sitemapBlogs = getMergedServerBlogs();
+
+    if (isMysqlConfigured()) {
+      if (pendingBlogsSync) {
+        await pendingBlogsSync;
+      }
+      const liveData = await fetchSitemapDataFromMysql();
+      if (liveData.ok) {
+        if (liveData.hasCatalogData) {
+          sitemapCatalog = liveData.catalogCleared ? [] : liveData.models;
+        }
+        if (liveData.hasBlogsData && !lastBlogsSyncFailed) {
+          sitemapBlogs = mergeBlogsState(liveData.blogsState);
+        }
+      }
+    }
+
+    const xml = generateSitemapXml(sitemapCatalog, sitemapBlogs, CANONICAL_ORIGIN);
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    res.type("application/xml; charset=utf-8").send(xml);
   });
 
   // Never let unmatched /api/* routes fall through to SPA HTML

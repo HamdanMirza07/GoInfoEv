@@ -733,6 +733,9 @@ export default async function handler(req: any, res: any) {
     const catalogModels = catalogPersisted ? memoryCatalog : readCatalogFromDisk().models;
     const xml = generateSitemapXml(catalogModels, getMergedVercelBlogs(), CANONICAL_ORIGIN);
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     return res.status(200).send(xml);
   }
 

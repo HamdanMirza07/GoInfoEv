@@ -857,6 +857,89 @@ export async function fetchAllFromMysql(): Promise<MysqlPullResult> {
   }
 }
 
+export async function fetchSitemapDataFromMysql(): Promise<{
+  ok: boolean;
+  hasCatalogData: boolean;
+  catalogCleared: boolean;
+  models: EVModel[];
+  hasBlogsData: boolean;
+  blogsState: { customBlogs: any[]; deletedIds: string[] };
+}> {
+  const pool = getMysqlPool();
+  if (!pool) {
+    return {
+      ok: false,
+      hasCatalogData: false,
+      catalogCleared: false,
+      models: [],
+      hasBlogsData: false,
+      blogsState: { customBlogs: [], deletedIds: [] },
+    };
+  }
+
+  const schema = await ensureMysqlSchema();
+  if (!schema.ok) {
+    return {
+      ok: false,
+      hasCatalogData: false,
+      catalogCleared: false,
+      models: [],
+      hasBlogsData: false,
+      blogsState: { customBlogs: [], deletedIds: [] },
+    };
+  }
+
+  try {
+    const [[modelsRows], [blogsRows], [settingsRows]] = await Promise.all([
+      pool.query<RowDataPacket[]>(`SELECT id, data, sort_order FROM ev_models ORDER BY sort_order ASC`),
+      pool.query<RowDataPacket[]>(`SELECT id, data FROM custom_blogs WHERE is_deleted = 0 OR is_deleted IS NULL`),
+      pool.query<RowDataPacket[]>(
+        `SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('catalog_meta', 'blogs_meta')`
+      ),
+    ]);
+
+    const settingsMap = new Map<string, any>();
+    for (const row of settingsRows) {
+      if (row?.setting_key) {
+        settingsMap.set(String(row.setting_key), safeJsonParse(row.setting_value, null));
+      }
+    }
+
+    const catalogMeta = settingsMap.get("catalog_meta") || null;
+    const blogsMeta = settingsMap.get("blogs_meta") || null;
+
+    const models = modelsRows
+      .map((r) => safeJsonParse<EVModel | null>(r.data, null))
+      .filter((m): m is EVModel => Boolean(m && m.id));
+    const catalogCleared = Boolean(catalogMeta?.cleared) && models.length === 0;
+    const hasCatalogData = Boolean(models.length > 0 || catalogMeta?.initialized);
+
+    const customBlogs = blogsRows
+      .map((r) => safeJsonParse<any>(r.data, null))
+      .filter((b) => Boolean(b && b.id));
+    const deletedBlogIds = Array.isArray(blogsMeta?.deletedIds) ? blogsMeta.deletedIds.map(String) : [];
+    const hasBlogsData = Boolean(customBlogs.length > 0 || deletedBlogIds.length > 0 || blogsMeta?.initialized);
+
+    return {
+      ok: true,
+      hasCatalogData,
+      catalogCleared,
+      models,
+      hasBlogsData,
+      blogsState: { customBlogs, deletedIds: deletedBlogIds },
+    };
+  } catch {
+    return {
+      ok: false,
+      hasCatalogData: false,
+      catalogCleared: false,
+      models: [],
+      hasBlogsData: false,
+      blogsState: { customBlogs: [], deletedIds: [] },
+    };
+  }
+}
+
 export async function pushAllToMysql(
   snapshot: MysqlWebsiteSnapshot,
   direction: "push" | "auto" = "push"
