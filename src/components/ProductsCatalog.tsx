@@ -4,7 +4,7 @@ import { useCatalog } from '../context/CatalogContext';
 import { Search, Filter, ExternalLink, Zap, Battery, DollarSign, Gauge, ShieldAlert, FileText, X, RefreshCw, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Bot, Sparkles, ArrowLeftRight } from 'lucide-react';
 import { TabType, CatalogFilterPreset } from './Navbar';
 import { AnimatedEVBikeSvg } from './EVSvgIllustrations';
-import { pickRelatedModels } from '../seo/ssrHtml';
+import { buildFactualModelDescription, pickRelatedModels } from '../seo/ssrHtml';
 
 interface ProductsCatalogProps {
   onSelectModelForTool?: (modelId: string, tool: TabType) => void;
@@ -869,6 +869,18 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
                         <span className="text-slate-900 font-bold">{selectedModelModal.brakes}</span>
                       </div>
                     )}
+                    {selectedModelModal.suspension && (
+                      <div>
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Suspension</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.suspension}</span>
+                      </div>
+                    )}
+                    {typeof selectedModelModal.regenBraking === 'boolean' && (
+                      <div>
+                        <span className="text-slate-400 uppercase text-[11px] font-bold block">Regen Braking</span>
+                        <span className="text-slate-900 font-bold">{selectedModelModal.regenBraking ? 'Yes' : 'No'}</span>
+                      </div>
+                    )}
                     {selectedModelModal.security && (
                       <div className="col-span-2 sm:col-span-3">
                         <span className="text-slate-400 uppercase text-[11px] font-bold block">Security</span>
@@ -900,7 +912,10 @@ export const ProductsCatalog: React.FC<ProductsCatalogProps> = ({
 
                   <div className="p-4 sm:p-5 bg-purple-50 border border-purple-200 rounded-2xl text-sm text-purple-900 space-y-2">
                     <strong className="block font-extrabold text-purple-950">Datasheet Summary</strong>
-                    <p className="leading-relaxed text-xs sm:text-sm">{selectedModelModal.note}</p>
+                    <p className="leading-relaxed text-xs sm:text-sm">{buildFactualModelDescription(selectedModelModal)}</p>
+                    {selectedModelModal.note && (
+                      <p className="leading-relaxed text-xs sm:text-sm text-purple-800">{selectedModelModal.note}</p>
+                    )}
                     {selectedModelModal.source && (
                       <a
                         href={selectedModelModal.source}

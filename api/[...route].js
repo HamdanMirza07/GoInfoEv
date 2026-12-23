@@ -35,6 +35,7 @@ module.exports = __toCommonJS(vercelHandler_exports);
 var import_crypto3 = __toESM(require("crypto"), 1);
 var import_fs3 = __toESM(require("fs"), 1);
 var import_multer = __toESM(require("multer"), 1);
+var import_nodemailer = __toESM(require("nodemailer"), 1);
 var import_path3 = __toESM(require("path"), 1);
 
 // src/data/evModels.ts
@@ -12851,17 +12852,17 @@ function getConfiguredAdminPasscode() {
   if (envPass && envPass.length >= 4) {
     return envPass;
   }
-  return "123456";
+  return "";
 }
 function verifyAdminPasscode(input) {
   if (typeof input !== "string" || !input.trim()) return false;
   const trimmed = input.trim();
-  if (trimmed === "123456") return true;
   const store = readAdminAuthStore();
   if (store.passcodeHash && store.passcodeHash.startsWith("scrypt:")) {
     return verifyPassword(trimmed, store.passcodeHash);
   }
   const configured = getConfiguredAdminPasscode();
+  if (!configured) return false;
   const a = import_crypto.default.createHash("sha256").update(trimmed).digest();
   const b = import_crypto.default.createHash("sha256").update(configured).digest();
   return import_crypto.default.timingSafeEqual(a, b);
@@ -12994,6 +12995,9 @@ function verifyPassword(password, stored) {
   const a = import_crypto.default.createHash("sha256").update(password).digest();
   const b = import_crypto.default.createHash("sha256").update(stored).digest();
   return import_crypto.default.timingSafeEqual(a, b);
+}
+function escapeHtml(str) {
+  return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
 function sanitizeText(val, maxLen) {
   return String(val ?? "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, maxLen);
@@ -13573,6 +13577,78 @@ function parseEVModelsCSV(csvContent, targetBrandOverride) {
     isScraperFormat: isScraper
   };
 }
+
+// src/server/mysqlSync.ts
+var import_promise = __toESM(require("mysql2/promise"), 1);
+var MYSQL_SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS ev_models (
+    id VARCHAR(191) NOT NULL PRIMARY KEY,
+    brand VARCHAR(191) NOT NULL DEFAULT '',
+    model VARCHAR(191) NOT NULL DEFAULT '',
+    variant VARCHAR(191) NULL,
+    price BIGINT NOT NULL DEFAULT 0,
+    sort_order INT NOT NULL DEFAULT 0,
+    data LONGTEXT NOT NULL,
+    updated_at DATETIME(3) NOT NULL,
+    INDEX idx_ev_models_sort (sort_order)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS custom_blogs (
+    id VARCHAR(191) NOT NULL PRIMARY KEY,
+    title VARCHAR(500) NOT NULL,
+    category VARCHAR(191) NOT NULL DEFAULT 'Buyer Guides',
+    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    data LONGTEXT NOT NULL,
+    updated_at DATETIME(3) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS custom_guides (
+    id VARCHAR(191) NOT NULL PRIMARY KEY,
+    title VARCHAR(500) NOT NULL,
+    category VARCHAR(191) NOT NULL DEFAULT 'battery',
+    is_deleted TINYINT(1) NOT NULL DEFAULT 0,
+    data LONGTEXT NOT NULL,
+    updated_at DATETIME(3) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS contact_inquiries (
+    id VARCHAR(191) NOT NULL PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    email VARCHAR(255) NOT NULL,
+    phone VARCHAR(80) NULL,
+    subject VARCHAR(500) NOT NULL DEFAULT 'General EV Inquiry',
+    message LONGTEXT NOT NULL,
+    status VARCHAR(64) NOT NULL DEFAULT 'logged',
+    source VARCHAR(64) NULL DEFAULT 'website',
+    admin_note LONGTEXT NULL,
+    delivered_to LONGTEXT NOT NULL,
+    received_at DATETIME(3) NOT NULL,
+    updated_at DATETIME(3) NOT NULL,
+    INDEX idx_contact_inquiries_received (received_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS subscriptions (
+    id VARCHAR(191) NOT NULL PRIMARY KEY,
+    identifier VARCHAR(191) NOT NULL UNIQUE,
+    name VARCHAR(255) NOT NULL DEFAULT 'EV User',
+    status VARCHAR(64) NOT NULL DEFAULT 'free',
+    plan VARCHAR(64) NULL,
+    amount INT NULL,
+    data LONGTEXT NOT NULL,
+    created_at DATETIME(3) NOT NULL,
+    updated_at DATETIME(3) NOT NULL,
+    INDEX idx_subscriptions_created (created_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS app_settings (
+    setting_key VARCHAR(191) NOT NULL PRIMARY KEY,
+    setting_value LONGTEXT NOT NULL,
+    updated_at DATETIME(3) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS media_uploads (
+    filename VARCHAR(255) NOT NULL PRIMARY KEY,
+    mime_type VARCHAR(120) NOT NULL DEFAULT 'application/octet-stream',
+    size_bytes INT NOT NULL DEFAULT 0,
+    data LONGBLOB NOT NULL,
+    created_at DATETIME(3) NOT NULL
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`
+];
+var HOSTINGER_MYSQL_SCHEMA_SQL = `${MYSQL_SCHEMA_STATEMENTS.join(";\n\n")};`;
 
 // src/server/fleetSync.ts
 var SYNC_CONFIG_FILE = process.env.VERCEL ? import_path2.default.join("/tmp", "goinfoev_sync_config.json") : import_path2.default.join(process.cwd(), "sync_config.json");
@@ -14249,7 +14325,34 @@ function upsertProductsBySlug(existingCatalog, incoming) {
 }
 
 // src/server/vercelHandler.ts
-var memorySubscriptions = [];
+var CWD_SUBSCRIPTIONS_FILE = import_path3.default.join(process.cwd(), "subscriptions.json");
+var TMP_SUBSCRIPTIONS_FILE = "/tmp/subscriptions.json";
+var CWD_PAYMENT_CONFIG_FILE = import_path3.default.join(process.cwd(), "payment-config.json");
+var TMP_PAYMENT_CONFIG_FILE = "/tmp/payment-config.json";
+function readSubscriptionsFromDisk() {
+  for (const filePath of [TMP_SUBSCRIPTIONS_FILE, CWD_SUBSCRIPTIONS_FILE]) {
+    try {
+      if (import_fs3.default.existsSync(filePath)) {
+        const parsed = JSON.parse(import_fs3.default.readFileSync(filePath, "utf-8"));
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+    }
+  }
+  return [];
+}
+function writeSubscriptionsToDisk(list) {
+  const json = JSON.stringify(list, null, 2);
+  try {
+    import_fs3.default.writeFileSync(CWD_SUBSCRIPTIONS_FILE, json, "utf-8");
+  } catch {
+  }
+  try {
+    import_fs3.default.writeFileSync(TMP_SUBSCRIPTIONS_FILE, json, "utf-8");
+  } catch {
+  }
+}
+var memorySubscriptions = readSubscriptionsFromDisk();
 var CWD_CATALOG_FILE = import_path3.default.join(process.cwd(), "custom_catalog.json");
 var TMP_CATALOG_FILE = "/tmp/custom_catalog.json";
 function readCatalogFromDisk() {
@@ -14367,6 +14470,75 @@ function writeGuidesToDisk(state) {
 }
 var memoryBlogs = readBlogsFromDisk();
 var memoryGuides = readGuidesFromDisk();
+var CWD_INQUIRIES_FILE = import_path3.default.join(process.cwd(), "inquiries.json");
+var TMP_INQUIRIES_FILE = "/tmp/inquiries.json";
+function readInquiriesFromDisk() {
+  for (const filePath of [TMP_INQUIRIES_FILE, CWD_INQUIRIES_FILE]) {
+    try {
+      if (import_fs3.default.existsSync(filePath)) {
+        const parsed = JSON.parse(import_fs3.default.readFileSync(filePath, "utf-8"));
+        if (Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch {
+    }
+  }
+  return [];
+}
+function writeInquiriesToDisk(list) {
+  const json = JSON.stringify(list.slice(0, 500), null, 2);
+  try {
+    import_fs3.default.writeFileSync(CWD_INQUIRIES_FILE, json, "utf-8");
+  } catch {
+  }
+  try {
+    import_fs3.default.writeFileSync(TMP_INQUIRIES_FILE, json, "utf-8");
+  } catch {
+  }
+}
+var memoryInquiries = readInquiriesFromDisk();
+function getVercelMailTransport() {
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailAppPass = process.env.GMAIL_APP_PASSWORD?.trim();
+  const smtpHost = process.env.SMTP_HOST?.trim();
+  const smtpUser = process.env.SMTP_USER?.trim();
+  const smtpPass = process.env.SMTP_PASS?.trim();
+  if (smtpHost && smtpUser && smtpPass) {
+    return {
+      configured: true,
+      fromUser: smtpUser,
+      transporter: import_nodemailer.default.createTransport({
+        host: smtpHost,
+        port: Number(process.env.SMTP_PORT) || 587,
+        secure: process.env.SMTP_SECURE === "true",
+        auth: { user: smtpUser, pass: smtpPass },
+        connectionTimeout: 8e3,
+        greetingTimeout: 8e3,
+        socketTimeout: 1e4
+      })
+    };
+  }
+  const user = gmailUser || smtpUser || "";
+  const rawPass = gmailAppPass || smtpPass || "";
+  const pass = gmailAppPass ? rawPass.replace(/\s+/g, "") : rawPass;
+  if (user && pass) {
+    return {
+      configured: true,
+      fromUser: user,
+      transporter: import_nodemailer.default.createTransport({
+        host: "smtp.gmail.com",
+        port: 465,
+        secure: true,
+        auth: { user, pass },
+        connectionTimeout: 8e3,
+        greetingTimeout: 8e3,
+        socketTimeout: 1e4
+      })
+    };
+  }
+  return { configured: false, fromUser: "", transporter: null };
+}
 var VALID_BLOG_TOOLS = /* @__PURE__ */ new Set([
   "home",
   "products",
@@ -14553,6 +14725,39 @@ var defaultPaymentConfig = {
   supportPhone: "0300-7394000",
   supportWhatsApp: "923007394000"
 };
+function readPaymentConfigFromDisk() {
+  for (const filePath of [TMP_PAYMENT_CONFIG_FILE, CWD_PAYMENT_CONFIG_FILE]) {
+    try {
+      if (import_fs3.default.existsSync(filePath)) {
+        const parsed = JSON.parse(import_fs3.default.readFileSync(filePath, "utf-8"));
+        if (parsed && typeof parsed === "object") {
+          return {
+            ...defaultPaymentConfig,
+            ...parsed,
+            pricing: {
+              ...defaultPaymentConfig.pricing,
+              ...parsed.pricing || {}
+            }
+          };
+        }
+      }
+    } catch {
+    }
+  }
+  return { ...defaultPaymentConfig };
+}
+function writePaymentConfigToDisk(cfg) {
+  const json = JSON.stringify(cfg, null, 2);
+  try {
+    import_fs3.default.writeFileSync(CWD_PAYMENT_CONFIG_FILE, json, "utf-8");
+  } catch {
+  }
+  try {
+    import_fs3.default.writeFileSync(TMP_PAYMENT_CONFIG_FILE, json, "utf-8");
+  } catch {
+  }
+}
+var memoryPaymentConfig = readPaymentConfigFromDisk();
 function getOrigin(req) {
   if (process.env.APP_URL && process.env.APP_URL.trim()) {
     return process.env.APP_URL.trim().replace(/\/+$/, "");
@@ -14681,14 +14886,17 @@ async function handler(req, res) {
     return res.status(200).send(generateRobotsTxt(CANONICAL_ORIGIN));
   }
   if (routeParam === "sitemap.xml" || urlPath === "/sitemap.xml") {
-    const catalogState = readCatalogFromDisk();
-    const xml = generateSitemapXml(catalogState.models, getMergedVercelBlogs(), CANONICAL_ORIGIN);
+    const catalogModels = catalogPersisted ? memoryCatalog : readCatalogFromDisk().models;
+    const xml = generateSitemapXml(catalogModels, getMergedVercelBlogs(), CANONICAL_ORIGIN);
     res.setHeader("Content-Type", "application/xml; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
     return res.status(200).send(xml);
   }
   if (typeof ssrPathParam === "string" && req.method === "GET") {
     const targetPath = ("/" + ssrPathParam.replace(/^\/+/, "")).replace(/\/+$/, "") || "/";
-    const catalogState = readCatalogFromDisk();
+    const catalogModels = catalogPersisted ? memoryCatalog : readCatalogFromDisk().models;
     const mergedBlogs = getMergedVercelBlogs();
     const distHtmlPath = import_path3.default.join(process.cwd(), "dist", "index.html");
     const rootHtmlPath = import_path3.default.join(process.cwd(), "index.html");
@@ -14696,8 +14904,8 @@ async function handler(req, res) {
     const cleanParams = new URLSearchParams(rawQuery);
     cleanParams.delete("__ssrPath");
     const searchStr = cleanParams.toString();
-    const resolvedSeo = resolveSeoForPath(targetPath, searchStr, CANONICAL_ORIGIN, catalogState.models, mergedBlogs);
-    const ssrBodyHtml = renderSsrRootContent(targetPath, searchStr, resolvedSeo, catalogState.models, mergedBlogs);
+    const resolvedSeo = resolveSeoForPath(targetPath, searchStr, CANONICAL_ORIGIN, catalogModels, mergedBlogs);
+    const ssrBodyHtml = renderSsrRootContent(targetPath, searchStr, resolvedSeo, catalogModels, mergedBlogs);
     const outHtml = injectSeoIntoHtml(htmlSource, resolvedSeo, ssrBodyHtml);
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=600");
@@ -14732,8 +14940,30 @@ async function handler(req, res) {
   if (url.endsWith("/api/health")) {
     return res.status(200).json({ status: "ok", timestamp: (/* @__PURE__ */ new Date()).toISOString() });
   }
-  if (url.endsWith("/api/payment-config")) {
-    return res.status(200).json(defaultPaymentConfig);
+  if (url === "/api/payment-config" && req.method === "GET") {
+    return res.status(200).json(memoryPaymentConfig);
+  }
+  if (url === "/api/admin/payment-config" && req.method === "PUT") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    if (!body || typeof body !== "object") {
+      return res.status(400).json({ error: "Invalid payment config payload" });
+    }
+    memoryPaymentConfig = {
+      ...memoryPaymentConfig,
+      ...body,
+      pricing: {
+        ...memoryPaymentConfig.pricing,
+        ...body.pricing || {}
+      }
+    };
+    writePaymentConfigToDisk(memoryPaymentConfig);
+    return res.status(200).json({
+      success: true,
+      message: "Payment settings updated successfully",
+      paymentConfig: memoryPaymentConfig
+    });
   }
   if ((url === "/api/catalog/models" || url === "/api/catalog") && req.method === "GET") {
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
@@ -14886,6 +15116,7 @@ async function handler(req, res) {
       }
       existing.passwordHash = passHash;
       existing.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      writeSubscriptionsToDisk(memorySubscriptions);
       const { passwordHash: _unused2, ...safeUser2 } = existing;
       const userToken2 = signAuthToken({
         role: "user",
@@ -14912,6 +15143,7 @@ async function handler(req, res) {
       updatedAt: nowIso
     };
     memorySubscriptions.unshift(newUser);
+    writeSubscriptionsToDisk(memorySubscriptions);
     const { passwordHash: _unused, ...safeUser } = newUser;
     const userToken = signAuthToken({
       role: "user",
@@ -14968,6 +15200,7 @@ async function handler(req, res) {
       user.notes = cleanNotes || user.notes;
       user.updatedAt = nowIso;
     }
+    writeSubscriptionsToDisk(memorySubscriptions);
     const { passwordHash: _unused, ...safeUser } = user;
     const userToken = signAuthToken({
       role: "user",
@@ -14977,6 +15210,56 @@ async function handler(req, res) {
     return res.status(200).json({
       message: "Subscription request submitted for admin approval",
       token: userToken,
+      user: safeUser
+    });
+  }
+  if (url === "/api/subscriptions/usage" && req.method === "POST") {
+    const MAX_FREE = memoryPaymentConfig.pricing?.maxFreeUses || 7;
+    const rawId = String(body?.identifier || "").trim();
+    if (!rawId) {
+      return res.status(200).json({ freeUsesCount: 1, remaining: Math.max(0, MAX_FREE - 1), isLocked: false, status: "free" });
+    }
+    const cleanId = normalizePhone(rawId);
+    const user = memorySubscriptions.find(
+      (s) => normalizePhone(s.identifier) === cleanId || String(s.identifier).toLowerCase().trim() === rawId.toLowerCase()
+    );
+    if (!user) {
+      return res.status(200).json({ status: "free", freeUsesCount: 1, remaining: Math.max(0, MAX_FREE - 1), isLocked: false });
+    }
+    if (!Array.isArray(user.usageLogs)) user.usageLogs = [];
+    if (body?.toolName) {
+      user.usageLogs.unshift({
+        toolName: sanitizeText(body.toolName, 100),
+        timestamp: (/* @__PURE__ */ new Date()).toISOString()
+      });
+      if (user.usageLogs.length > 50) user.usageLogs = user.usageLogs.slice(0, 50);
+    }
+    if (user.status === "approved") {
+      user.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      writeSubscriptionsToDisk(memorySubscriptions);
+      const { passwordHash: _unused2, ...safeUser2 } = user;
+      return res.status(200).json({
+        status: "approved",
+        isLocked: false,
+        freeUsesCount: user.freeUsesCount || 0,
+        remaining: 9999,
+        hasUnlimited: true,
+        user: safeUser2
+      });
+    }
+    if ((user.freeUsesCount || 0) < MAX_FREE) {
+      user.freeUsesCount = (user.freeUsesCount || 0) + 1;
+      user.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      writeSubscriptionsToDisk(memorySubscriptions);
+    }
+    const isLocked = (user.freeUsesCount || 0) >= MAX_FREE;
+    const { passwordHash: _unused, ...safeUser } = user;
+    return res.status(200).json({
+      status: user.status,
+      freeUsesCount: user.freeUsesCount || 0,
+      remaining: Math.max(0, MAX_FREE - (user.freeUsesCount || 0)),
+      isLocked,
+      hasUnlimited: false,
       user: safeUser
     });
   }
@@ -15059,7 +15342,7 @@ async function handler(req, res) {
       hasCustomPasscode: true
     });
   }
-  if (url.endsWith("/api/admin/subscriptions")) {
+  if (url.endsWith("/api/admin/subscriptions") && req.method === "GET") {
     if (!checkAdminAuthorized(req)) {
       return res.status(401).json({ error: "Admin authentication required." });
     }
@@ -15075,6 +15358,91 @@ async function handler(req, res) {
         totalRevenuePKR: safeList.filter((s) => s.status === "approved").reduce((sum, s) => sum + (s.amount || 499), 0)
       }
     });
+  }
+  const subStatusMatch = url.match(/^\/api\/admin\/subscriptions\/([^/]+)\/status$/);
+  if (subStatusMatch && req.method === "POST") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    const targetId = decodeURIComponent(subStatusMatch[1] || "");
+    const { status, reason } = body || {};
+    if (!["approved", "disallowed", "pending", "free"].includes(status)) {
+      return res.status(400).json({ error: "Invalid status" });
+    }
+    const item = memorySubscriptions.find((s) => s.id === targetId);
+    if (!item) {
+      return res.status(404).json({ error: "Subscription record not found" });
+    }
+    item.status = status;
+    item.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    if (status === "approved") {
+      item.approvedAt = (/* @__PURE__ */ new Date()).toISOString();
+      item.disallowedReason = void 0;
+    } else if (status === "disallowed") {
+      item.disallowedAt = (/* @__PURE__ */ new Date()).toISOString();
+      item.disallowedReason = sanitizeText(reason, 250) || "Subscription disallowed by Admin";
+    }
+    writeSubscriptionsToDisk(memorySubscriptions);
+    const { passwordHash: _u, ...safeItem } = item;
+    return res.status(200).json({ success: true, message: `User status changed to ${status}`, user: safeItem });
+  }
+  const subResetMatch = url.match(/^\/api\/admin\/subscriptions\/([^/]+)\/reset-free$/);
+  if (subResetMatch && req.method === "POST") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    const targetId = decodeURIComponent(subResetMatch[1] || "");
+    const user = memorySubscriptions.find((s) => s.id === targetId);
+    if (!user) {
+      return res.status(404).json({ error: "User not found" });
+    }
+    user.freeUsesCount = 0;
+    user.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    writeSubscriptionsToDisk(memorySubscriptions);
+    const { passwordHash: _u, ...safeUser } = user;
+    return res.status(200).json({ success: true, message: "Free calculator uses reset to 7", user: safeUser });
+  }
+  if (url === "/api/admin/subscriptions/manual" && req.method === "POST") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    const cleanId = sanitizeText(body?.identifier, 160);
+    if (!cleanId) {
+      return res.status(400).json({ error: "Phone number or email is required." });
+    }
+    const planType = body?.plan === "annual" ? "annual" : "monthly";
+    const amount = planType === "annual" ? 2499 : 499;
+    const status = body?.status || "approved";
+    const newSub = {
+      id: "sub-" + Date.now(),
+      name: sanitizeText(body?.name, 80) || "Direct Subscriber",
+      identifier: cleanId,
+      authType: cleanId.includes("@") ? "email" : "phone",
+      status,
+      plan: planType,
+      planName: planType === "annual" ? "Annual Full Suite Pro" : "Monthly Unlimited Pro",
+      amount,
+      paymentMethod: body?.paymentMethod || "bank",
+      trxId: sanitizeText(body?.trxId, 80) || `ADMIN-${Math.floor(1e5 + Math.random() * 9e5)}`,
+      notes: sanitizeText(body?.notes, 300) || "Added directly via Admin Dashboard",
+      freeUsesCount: 0,
+      createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      approvedAt: status === "approved" ? (/* @__PURE__ */ new Date()).toISOString() : void 0
+    };
+    memorySubscriptions.unshift(newSub);
+    writeSubscriptionsToDisk(memorySubscriptions);
+    return res.status(201).json({ success: true, user: newSub });
+  }
+  const subDeleteMatch = url.match(/^\/api\/admin\/subscriptions\/([^/]+)$/);
+  if (subDeleteMatch && req.method === "DELETE") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    const targetId = decodeURIComponent(subDeleteMatch[1] || "");
+    memorySubscriptions = memorySubscriptions.filter((s) => s.id !== targetId);
+    writeSubscriptionsToDisk(memorySubscriptions);
+    return res.status(200).json({ success: true, message: "Subscription deleted successfully" });
   }
   if (url === "/api/admin/sync/config" && req.method === "GET") {
     if (!checkAdminAuthorized(req)) {
@@ -15174,6 +15542,7 @@ async function handler(req, res) {
           mode,
           company.toLowerCase() === "all" ? void 0 : company
         );
+        writeCatalogToDisk(memoryCatalog);
         recordSyncHistory(`Pulled ${extracted.length} ${company} models`);
       }
       return res.status(200).json({
@@ -15227,6 +15596,7 @@ async function handler(req, res) {
       validItems
     );
     memoryCatalog = nextCatalog;
+    writeCatalogToDisk(memoryCatalog);
     recordSyncHistory(`Product Sync API: ${createdCount} created, ${updatedCount} updated`);
     return res.status(200).json({
       success: true,
@@ -15294,6 +15664,7 @@ async function handler(req, res) {
       slug: cleanSlug,
       image: imageUrl
     };
+    writeCatalogToDisk(memoryCatalog);
     return res.status(200).json({
       success: true,
       slug: cleanSlug,
@@ -15328,6 +15699,7 @@ async function handler(req, res) {
     const mode = body?.mode === "append" ? "append" : "replace";
     const normalized = rawArray.map((item, idx) => normalizeExternalEVRecord(item, idx, targetCompany)).filter((m) => Boolean(m));
     memoryCatalog = mergeCatalogCompanyWise(memoryCatalog, normalized, mode, targetCompany);
+    writeCatalogToDisk(memoryCatalog);
     return res.status(200).json({
       success: true,
       brand: targetCompany || normalized[0]?.brand || "Mixed",
@@ -15583,6 +15955,231 @@ async function handler(req, res) {
       customGuides: memoryGuides.customGuides,
       deletedIds: memoryGuides.deletedIds
     });
+  }
+  if (url === "/api/leads/visitor" && req.method === "POST") {
+    const cleanName = sanitizeText(body?.name, 120);
+    const rawWhatsapp = sanitizeText(body?.whatsapp ?? body?.phone, 40);
+    const cleanPageUrl = sanitizeText(body?.pageUrl, 240);
+    if (!cleanName || cleanName.length < 2) {
+      return res.status(400).json({ error: "Please enter your full name (at least 2 characters)." });
+    }
+    const digitsOnly = rawWhatsapp.replace(/\D/g, "");
+    if (digitsOnly.length < 10 || digitsOnly.length > 15) {
+      return res.status(400).json({ error: "Please provide a valid WhatsApp number (e.g. 0300-1234567)." });
+    }
+    const formattedWhatsapp = rawWhatsapp.startsWith("+") ? `+${digitsOnly}` : digitsOnly.startsWith("92") && digitsOnly.length === 12 ? `0${digitsOnly.slice(2)}` : digitsOnly.startsWith("3") && digitsOnly.length === 10 ? `0${digitsOnly}` : rawWhatsapp;
+    const primaryEmail = process.env.CONTACT_PRIMARY_EMAIL || "Hamdan7394@gmail.com";
+    const secondaryEmail = process.env.CONTACT_SECONDARY_EMAIL || "info@orinexai.com";
+    const recipients = [primaryEmail, secondaryEmail];
+    const leadId = `EV-WA-${Math.floor(1e5 + Math.random() * 9e5)}`;
+    const inquiry = {
+      id: leadId,
+      name: cleanName,
+      email: "visitor-whatsapp@goinfoev.local",
+      phone: formattedWhatsapp,
+      subject: "Visitor WhatsApp Lead",
+      message: cleanPageUrl ? `Submitted Name & WhatsApp from website form (${cleanPageUrl}).` : "Submitted Name & WhatsApp from website entry form.",
+      receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      deliveredTo: recipients,
+      status: "logged",
+      source: "website"
+    };
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
+    writeInquiriesToDisk(memoryInquiries);
+    const mailCfg = getVercelMailTransport();
+    if (mailCfg.configured && mailCfg.transporter) {
+      try {
+        await mailCfg.transporter.sendMail({
+          from: `"goinfoEV Visitor Alert" <${mailCfg.fromUser}>`,
+          to: primaryEmail,
+          cc: secondaryEmail,
+          subject: `[goinfoEV WhatsApp Lead #${leadId}] ${cleanName} (${formattedWhatsapp})`,
+          text: `New Website Visitor WhatsApp Lead:
+
+Lead ID: #${leadId}
+Name: ${cleanName}
+WhatsApp: ${formattedWhatsapp}
+Page: ${cleanPageUrl || "/"}
+Time: ${inquiry.receivedAt}`
+        });
+        inquiry.status = "dispatched";
+        writeInquiriesToDisk(memoryInquiries);
+      } catch {
+      }
+    }
+    return res.status(201).json({
+      success: true,
+      leadId,
+      inquiry: {
+        id: inquiry.id,
+        name: inquiry.name,
+        phone: inquiry.phone,
+        receivedAt: inquiry.receivedAt
+      }
+    });
+  }
+  if (url === "/api/contact" && req.method === "POST") {
+    const cleanName = sanitizeText(body?.name, 100);
+    const cleanEmail = sanitizeText(body?.email, 254);
+    const cleanPhone = sanitizeText(body?.phone, 40);
+    const cleanSubject = sanitizeText(body?.subject, 140) || "General EV Inquiry";
+    const cleanMessage = sanitizeText(body?.message, 3e3);
+    if (!cleanName || !cleanEmail || !cleanMessage) {
+      return res.status(400).json({ error: "Name, email and message are required fields." });
+    }
+    if (!isValidEmail(cleanEmail)) {
+      return res.status(400).json({ error: "Please provide a valid email address." });
+    }
+    const primaryEmail = process.env.CONTACT_PRIMARY_EMAIL || "Hamdan7394@gmail.com";
+    const secondaryEmail = process.env.CONTACT_SECONDARY_EMAIL || "info@orinexai.com";
+    const recipients = [primaryEmail, secondaryEmail];
+    const ticketId = `EV-PK-${Math.floor(1e5 + Math.random() * 9e5)}`;
+    const inquiry = {
+      id: ticketId,
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone || "Not provided",
+      subject: cleanSubject,
+      message: cleanMessage,
+      receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      deliveredTo: recipients,
+      status: "logged",
+      source: "website"
+    };
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
+    writeInquiriesToDisk(memoryInquiries);
+    let emailDispatched = false;
+    let dispatchMessage = `Inquiry recorded for dispatch to ${primaryEmail} & ${secondaryEmail}.`;
+    const mailCfg = getVercelMailTransport();
+    if (mailCfg.configured && mailCfg.transporter) {
+      try {
+        await mailCfg.transporter.sendMail({
+          from: `"goinfoEV Contact" <${mailCfg.fromUser}>`,
+          to: primaryEmail,
+          cc: secondaryEmail,
+          replyTo: cleanEmail,
+          subject: `[goinfoEV Inquiry #${ticketId}] ${cleanSubject}`,
+          html: `<p><strong>#${escapeHtml(ticketId)}</strong> \u2014 ${escapeHtml(cleanName)} (${escapeHtml(cleanEmail)}, ${escapeHtml(cleanPhone || "N/A")})</p><p>${escapeHtml(cleanMessage).replace(/\n/g, "<br/>")}</p>`
+        });
+        emailDispatched = true;
+        inquiry.status = "dispatched";
+        dispatchMessage = `Email successfully dispatched via SMTP to both ${primaryEmail} and ${secondaryEmail}.`;
+        writeInquiriesToDisk(memoryInquiries);
+      } catch {
+      }
+    }
+    const mailtoUrl = `mailto:${primaryEmail}?cc=${secondaryEmail}&subject=${encodeURIComponent(
+      `[goinfoEV Inquiry #${ticketId}] ${cleanSubject}`
+    )}&body=${encodeURIComponent(
+      `Hi Hamdan & Team,
+
+Name: ${cleanName}
+Phone: ${cleanPhone || "Not provided"}
+Email: ${cleanEmail}
+Reference: #${ticketId}
+
+Message:
+${cleanMessage}`
+    )}`;
+    return res.status(200).json({
+      success: true,
+      ticketId,
+      recipients,
+      emailDispatched,
+      message: dispatchMessage,
+      mailtoUrl,
+      inquiry
+    });
+  }
+  if (url === "/api/contact/inquiries" && req.method === "GET") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    memoryInquiries = readInquiriesFromDisk();
+    const pendingCount = memoryInquiries.filter((i) => i.status === "logged" || i.status === "dispatched").length;
+    const calledCount = memoryInquiries.filter((i) => i.status === "called").length;
+    const resolvedCount = memoryInquiries.filter((i) => i.status === "resolved").length;
+    return res.status(200).json({
+      count: memoryInquiries.length,
+      inquiries: memoryInquiries,
+      stats: {
+        total: memoryInquiries.length,
+        pending: pendingCount,
+        called: calledCount,
+        resolved: resolvedCount
+      }
+    });
+  }
+  if (url === "/api/contact/inquiries/manual" && req.method === "POST") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    const cleanName = sanitizeText(body?.name, 120);
+    const cleanPhone = sanitizeText(body?.phone, 40);
+    const cleanEmail = sanitizeText(body?.email, 160) || "phone-inquiry@goinfoev.local";
+    const cleanSubject = sanitizeText(body?.subject, 180) || "Phone Call Request";
+    const cleanMessage = sanitizeText(body?.message, 4e3) || "Logged manually by admin";
+    const cleanNote = sanitizeText(body?.adminNote, 1e3);
+    const rawStatus = String(body?.status || "logged");
+    const status = rawStatus === "called" || rawStatus === "resolved" || rawStatus === "dispatched" ? rawStatus : "logged";
+    if (!cleanName || !cleanPhone) {
+      return res.status(400).json({ error: "Caller name and phone number are required." });
+    }
+    const inquiry = {
+      id: "EV-CALL-" + Math.floor(1e5 + Math.random() * 9e5),
+      name: cleanName,
+      email: cleanEmail,
+      phone: cleanPhone,
+      subject: cleanSubject,
+      message: cleanMessage,
+      receivedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      deliveredTo: ["Admin Manual Log"],
+      status,
+      ...cleanNote ? { adminNote: cleanNote } : {},
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      source: "admin-manual"
+    };
+    memoryInquiries = [inquiry, ...readInquiriesFromDisk()];
+    writeInquiriesToDisk(memoryInquiries);
+    return res.status(201).json({ success: true, inquiry });
+  }
+  const inquiryItemMatch = url.match(/^\/api\/contact\/inquiries\/([^/]+)$/);
+  if (inquiryItemMatch && req.method === "PATCH") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    const targetId = sanitizeText(decodeURIComponent(inquiryItemMatch[1] || ""), 64);
+    memoryInquiries = readInquiriesFromDisk();
+    const idx = memoryInquiries.findIndex((item) => item.id === targetId);
+    if (idx === -1) {
+      return res.status(404).json({ error: "Call request / inquiry not found." });
+    }
+    const existing = memoryInquiries[idx];
+    const allowedStatuses = /* @__PURE__ */ new Set(["logged", "dispatched", "called", "resolved"]);
+    const nextStatus = typeof body?.status === "string" && allowedStatuses.has(body.status) ? body.status : existing.status;
+    const nextNote = body?.adminNote !== void 0 ? sanitizeText(body.adminNote, 1500) : existing.adminNote;
+    memoryInquiries[idx] = {
+      ...existing,
+      status: nextStatus,
+      adminNote: nextNote,
+      updatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    };
+    writeInquiriesToDisk(memoryInquiries);
+    return res.status(200).json({ success: true, inquiry: memoryInquiries[idx] });
+  }
+  if (inquiryItemMatch && req.method === "DELETE") {
+    if (!checkAdminAuthorized(req)) {
+      return res.status(401).json({ error: "Admin authentication required." });
+    }
+    const targetId = sanitizeText(decodeURIComponent(inquiryItemMatch[1] || ""), 64);
+    memoryInquiries = readInquiriesFromDisk();
+    const before = memoryInquiries.length;
+    memoryInquiries = memoryInquiries.filter((item) => item.id !== targetId);
+    if (memoryInquiries.length === before) {
+      return res.status(404).json({ error: "Inquiry not found." });
+    }
+    writeInquiriesToDisk(memoryInquiries);
+    return res.status(200).json({ success: true, id: targetId });
   }
   return res.status(404).json({ error: "API endpoint not found." });
 }

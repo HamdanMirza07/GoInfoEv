@@ -19,6 +19,23 @@ export type SeoTabKey =
   | 'admin'
   | 'user-dashboard';
 
+export interface SeoBlogFaqItem {
+  q?: string;
+  a?: string;
+  question?: string;
+  answer?: string;
+}
+
+export interface SeoBlogSectionInput {
+  heading?: string;
+  body?: string[];
+  table?: {
+    headers?: string[];
+    rows?: string[][];
+  };
+  callout?: string;
+}
+
 export interface SeoBlogInput {
   id: string;
   title: string;
@@ -30,6 +47,223 @@ export interface SeoBlogInput {
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string;
+  datePublished?: string;
+  dateModified?: string;
+  updatedAt?: string;
+  faqs?: SeoBlogFaqItem[];
+  faq?: SeoBlogFaqItem[];
+  content?: {
+    introduction?: string;
+    sections?: SeoBlogSectionInput[];
+    takeaways?: string[];
+    faqs?: SeoBlogFaqItem[];
+    faq?: SeoBlogFaqItem[];
+  };
+}
+
+export const PAGE_H1_HEADINGS: Record<SeoTabKey, string> = {
+  home: 'Electric Vehicle Calculators, Range & Fleet Guide for Pakistan',
+  ev: 'Browse Electric Bikes & Scooters in Pakistan',
+  products: 'Pakistan Electric Vehicle Fleet Catalog & Specifications',
+  comparison: 'Compare Electric Bikes & Scooters Side-by-Side',
+  range: 'Real-World EV Range & Speed Estimator',
+  charging: 'EV Charging Cost & Electricity Tariff Calculator',
+  battery: 'EV Battery Health & State of Health (SOH) Tracker',
+  savings: 'EV vs Petrol Savings & Payback Calculator',
+  solar: 'Solar EV Charging & Panel Sizing Calculator',
+  rider: 'Delivery & Gig Rider EV Profit Calculator',
+  'charging-stations': 'EV Charging Stations & Dealership Directory',
+  blogs: 'EV Guides, Battery Tips & Market Insights',
+  content: 'EV Buyer Checklists, Battery Chemistry & FAQs',
+  about: 'About the GoInfoEV Research Platform',
+  contact: 'Contact GoInfoEV Support & Partnerships',
+  admin: 'GoInfoEV Platform Administration',
+  'user-dashboard': 'Account & Subscription Overview',
+};
+
+const MONTH_NAME_MAP: Record<string, string> = {
+  jan: '01', january: '01',
+  feb: '02', february: '02',
+  mar: '03', march: '03',
+  apr: '04', april: '04',
+  may: '05',
+  jun: '06', june: '06',
+  jul: '07', july: '07',
+  aug: '08', august: '08',
+  sep: '09', sept: '09', september: '09',
+  oct: '10', october: '10',
+  nov: '11', november: '11',
+  dec: '12', december: '12',
+};
+
+export function parseDateToIso(raw?: string): string | undefined {
+  const s = String(raw || '').trim();
+  if (!s) return undefined;
+
+  // Already YYYY-MM-DD or full ISO timestamp
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const [, y, m, d] = isoMatch;
+    if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+      return `${y}-${m}-${d}`;
+    }
+  }
+
+  // "15 Dec 2026" or "Dec 15, 2026"
+  const dmyMatch = s.match(/^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/);
+  if (dmyMatch) {
+    const month = MONTH_NAME_MAP[dmyMatch[2].toLowerCase()];
+    if (month) {
+      const day = dmyMatch[1].padStart(2, '0');
+      return `${dmyMatch[3]}-${month}-${day}`;
+    }
+  }
+  const mdyMatch = s.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (mdyMatch) {
+    const month = MONTH_NAME_MAP[mdyMatch[1].toLowerCase()];
+    if (month) {
+      const day = mdyMatch[2].padStart(2, '0');
+      return `${mdyMatch[3]}-${month}-${day}`;
+    }
+  }
+
+  // "Dec 2026" or "December 2026"
+  const myMatch = s.match(/^([A-Za-z]+)\s+(\d{4})$/);
+  if (myMatch) {
+    const month = MONTH_NAME_MAP[myMatch[1].toLowerCase()];
+    if (month) {
+      return `${myMatch[2]}-${month}-01`;
+    }
+  }
+
+  const parsed = Date.parse(s);
+  if (!Number.isNaN(parsed)) {
+    return new Date(parsed).toISOString().split('T')[0];
+  }
+
+  return undefined;
+}
+
+function cleanPlainTextForSchema(raw?: string): string {
+  return String(raw || '')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function extractBlogFaqs(post: SeoBlogInput): { question: string; answer: string }[] {
+  const results: { question: string; answer: string }[] = [];
+  const seen = new Set<string>();
+
+  const pushPair = (qRaw?: string, aRaw?: string) => {
+    const question = cleanPlainTextForSchema(qRaw);
+    const answer = cleanPlainTextForSchema(aRaw);
+    if (question.length < 4 || answer.length < 4) return;
+    const key = question.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    results.push({ question, answer });
+  };
+
+  // 1. Explicit FAQ arrays on post or post.content
+  const explicitLists = [post.faqs, post.faq, post.content?.faqs, post.content?.faq];
+  for (const list of explicitLists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item || typeof item !== 'object') continue;
+      pushPair(item.question ?? item.q, item.answer ?? item.a);
+    }
+  }
+
+  if (results.length > 0) return results;
+
+  // 2. Fallback: parse FAQ sections inside post.content.sections when heading clearly indicates FAQs
+  const sections = Array.isArray(post.content?.sections) ? post.content!.sections! : [];
+  for (const sec of sections) {
+    const heading = String(sec?.heading || '').trim();
+    if (!/\b(faq|faqs|frequently asked questions)\b/i.test(heading)) continue;
+
+    // Table-based FAQs (2 columns: Question | Answer)
+    if (sec.table && Array.isArray(sec.table.rows)) {
+      for (const row of sec.table.rows) {
+        if (Array.isArray(row) && row.length >= 2) {
+          const qText = cleanPlainTextForSchema(row[0]);
+          if (qText.includes('?')) {
+            pushPair(qText, row[1]);
+          }
+        }
+      }
+    }
+
+    // Body-based FAQs ("Q: ... / A: ..." or question ending with "?" followed by answer line)
+    const body = Array.isArray(sec.body) ? sec.body : [];
+    for (let i = 0; i < body.length; i += 1) {
+      const line = String(body[i] || '').trim();
+      if (!line) continue;
+
+      const inlineQA = line.match(/^Q[:.)]\s*(.+?)\s+(?:A[:.)])\s*(.+)$/i);
+      if (inlineQA) {
+        pushPair(inlineQA[1], inlineQA[2]);
+        continue;
+      }
+
+      const qOnly = line.match(/^(?:Q[:.)]\s*)?([^?]+\?)\s*(.+)?$/i);
+      if (qOnly) {
+        const question = qOnly[1].replace(/^[*_\s]+|[*_\s]+$/g, '');
+        let answer = (qOnly[2] || '').replace(/^A[:.)]\s*/i, '').trim();
+        if (!answer && i + 1 < body.length) {
+          const nextLine = String(body[i + 1] || '').trim();
+          if (nextLine && !nextLine.endsWith('?')) {
+            answer = nextLine.replace(/^A[:.)]\s*/i, '').trim();
+            i += 1;
+          }
+        }
+        if (answer) pushPair(question, answer);
+      }
+    }
+  }
+
+  return results;
+}
+
+export function getDistinctBlogHeading(articleTitle: string, pageTitle: string): string {
+  const cleanArticle = String(articleTitle || '').replace(/\s+/g, ' ').trim();
+  const cleanPage = String(pageTitle || '').replace(/\s+/g, ' ').trim();
+  if (!cleanArticle) return 'EV Guide & Research Article';
+  if (cleanArticle.toLowerCase() !== cleanPage.toLowerCase()) {
+    return cleanArticle;
+  }
+  const withoutBrand = cleanArticle.replace(/\s*[|–-]\s*goinfoev\s*$/i, '').trim();
+  if (withoutBrand && withoutBrand.toLowerCase() !== cleanPage.toLowerCase()) {
+    return withoutBrand;
+  }
+  return `${cleanArticle} — Full Guide`;
+}
+
+function pruneEmptySchema<T>(value: T): T | undefined {
+  if (value === null || value === undefined) return undefined;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return (trimmed ? trimmed : undefined) as T | undefined;
+  }
+  if (Array.isArray(value)) {
+    const filtered = value
+      .map((item) => pruneEmptySchema(item))
+      .filter((item) => item !== undefined);
+    return (filtered.length > 0 ? filtered : undefined) as T | undefined;
+  }
+  if (typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      const cleaned = pruneEmptySchema(v);
+      if (cleaned !== undefined) {
+        out[k] = cleaned;
+      }
+    }
+    return (Object.keys(out).length > 0 ? out : undefined) as T | undefined;
+  }
+  return value;
 }
 
 export interface SeoPayload {
@@ -347,11 +581,17 @@ export const STATIC_ROUTE_SEO: Record<SeoTabKey, Omit<SeoPayload, 'jsonLd'> & { 
 export function buildModelSeo(model: EVModel, origin: string): SeoPayload {
   const fullName = `${model.brand} ${model.model}${model.variant ? ` (${model.variant})` : ''}`.trim();
   const title = clampProductTitle(fullName);
-  const priceText = model.price ? `PKR ${model.price.toLocaleString('en-PK')}` : 'Price on request';
-  const rangeText = model.rangeMin === model.rangeMax ? `${model.rangeMin} km` : `${model.rangeMin}-${model.rangeMax} km`;
-  const speedText = model.topSpeed || '45-60 km/h';
-  const cleanSpeedForMeta = speedText.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || speedText;
-  const cleanMotorForMeta = (model.motor || 'BLDC Hub Motor').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim() || model.motor;
+  const hasPrice = typeof model.price === 'number' && model.price > 0;
+  const priceText = hasPrice ? `PKR ${model.price!.toLocaleString('en-PK')}` : 'Price on request';
+  const hasRange = Boolean(model.rangeMin || model.rangeMax);
+  const rangeText = hasRange
+    ? model.rangeMin === model.rangeMax
+      ? `${model.rangeMin} km`
+      : `${model.rangeMin}-${model.rangeMax} km`
+    : '';
+  const speedText = String(model.topSpeed || '').trim();
+  const cleanSpeedForMeta = speedText.replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const cleanMotorForMeta = String(model.motor || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
   const chemLabel =
     model.chemistry === 'lfp'
       ? 'Lithium LFP'
@@ -359,82 +599,163 @@ export function buildModelSeo(model: EVModel, origin: string): SeoPayload {
       ? 'Graphene'
       : model.chemistry === 'nmc'
       ? 'Lithium NMC'
-      : 'Lead-Acid';
-  const shortBatt = `${model.voltage}V ${model.ampHours}Ah ${chemLabel} (${model.batteryWh}Wh)`;
-  const rawDesc = `${fullName} price in Pakistan: ${priceText}. Range ${rangeText}, top speed ${cleanSpeedForMeta}, battery ${shortBatt}, motor ${cleanMotorForMeta}.`;
+      : model.chemistry === 'lead-acid'
+      ? 'Lead-Acid'
+      : '';
+  const battParts = [
+    model.voltage ? `${model.voltage}V` : '',
+    model.ampHours ? `${model.ampHours}Ah` : '',
+    chemLabel,
+    model.batteryWh ? `(${model.batteryWh}Wh)` : '',
+  ].filter(Boolean);
+  const shortBatt = battParts.join(' ');
+  const rawDesc = [
+    `${fullName} price in Pakistan: ${priceText}.`,
+    rangeText ? `Range ${rangeText}.` : '',
+    cleanSpeedForMeta ? `Top speed ${cleanSpeedForMeta}.` : '',
+    shortBatt ? `Battery ${shortBatt}.` : '',
+    cleanMotorForMeta ? `Motor ${cleanMotorForMeta}.` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
   const description = clampDescription(rawDesc, ' Full specs on GoInfoEV.');
   const canonicalPath = `/ev/${encodeURIComponent(model.id)}`;
 
-  const productSchema: Record<string, unknown> = {
+  const additionalProperty = [
+    model.batteryWh && model.batteryLabel
+      ? { '@type': 'PropertyValue', name: 'Battery Capacity', value: `${model.batteryWh} Wh (${model.batteryLabel})` }
+      : model.batteryWh
+      ? { '@type': 'PropertyValue', name: 'Battery Capacity', value: `${model.batteryWh} Wh` }
+      : null,
+    model.chemistry ? { '@type': 'PropertyValue', name: 'Battery Chemistry', value: model.chemistry.toUpperCase() } : null,
+    rangeText ? { '@type': 'PropertyValue', name: 'Range', value: rangeText } : null,
+    model.motor ? { '@type': 'PropertyValue', name: 'Motor Power', value: model.motor } : null,
+    speedText ? { '@type': 'PropertyValue', name: 'Top Speed', value: speedText } : null,
+    model.chargeTime ? { '@type': 'PropertyValue', name: 'Charge Time', value: model.chargeTime } : null,
+    model.warranty ? { '@type': 'PropertyValue', name: 'Warranty', value: model.warranty } : null,
+  ].filter((p): p is { '@type': string; name: string; value: string } => Boolean(p && p.value.trim()));
+
+  const productSchema = pruneEmptySchema<Record<string, unknown>>({
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: fullName,
-    brand: {
-      '@type': 'Brand',
-      name: model.brand,
-    },
+    brand: model.brand
+      ? {
+          '@type': 'Brand',
+          name: model.brand,
+        }
+      : undefined,
     category: model.category || 'Electric Two-Wheeler',
     description,
     url: `${origin}${canonicalPath}`,
     image: resolveOgImageUrl(model.image, origin),
-    additionalProperty: [
-      { '@type': 'PropertyValue', name: 'Battery Capacity', value: `${model.batteryWh} Wh (${model.batteryLabel})` },
-      { '@type': 'PropertyValue', name: 'Battery Chemistry', value: model.chemistry.toUpperCase() },
-      { '@type': 'PropertyValue', name: 'Range', value: rangeText },
-      { '@type': 'PropertyValue', name: 'Motor Power', value: model.motor },
-      { '@type': 'PropertyValue', name: 'Top Speed', value: speedText },
-      { '@type': 'PropertyValue', name: 'Charge Time', value: model.chargeTime },
-    ],
-    offers: {
-      '@type': 'Offer',
-      priceCurrency: 'PKR',
-      price: model.price || 0,
-      availability: 'https://schema.org/InStock',
-      url: `${origin}${canonicalPath}`,
-    },
-  };
+    additionalProperty: additionalProperty.length > 0 ? additionalProperty : undefined,
+    offers: hasPrice
+      ? {
+          '@type': 'Offer',
+          priceCurrency: model.currency || 'PKR',
+          price: model.price,
+          availability: 'https://schema.org/InStock',
+          url: `${origin}${canonicalPath}`,
+        }
+      : undefined,
+  });
 
   return {
     title,
     description,
-    keywords: `${fullName}, ${fullName} price in Pakistan, ${model.brand} EV price Pakistan, ${model.model} range specs, ${model.batteryType} electric bike`,
+    keywords: [
+      fullName,
+      `${fullName} price in Pakistan`,
+      model.brand ? `${model.brand} EV price Pakistan` : '',
+      model.model ? `${model.model} range specs` : '',
+      model.batteryType ? `${model.batteryType} electric bike` : '',
+    ]
+      .filter(Boolean)
+      .join(', '),
     canonicalPath,
     robots: 'index, follow',
     ogType: 'product',
     ogImagePath: model.image,
-    jsonLd: [productSchema],
+    jsonLd: productSchema ? [productSchema] : [],
   };
 }
 
 export function buildBlogSeo(post: SeoBlogInput, origin: string): SeoPayload {
+  const cleanOrigin = (origin || CANONICAL_ORIGIN).replace(/\/+$/, '');
   const title = clampTitle(post.seoTitle || post.title);
   const description = clampDescription(post.seoDescription || post.excerpt);
   const keywords =
     post.seoKeywords?.trim() ||
-    `${post.category}, ${post.title}, GoInfoEV guides, electric vehicle tips`;
+    [post.category, post.title, 'GoInfoEV guides', 'electric vehicle tips'].filter(Boolean).join(', ');
   const canonicalPath = `/blogs/${encodeURIComponent(post.id)}`;
+  const canonicalUrl = `${cleanOrigin}${canonicalPath}`;
 
-  const articleSchema: Record<string, unknown> = {
+  const rawHeadline = cleanPlainTextForSchema(post.seoTitle || post.title);
+  const headline = rawHeadline.length > 110 ? `${rawHeadline.slice(0, 107).trimEnd()}...` : rawHeadline;
+  const schemaDescription = cleanPlainTextForSchema(post.seoDescription || post.excerpt);
+  const authorName = String(post.author || '').trim() || 'GoInfoEV Editorial Team';
+  const isOrgAuthor = /\b(team|editorial|goinfoev|staff|research)\b/i.test(authorName);
+  const publishedIso =
+    parseDateToIso(post.datePublished) ||
+    parseDateToIso(post.date) ||
+    parseDateToIso(post.updatedAt);
+  const modifiedIso =
+    parseDateToIso(post.dateModified) ||
+    parseDateToIso(post.updatedAt) ||
+    publishedIso;
+  const imageUrl = resolveOgImageUrl(post.coverImage, cleanOrigin);
+  const sectionText = cleanPlainTextForSchema(post.category);
+
+  const articleSchema = pruneEmptySchema<Record<string, unknown>>({
     '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: post.seoTitle || post.title,
-    description: post.seoDescription || post.excerpt,
-    image: resolveOgImageUrl(post.coverImage, origin),
+    '@type': 'BlogPosting',
+    headline,
+    description: schemaDescription,
+    image: imageUrl ? [imageUrl] : undefined,
+    datePublished: publishedIso,
+    dateModified: modifiedIso,
     author: {
-      '@type': 'Person',
-      name: post.author || 'GoInfoEV Research',
+      '@type': isOrgAuthor ? 'Organization' : 'Person',
+      name: authorName,
     },
     publisher: {
       '@type': 'Organization',
       name: 'GoInfoEV',
       logo: {
         '@type': 'ImageObject',
-        url: `${origin}${DEFAULT_OG_IMAGE_PATH}`,
+        url: `${cleanOrigin}${DEFAULT_OG_IMAGE_PATH}`,
       },
     },
-    mainEntityOfPage: `${origin}${canonicalPath}`,
-    articleSection: post.category,
-  };
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': canonicalUrl,
+    },
+    url: canonicalUrl,
+    articleSection: sectionText || undefined,
+    keywords: post.seoKeywords?.trim() || undefined,
+    inLanguage: 'en',
+  });
+
+  const schemas: Record<string, unknown>[] = [];
+  if (articleSchema) schemas.push(articleSchema);
+
+  const faqPairs = extractBlogFaqs(post);
+  if (faqPairs.length > 0) {
+    const faqSchema = pruneEmptySchema<Record<string, unknown>>({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      mainEntity: faqPairs.map((item) => ({
+        '@type': 'Question',
+        name: item.question,
+        acceptedAnswer: {
+          '@type': 'Answer',
+          text: item.answer,
+        },
+      })),
+    });
+    if (faqSchema) schemas.push(faqSchema);
+  }
 
   return {
     title,
@@ -444,7 +765,7 @@ export function buildBlogSeo(post: SeoBlogInput, origin: string): SeoPayload {
     robots: 'index, follow',
     ogType: 'article',
     ogImagePath: post.coverImage,
-    jsonLd: [articleSchema],
+    jsonLd: schemas,
   };
 }
 

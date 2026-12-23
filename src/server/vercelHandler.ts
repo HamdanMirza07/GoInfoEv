@@ -8,6 +8,7 @@ import { ALL_BLOG_POSTS } from '../data/allBlogPosts';
 import { extractBlogsFromZipData } from '../utils/blogParsers';
 import { CANONICAL_ORIGIN, resolveSeoForPath } from '../seo/seoConfig';
 import {
+  generateLlmsTxt,
   generateRobotsTxt,
   generateSitemapXml,
   injectSeoIntoHtml,
@@ -727,6 +728,15 @@ export default async function handler(req: any, res: any) {
   if (routeParam === 'robots.txt' || urlPath === '/robots.txt') {
     res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     return res.status(200).send(generateRobotsTxt(CANONICAL_ORIGIN));
+  }
+
+  if (routeParam === 'llms.txt' || urlPath === '/llms.txt') {
+    const catalogModels = catalogPersisted ? memoryCatalog : readCatalogFromDisk().models;
+    const brandCount = new Set(catalogModels.map((m) => m.brand).filter(Boolean)).size;
+    const blogs = getMergedVercelBlogs();
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    return res.status(200).send(generateLlmsTxt(CANONICAL_ORIGIN, catalogModels.length, brandCount, blogs.length));
   }
 
   if (routeParam === 'sitemap.xml' || urlPath === '/sitemap.xml') {

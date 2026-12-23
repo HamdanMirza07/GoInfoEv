@@ -85,7 +85,7 @@ export default defineConfig(() => {
           cleanupOutdatedCaches: true,
           skipWaiting: true,
           clientsClaim: true,
-          navigateFallbackDenylist: [/^\/api\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/],
+          navigateFallbackDenylist: [/^\/api\//, /^\/robots\.txt$/, /^\/sitemap\.xml$/, /^\/llms\.txt$/],
         },
       }),
     ],
@@ -107,8 +107,34 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
     build: {
+      minify: 'esbuild',
+      cssMinify: true,
       sourcemap: false,
       target: 'esnext',
+      chunkSizeWarningLimit: 600,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (id.includes('preload-helper') || id.includes('commonjsHelpers')) {
+              return 'vendor-react';
+            }
+            if (id.includes('/src/data/allBlogPosts')) return 'data-blogs';
+            if (id.includes('/src/data/evModels')) return 'data-ev-models';
+            if (id.includes('node_modules')) {
+              if (id.includes('react-dom') || id.includes('/react/') || id.includes('scheduler')) {
+                return 'vendor-react';
+              }
+              if (id.includes('lucide-react')) return 'vendor-icons';
+              if (id.includes('leaflet')) return 'vendor-leaflet';
+              if (id.includes('jszip')) return 'vendor-zip';
+              if (id.includes('/d3') || id.includes('d3-')) return 'vendor-d3';
+              if (id.includes('firebase')) return 'vendor-firebase';
+              if (id.includes('@vis.gl/react-google-maps')) return 'vendor-maps';
+            }
+            return undefined;
+          },
+        },
+      },
     },
   };
 });

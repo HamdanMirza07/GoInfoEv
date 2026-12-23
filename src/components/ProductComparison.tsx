@@ -4,8 +4,6 @@ import { useCatalog } from '../context/CatalogContext';
 import type { TabType } from './Navbar';
 import { AnimatedEVBikeSvg } from './EVSvgIllustrations';
 import { RangeVsPriceChart } from './RangeVsPriceChart';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
 import { 
   SlidersHorizontal, 
   Plus, 
@@ -304,9 +302,11 @@ export const ProductComparison: React.FC<ProductComparisonProps> = ({
   // Direct High-Resolution PDF Download Function
   const handleDownloadPDF = async () => {
     setIsGeneratingPdf(true);
+    const { default: jsPDF } = await import('jspdf');
     try {
       // 1. Try capturing element via html2canvas if available
       if (matrixContainerRef.current) {
+        const { default: html2canvas } = await import('html2canvas');
         const canvas = await html2canvas(matrixContainerRef.current, {
           scale: 2,
           useCORS: true,

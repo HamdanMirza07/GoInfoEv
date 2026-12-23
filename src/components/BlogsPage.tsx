@@ -24,6 +24,8 @@ import {
   StoredBlogsState,
 } from '../utils/contentStore';
 import { UI_TRANSLATIONS } from '../data/blogTranslations';
+import { renderInlineLinks } from '../utils/renderInlineLinks';
+import { clampTitle, getDistinctBlogHeading } from '../seo/seoConfig';
 
 export interface BlogPost {
   id: string;
@@ -283,6 +285,55 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
     }
   };
 
+  const handleInternalLink = (href: string) => {
+    const clean = href.replace(/\/+$/, '') || '/';
+    const blogMatch = clean.match(/^\/blogs\/([^/?#]+)/i);
+    if (blogMatch) {
+      openArticle(decodeURIComponent(blogMatch[1]));
+      return;
+    }
+    const evMatch = clean.match(/^\/ev\/([^/?#]+)/i);
+    if (evMatch && typeof window !== 'undefined') {
+      window.history.pushState({}, '', clean);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+      return;
+    }
+    const tabMap: Record<string, TabType> = {
+      '/': 'home',
+      '/ev': 'products',
+      '/products': 'products',
+      '/comparison': 'comparison',
+      '/savings': 'savings',
+      '/range': 'range',
+      '/charging': 'charging',
+      '/solar': 'solar',
+      '/battery': 'battery',
+      '/rider': 'rider',
+      '/charging-stations': 'charging-stations',
+      '/blogs': 'blogs',
+      '/content': 'content',
+      '/about': 'about',
+      '/contact': 'contact',
+    };
+    const pathOnly = clean.split(/[?#]/)[0];
+    if (pathOnly in tabMap) {
+      if (pathOnly === '/blogs') {
+        closeArticle();
+        return;
+      }
+      if (pathOnly === '/ev' && typeof window !== 'undefined') {
+        window.history.pushState({}, '', href);
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        return;
+      }
+      onNavigate(tabMap[pathOnly]);
+      return;
+    }
+    if (typeof window !== 'undefined') {
+      window.location.href = href;
+    }
+  };
+
   const handleShareArticle = (article: BlogPost) => {
     if (navigator.share) {
       navigator.share({
@@ -380,7 +431,7 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
           {/* Article Title & Meta */}
           <header className="space-y-4">
             <h1 className="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight leading-tight">
-              {activeArticle.title}
+              {getDistinctBlogHeading(activeArticle.title, clampTitle(activeArticle.seoTitle || activeArticle.title))}
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
               {activeArticle.excerpt}
@@ -440,7 +491,7 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
 
           {/* Intro Box */}
           <div className="p-5 sm:p-6 rounded-2xl bg-blue-50/80 border border-blue-200 border-l-4 border-l-blue-600 text-slate-800 leading-relaxed">
-            {activeArticle.content.introduction}
+            {renderInlineLinks(activeArticle.content.introduction, handleInternalLink)}
           </div>
 
           {/* Article Sections */}
@@ -499,13 +550,15 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
                               className="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50/90 border border-slate-200/80 text-slate-800"
                             >
                               <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                              <span className="leading-relaxed font-medium">{bulletText}</span>
+                              <span className="leading-relaxed font-medium">
+                                {renderInlineLinks(bulletText, handleInternalLink)}
+                              </span>
                             </div>
                           );
                         }
                         return (
                           <p key={pIdx} className="text-slate-700 leading-relaxed">
-                            {p}
+                            {renderInlineLinks(p, handleInternalLink)}
                           </p>
                         );
                       })}
@@ -551,7 +604,7 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
                                         cIdx === 0 ? 'font-bold text-slate-900' : 'text-slate-800 font-medium'
                                       }`}
                                     >
-                                      <div>{cell}</div>
+                                      <div>{renderInlineLinks(cell, handleInternalLink)}</div>
                                       {showBar && (
                                         <progress
                                           value={pct}
@@ -574,7 +627,7 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
                   {sec.callout && (
                     <div className="p-4 sm:p-5 rounded-xl bg-amber-50 border border-amber-200 border-l-4 border-l-amber-500 text-amber-950 text-xs sm:text-sm font-medium flex items-start gap-2.5">
                       <Sparkles className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                      <span>{sec.callout}</span>
+                      <span>{renderInlineLinks(sec.callout, handleInternalLink)}</span>
                     </div>
                   )}
                 </section>
@@ -592,7 +645,7 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
               {activeArticle.content.takeaways.map((point, ptIdx) => (
                 <li key={ptIdx} className="flex items-start gap-2.5 text-xs sm:text-sm">
                   <span className="text-emerald-400 font-bold shrink-0">✓</span>
-                  <span>{point}</span>
+                  <span>{renderInlineLinks(point, handleInternalLink)}</span>
                 </li>
               ))}
             </ul>

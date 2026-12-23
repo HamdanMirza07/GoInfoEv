@@ -1,0 +1,27 @@
+# GoInfoEV
+
+> Pakistan's electric bikes and scooters database featuring 203 models across 27 companies, calibrated EV calculators, charging station directory, and published EV blogs.
+
+GoInfoEV helps commuters, delivery riders, fleet owners, and buyers research verified electric two-wheeler specifications, compare models side-by-side, estimate real-world riding range, compute WAPDA/K-Electric charging costs, size rooftop solar EV charging setups, and calculate petrol-to-EV fuel savings.
+
+## Key Links
+- [Home](https://goinfoev.orinexai.com/): Overview of GoInfoEV calculators, EV fleet highlights, and FAQs.
+- [Electric Bikes & Scooters Directory](https://goinfoev.orinexai.com/ev): Full directory of 203 electric bikes and scooters from 27 companies in Pakistan.
+- [EV Fleet Catalog](https://goinfoev.orinexai.com/products): Filterable specifications catalog with prices, battery Wh, range, motor wattage, and warranties.
+- [Side-by-Side Comparison](https://goinfoev.orinexai.com/comparison): Compare electric two-wheelers across specs, energy use, and estimated savings.
+- [EV Guides & Blogs](https://goinfoev.orinexai.com/blogs): Research articles on LFP vs graphene batteries, charging tariffs, solar charging, maintenance, and Pakistan EV market updates.
+- [Sitemap](https://goinfoev.orinexai.com/sitemap.xml): Dynamic XML sitemap listing all published pages, EV models, and blog articles.
+
+## Calculators & Tools
+- [EV vs Petrol Savings Calculator](https://goinfoev.orinexai.com/savings): Monthly and annual cost savings and payback timeline.
+- [Range Estimator](https://goinfoev.orinexai.com/range): Real-world riding range based on speed, load, terrain, and battery capacity.
+- [Charging Cost Calculator](https://goinfoev.orinexai.com/charging): Per-charge and monthly electricity bill impact across utility tariff slabs.
+- [Solar EV Calculator](https://goinfoev.orinexai.com/solar): Rooftop solar PV sizing for charging electric bikes and scooters.
+- [Battery Health Tracker](https://goinfoev.orinexai.com/battery): Cycle life and State of Health (SOH) projections for LFP, NMC, and graphene packs.
+- [Rider Profit Calculator](https://goinfoev.orinexai.com/rider): Earnings and fuel-saving analysis for delivery and gig riders.
+- [Charging Stations Map](https://goinfoev.orinexai.com/charging-stations): Locate EV charging points and dealerships in Pakistan.
+- [EV Buyer & Owner Guide](https://goinfoev.orinexai.com/content): Checklists, battery chemistry notes, and FAQs.
+
+## Optional
+- [About GoInfoEV](https://goinfoev.orinexai.com/about)
+- [Contact](https://goinfoev.orinexai.com/contact)

@@ -1,29 +1,30 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { Navbar, TabType, CatalogFilterPreset, GuideTabType } from './components/Navbar';
 import { HomeOverview } from './components/HomeOverview';
-import { ProductsCatalog } from './components/ProductsCatalog';
-import { RangeEstimator } from './components/RangeEstimator';
-import { ChargingCostCalculator } from './components/ChargingCostCalculator';
-import { BatteryHealthTracker } from './components/BatteryHealthTracker';
-import { SavingsCalculator } from './components/SavingsCalculator';
-import { SolarCalculator } from './components/SolarCalculator';
-import { RiderProfitCalculator } from './components/RiderProfitCalculator';
-import { ProductComparison } from './components/ProductComparison';
-import { AboutPage } from './components/AboutPage';
-import { ContactPage } from './components/ContactPage';
-import { BlogsPage } from './components/BlogsPage';
-import { ContentGuidePage } from './components/ContentGuidePage';
-import { ChargingStationsFinder } from './components/ChargingStationsFinder';
 import { Footer } from './components/Footer';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { SubscriptionProvider } from './context/SubscriptionContext';
 import { CatalogProvider } from './context/CatalogContext';
 import { SubscriptionModal } from './components/SubscriptionModal';
 import { CalculatorGuard } from './components/CalculatorGuard';
-import { AdminDashboard } from './components/AdminDashboard';
-import { UserDashboard } from './components/UserDashboard';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
+
+const ProductsCatalog = lazy(() => import('./components/ProductsCatalog').then((m) => ({ default: m.ProductsCatalog })));
+const RangeEstimator = lazy(() => import('./components/RangeEstimator').then((m) => ({ default: m.RangeEstimator })));
+const ChargingCostCalculator = lazy(() => import('./components/ChargingCostCalculator').then((m) => ({ default: m.ChargingCostCalculator })));
+const BatteryHealthTracker = lazy(() => import('./components/BatteryHealthTracker').then((m) => ({ default: m.BatteryHealthTracker })));
+const SavingsCalculator = lazy(() => import('./components/SavingsCalculator').then((m) => ({ default: m.SavingsCalculator })));
+const SolarCalculator = lazy(() => import('./components/SolarCalculator').then((m) => ({ default: m.SolarCalculator })));
+const RiderProfitCalculator = lazy(() => import('./components/RiderProfitCalculator').then((m) => ({ default: m.RiderProfitCalculator })));
+const ProductComparison = lazy(() => import('./components/ProductComparison').then((m) => ({ default: m.ProductComparison })));
+const AboutPage = lazy(() => import('./components/AboutPage').then((m) => ({ default: m.AboutPage })));
+const ContactPage = lazy(() => import('./components/ContactPage').then((m) => ({ default: m.ContactPage })));
+const BlogsPage = lazy(() => import('./components/BlogsPage').then((m) => ({ default: m.BlogsPage })));
+const ContentGuidePage = lazy(() => import('./components/ContentGuidePage').then((m) => ({ default: m.ContentGuidePage })));
+const ChargingStationsFinder = lazy(() => import('./components/ChargingStationsFinder').then((m) => ({ default: m.ChargingStationsFinder })));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then((m) => ({ default: m.AdminDashboard })));
+const UserDashboard = lazy(() => import('./components/UserDashboard').then((m) => ({ default: m.UserDashboard })));
 import { SeoHead } from './components/SeoHead';
 import {
   VisitorLeadModal,
@@ -310,6 +311,13 @@ export default function App() {
 
         {/* Main Page Container */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-16 lg:pb-0">
+          <Suspense
+            fallback={
+              <div className="min-h-[45vh] flex items-center justify-center">
+                <div className="w-8 h-8 rounded-full border-2 border-slate-200 border-t-[#16A36A] animate-spin" aria-label="Loading page" />
+              </div>
+            }
+          >
           {activeTab === 'home' && (
             <HomeOverview
               onNavigate={handleNavigateWithScroll}
@@ -417,6 +425,7 @@ export default function App() {
           {activeTab === 'user-dashboard' && (
             <UserDashboard onNavigate={handleNavigateWithScroll} />
           )}
+          </Suspense>
         </main>
 
         {/* Global Subscription Modal */}

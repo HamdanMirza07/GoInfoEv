@@ -14,11 +14,15 @@
       "destination": "/api/[...route]?__route=robots.txt"
     },
     {
+      "source": "/llms.txt",
+      "destination": "/api/[...route]?__route=llms.txt"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/[...route]?__route=sitemap.xml"
     },
     {
-      "source": "/((?!api/|assets/|uploads/|robots\\.txt|sitemap\\.xml|og-image\\.jpg|pwa-.*|manifest\\.webmanifest|sw\\.js|workbox-.*|favicon\\.ico|apple-touch-icon\\.png|data\\.json).*)",
+      "source": "/((?!api/|assets/|uploads/|robots\\.txt|llms\\.txt|sitemap\\.xml|og-image\\.jpg|pwa-.*|manifest\\.webmanifest|sw\\.js|workbox-.*|favicon\\.ico|apple-touch-icon\\.png|data\\.json).*)",
       "destination": "/api/[...route]?__ssrPath=/$1"
     }
   ]

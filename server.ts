@@ -14,6 +14,7 @@ import {
   type SeoTabKey,
 } from "./src/seo/seoConfig";
 import {
+  generateLlmsTxt,
   generateRobotsTxt,
   generateSitemapXml,
   injectSeoIntoHtml,
@@ -3496,6 +3497,31 @@ Time: ${new Date().toISOString()}`,
   // SEO: Dynamic robots.txt
   app.get("/robots.txt", (_req, res) => {
     res.type("text/plain").send(generateRobotsTxt(CANONICAL_ORIGIN));
+  });
+
+  // SEO: Dynamic llms.txt reflecting live catalog & published blogs
+  app.get("/llms.txt", async (_req, res) => {
+    let models = liveCatalog;
+    let blogs = getMergedServerBlogs();
+
+    if (isMysqlConfigured()) {
+      if (pendingBlogsSync) {
+        await pendingBlogsSync;
+      }
+      const liveData = await fetchSitemapDataFromMysql();
+      if (liveData.ok) {
+        if (liveData.hasCatalogData) {
+          models = liveData.catalogCleared ? [] : liveData.models;
+        }
+        if (liveData.hasBlogsData && !lastBlogsSyncFailed) {
+          blogs = mergeBlogsState(liveData.blogsState);
+        }
+      }
+    }
+
+    const brandCount = new Set(models.map((m) => m.brand).filter(Boolean)).size;
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.type("text/plain; charset=utf-8").send(generateLlmsTxt(CANONICAL_ORIGIN, models.length, brandCount, blogs.length));
   });
 
   // SEO: Dynamic sitemap.xml covering /ev, /products, tools, guides, blogs & all live EV models
