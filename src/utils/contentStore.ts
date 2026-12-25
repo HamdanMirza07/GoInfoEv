@@ -8,6 +8,7 @@ import {
   parseHtmlFileToBlog,
   parseSeoTextToBlogs,
 } from './blogParsers';
+import { sortBlogsLatestFirst } from './blogSorting';
 
 export {
   SAMPLE_SEO_TEXT,
@@ -103,7 +104,7 @@ export function saveLocalGuidesState(state: StoredGuidesState) {
 
 export async function fetchBlogsStateFromServer(): Promise<StoredBlogsState> {
   try {
-    const res = await fetch('/api/blogs');
+    const res = await fetch('/api/blogs', { cache: 'no-store' });
     const isJson = res.headers.get('content-type')?.includes('application/json');
     if (res.ok && isJson) {
       const data = await res.json();
@@ -148,7 +149,7 @@ export function mergeBlogsList(state: StoredBlogsState): BlogPost[] {
     }
   }
   const defaults = ALL_BLOG_POSTS.filter((p) => !deletedSet.has(p.id) && !customMap.has(p.id));
-  return [...Array.from(customMap.values()), ...defaults];
+  return sortBlogsLatestFirst([...Array.from(customMap.values()), ...defaults]);
 }
 
 export function mergeGuidesList(

@@ -12,6 +12,7 @@ import {
   X,
   Filter,
   Check,
+  ChevronLeft,
   ChevronRight
 } from 'lucide-react';
 import { TabType } from './Navbar';
@@ -74,11 +75,18 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
   initialCategory,
   categoryRequestNonce,
 }) => {
+  const POSTS_PER_PAGE = 12;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || 'All');
   const [activeArticleId, setActiveArticleId] = useState<string | null>(initialArticleId);
   const [copiedLink, setCopiedLink] = useState(false);
   const [readerFontSize, setReaderFontSize] = useState<'normal' | 'large'>('normal');
+  const [currentPage, setCurrentPage] = useState<number>(() => {
+    if (typeof window === 'undefined') return 1;
+    const raw = Number(new URLSearchParams(window.location.search).get('page'));
+    return Number.isInteger(raw) && raw >= 1 ? raw : 1;
+  });
+  const listingRef = React.useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     try {
@@ -91,6 +99,7 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
   useEffect(() => {
     if (categoryRequestNonce && initialCategory) {
       setSelectedCategory(initialCategory);
+      setCurrentPage(1);
       setActiveArticleId(null);
       onArticleChange?.(null);
     }
@@ -115,8 +124,19 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
     };
   }, []);
 
-  const categories = BLOG_CATEGORIES;
   const articles = useMemo(() => mergeBlogsList(blogsState), [blogsState]);
+  const categories = useMemo(() => {
+    const base: string[] = [...BLOG_CATEGORIES];
+    const seen = new Set<string>(base);
+    for (const post of articles) {
+      const cat = String(post.category || '').trim();
+      if (cat && !seen.has(cat)) {
+        seen.add(cat);
+        base.push(cat);
+      }
+    }
+    return base;
+  }, [articles]);
   const getCategoryCount = (cat: string) =>
     cat === 'All' ? articles.length : articles.filter((p) => p.category === cat).length;
   const ui = UI_TRANSLATIONS.en;
@@ -220,7 +240,9 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
         !q ||
         article.title.toLowerCase().includes(q) ||
         article.excerpt.toLowerCase().includes(q) ||
-        article.category.toLowerCase().includes(q);
+        article.category.toLowerCase().includes(q) ||
+        (article.seoKeywords || '').toLowerCase().includes(q) ||
+        (article.author || '').toLowerCase().includes(q);
 
       const matchesCategory =
         selectedCategory === 'All' || article.category === selectedCategory;
@@ -228,6 +250,60 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
       return matchesSearch && matchesCategory;
     });
   }, [articles, searchQuery, selectedCategory]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredArticles.length / POSTS_PER_PAGE));
+  const safeCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
+  const pageStartIndex = (safeCurrentPage - 1) * POSTS_PER_PAGE;
+  const paginatedArticles = useMemo(
+    () => filteredArticles.slice(pageStartIndex, pageStartIndex + POSTS_PER_PAGE),
+    [filteredArticles, pageStartIndex]
+  );
+
+  const paginationItems = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const items: (number | 'ellipsis')[] = [1];
+    const start = Math.max(2, safeCurrentPage - 1);
+    const end = Math.min(totalPages - 1, safeCurrentPage + 1);
+    if (start > 2) items.push('ellipsis');
+    for (let p = start; p <= end; p += 1) items.push(p);
+    if (end < totalPages - 1) items.push('ellipsis');
+    items.push(totalPages);
+    return items;
+  }, [safeCurrentPage, totalPages]);
+
+  const syncPageUrl = (nextPage: number) => {
+    if (typeof window === 'undefined' || activeArticleId) return;
+    if (!window.location.pathname.startsWith('/blogs')) return;
+    const url = new URL(window.location.href);
+    if (nextPage <= 1) {
+      url.searchParams.delete('page');
+    } else {
+      url.searchParams.set('page', String(nextPage));
+    }
+    const nextHref = `${url.pathname}${url.search}${url.hash}`;
+    if (nextHref !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+      window.history.replaceState(window.history.state, '', nextHref);
+    }
+  };
+
+  const goToPage = (page: number) => {
+    const clamped = Math.min(Math.max(1, page), totalPages);
+    setCurrentPage(clamped);
+    syncPageUrl(clamped);
+    if (listingRef.current) {
+      listingRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } else if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
 
   const activeArticle = useMemo(() => {
     if (!activeArticleId) return null;
@@ -768,14 +844,22 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setCurrentPage(1);
+                syncPageUrl(1);
+              }}
               placeholder={ui.searchPlaceholder}
               className="w-full py-2.5 pl-10 pr-4 rounded-2xl bg-white border border-slate-300 text-slate-800 placeholder-slate-400 text-xs sm:text-sm focus:ring-2 focus:ring-[#16A36A] focus:outline-none shadow-xs font-medium"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  setCurrentPage(1);
+                  syncPageUrl(1);
+                }}
                 className="absolute top-1/2 -translate-y-1/2 right-3 text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X className="w-4 h-4" />
@@ -808,7 +892,11 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
           {selectedCategory !== 'All' && (
             <button
               type="button"
-              onClick={() => setSelectedCategory('All')}
+              onClick={() => {
+                setSelectedCategory('All');
+                setCurrentPage(1);
+                syncPageUrl(1);
+              }}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#16A36A] hover:bg-[#138a59] text-white font-bold text-xs shadow-sm transition-all cursor-pointer w-fit"
             >
               <X className="w-3.5 h-3.5" />
@@ -825,7 +913,11 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
               <button
                 key={card.id}
                 type="button"
-                onClick={() => setSelectedCategory(card.id)}
+                onClick={() => {
+                  setSelectedCategory(card.id);
+                  setCurrentPage(1);
+                  syncPageUrl(1);
+                }}
                 className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer group relative flex flex-col justify-between ${
                   isSelected
                     ? `${card.activeRing} bg-gradient-to-br ${card.bgGradient}`
@@ -876,7 +968,11 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
               <button
                 key={cat}
                 type="button"
-                onClick={() => setSelectedCategory(cat)}
+                onClick={() => {
+                  setSelectedCategory(cat);
+                  setCurrentPage(1);
+                  syncPageUrl(1);
+                }}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
                   isSelected
                     ? 'bg-[#16A36A] text-white shadow-md shadow-[#16A36A]/30 ring-2 ring-[#16A36A]/40'
@@ -898,7 +994,7 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
       </section>
 
       {/* ARTICLES LISTING */}
-      <section className="space-y-6">
+      <section ref={listingRef} className="space-y-6 scroll-mt-24">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
@@ -908,15 +1004,37 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
               </span>
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {ui.showingCategory}: <span className="font-bold text-slate-800">{getCategoryLabel(selectedCategory)}</span>
+              {filteredArticles.length > 0 ? (
+                <>
+                  Showing{' '}
+                  <span className="font-bold text-slate-800">
+                    {pageStartIndex + 1}–{Math.min(pageStartIndex + POSTS_PER_PAGE, filteredArticles.length)}
+                  </span>{' '}
+                  of <span className="font-bold text-slate-800">{filteredArticles.length}</span>{' '}
+                  • {ui.showingCategory}:{' '}
+                  <span className="font-bold text-slate-800">{getCategoryLabel(selectedCategory)}</span>
+                </>
+              ) : (
+                <>
+                  {ui.showingCategory}:{' '}
+                  <span className="font-bold text-slate-800">{getCategoryLabel(selectedCategory)}</span>
+                </>
+              )}
             </p>
           </div>
 
-          {copiedLink && (
-            <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full animate-in fade-in">
-              {ui.copiedNotice}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {totalPages > 1 && (
+              <span className="text-xs font-semibold text-slate-500">
+                Page {safeCurrentPage} of {totalPages}
+              </span>
+            )}
+            {copiedLink && (
+              <span className="text-xs font-bold text-emerald-600 bg-emerald-50 px-3 py-1 rounded-full animate-in fade-in">
+                {ui.copiedNotice}
+              </span>
+            )}
+          </div>
         </div>
 
         {filteredArticles.length === 0 ? (
@@ -929,6 +1047,8 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
               onClick={() => {
                 setSearchQuery('');
                 setSelectedCategory('All');
+                setCurrentPage(1);
+                syncPageUrl(1);
               }}
               className="px-4 py-2 rounded-xl bg-blue-50 text-blue-700 font-bold text-xs hover:bg-blue-100 cursor-pointer"
             >
@@ -936,73 +1056,138 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredArticles.map((article) => (
-              <article
-                key={article.id}
-                className="bg-white rounded-3xl border border-slate-200/90 hover:border-blue-300 p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group"
-              >
-                <div className="space-y-3.5">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className={`px-2.5 py-1 rounded-full font-bold border text-[11px] ${getCategoryBadgeClass(article.category)}`}>
-                      {article.category}
-                    </span>
-                    <span className="text-slate-400 flex items-center gap-1 text-[11px]">
-                      <Clock className="w-3 h-3" />
-                      <span>{article.readTime}</span>
-                    </span>
-                  </div>
-
-                  {article.coverImage && (
-                    <div
-                      onClick={() => openArticle(article.id)}
-                      className="overflow-hidden rounded-2xl border border-slate-100 bg-white p-2 cursor-pointer"
-                    >
-                      <img
-                        src={article.coverImage}
-                        alt={article.title}
-                        className="w-full h-52 object-contain group-hover:scale-[1.02] transition-transform duration-300"
-                        loading="lazy"
-                      />
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {paginatedArticles.map((article) => (
+                <article
+                  key={article.id}
+                  className="bg-white rounded-3xl border border-slate-200/90 hover:border-blue-300 p-6 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between group"
+                >
+                  <div className="space-y-3.5">
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <span className={`px-2.5 py-1 rounded-full font-bold border text-[11px] truncate ${getCategoryBadgeClass(article.category)}`}>
+                        {article.category}
+                      </span>
+                      <span className="text-slate-400 flex items-center gap-1 text-[11px] shrink-0">
+                        <Clock className="w-3 h-3" />
+                        <span>{article.readTime}</span>
+                      </span>
                     </div>
-                  )}
 
-                  <h3 className="font-black text-slate-900 group-hover:text-blue-600 transition-colors text-lg leading-snug">
                     <a
                       href={`/blogs/${encodeURIComponent(article.id)}`}
                       onClick={(e) => {
                         e.preventDefault();
                         openArticle(article.id);
                       }}
-                      className="block"
+                      className="block overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/60 p-2 cursor-pointer"
                     >
-                      {article.title}
+                      {article.coverImage ? (
+                        <img
+                          src={article.coverImage}
+                          alt={article.title}
+                          className="w-full h-52 object-contain group-hover:scale-[1.02] transition-transform duration-300"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="w-full h-52 rounded-xl bg-gradient-to-br from-[#F5F8F6] via-emerald-50 to-slate-100 flex flex-col items-center justify-center gap-2 text-[#16A36A] px-4 text-center">
+                          <BookOpen className="w-9 h-9 opacity-80" />
+                          <span className="text-[11px] font-bold text-slate-600 line-clamp-2">
+                            {article.category}
+                          </span>
+                        </div>
+                      )}
                     </a>
-                  </h3>
 
-                  <p className="text-slate-600 line-clamp-3 text-xs leading-relaxed">
-                    {article.excerpt}
-                  </p>
-                </div>
+                    <h3 className="font-black text-slate-900 group-hover:text-blue-600 transition-colors text-lg leading-snug">
+                      <a
+                        href={`/blogs/${encodeURIComponent(article.id)}`}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          openArticle(article.id);
+                        }}
+                        className="block"
+                      >
+                        {article.title}
+                      </a>
+                    </h3>
 
-                <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
-                  <span className="text-slate-400 text-[11px] font-medium">{article.date}</span>
+                    <p className="text-slate-600 line-clamp-3 text-xs leading-relaxed">
+                      {article.excerpt}
+                    </p>
+                  </div>
 
-                  <a
-                    href={`/blogs/${encodeURIComponent(article.id)}`}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      openArticle(article.id);
-                    }}
-                    className="inline-flex items-center gap-1.5 font-bold text-blue-600 group-hover:text-blue-700 cursor-pointer"
-                  >
-                    <span>{ui.readArticle}</span>
-                    <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
-                  </a>
-                </div>
-              </article>
-            ))}
-          </div>
+                  <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs">
+                    <span className="text-slate-400 text-[11px] font-medium">{article.date}</span>
+
+                    <a
+                      href={`/blogs/${encodeURIComponent(article.id)}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        openArticle(article.id);
+                      }}
+                      className="inline-flex items-center gap-1.5 font-bold text-blue-600 group-hover:text-blue-700 cursor-pointer"
+                    >
+                      <span>{ui.readArticle}</span>
+                      <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                    </a>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <nav
+                aria-label="Blog pagination"
+                className="flex flex-wrap items-center justify-center gap-2 pt-4"
+              >
+                <button
+                  type="button"
+                  onClick={() => goToPage(safeCurrentPage - 1)}
+                  disabled={safeCurrentPage <= 1}
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Previous</span>
+                </button>
+
+                {paginationItems.map((item, idx) =>
+                  item === 'ellipsis' ? (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      className="px-2 text-xs font-bold text-slate-400 select-none"
+                    >
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => goToPage(item)}
+                      aria-current={item === safeCurrentPage ? 'page' : undefined}
+                      className={`min-w-[36px] h-9 px-3 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                        item === safeCurrentPage
+                          ? 'bg-[#16A36A] text-white shadow-sm shadow-[#16A36A]/30'
+                          : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => goToPage(safeCurrentPage + 1)}
+                  disabled={safeCurrentPage >= totalPages}
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-bold hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </nav>
+            )}
+          </>
         )}
       </section>
     </div>

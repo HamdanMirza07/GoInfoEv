@@ -750,7 +750,7 @@ export async function fetchAllFromMysql(): Promise<MysqlPullResult> {
       [settingsRows],
     ] = await Promise.all([
       pool.query<RowDataPacket[]>(`SELECT id, data, sort_order FROM ev_models ORDER BY sort_order ASC`),
-      pool.query<RowDataPacket[]>(`SELECT id, data FROM custom_blogs`),
+      pool.query<RowDataPacket[]>(`SELECT id, data, updated_at FROM custom_blogs WHERE is_deleted = 0 OR is_deleted IS NULL ORDER BY updated_at DESC`),
       pool.query<RowDataPacket[]>(`SELECT id, data FROM custom_guides`),
       pool.query<RowDataPacket[]>(`SELECT * FROM contact_inquiries ORDER BY received_at DESC`),
       pool.query<RowDataPacket[]>(`SELECT id, data FROM subscriptions ORDER BY created_at DESC`),
@@ -780,7 +780,18 @@ export async function fetchAllFromMysql(): Promise<MysqlPullResult> {
     const hasCatalogData = Boolean(models.length > 0 || catalogMeta?.initialized);
 
     const customBlogs = blogsRows
-      .map((r) => safeJsonParse<any>(r.data, null))
+      .map((r) => {
+        const parsed = safeJsonParse<any>(r.data, null);
+        if (!parsed || typeof parsed !== "object") return null;
+        const id = parsed.id || (r.id ? String(r.id) : "");
+        if (!id) return null;
+        const updatedAt =
+          parsed.updatedAt ||
+          (r.updated_at && !Number.isNaN(new Date(r.updated_at).getTime())
+            ? new Date(r.updated_at).toISOString()
+            : undefined);
+        return { ...parsed, id, ...(updatedAt ? { updatedAt } : {}) };
+      })
       .filter((b) => Boolean(b && b.id));
     const deletedBlogIds = Array.isArray(blogsMeta?.deletedIds) ? blogsMeta.deletedIds.map(String) : [];
     const hasBlogsData = Boolean(customBlogs.length > 0 || deletedBlogIds.length > 0 || blogsMeta?.initialized);
@@ -892,7 +903,7 @@ export async function fetchSitemapDataFromMysql(): Promise<{
   try {
     const [[modelsRows], [blogsRows], [settingsRows]] = await Promise.all([
       pool.query<RowDataPacket[]>(`SELECT id, data, sort_order FROM ev_models ORDER BY sort_order ASC`),
-      pool.query<RowDataPacket[]>(`SELECT id, data FROM custom_blogs WHERE is_deleted = 0 OR is_deleted IS NULL`),
+      pool.query<RowDataPacket[]>(`SELECT id, data, updated_at FROM custom_blogs WHERE is_deleted = 0 OR is_deleted IS NULL ORDER BY updated_at DESC`),
       pool.query<RowDataPacket[]>(
         `SELECT setting_key, setting_value FROM app_settings WHERE setting_key IN ('catalog_meta', 'blogs_meta')`
       ),
@@ -915,7 +926,18 @@ export async function fetchSitemapDataFromMysql(): Promise<{
     const hasCatalogData = Boolean(models.length > 0 || catalogMeta?.initialized);
 
     const customBlogs = blogsRows
-      .map((r) => safeJsonParse<any>(r.data, null))
+      .map((r) => {
+        const parsed = safeJsonParse<any>(r.data, null);
+        if (!parsed || typeof parsed !== "object") return null;
+        const id = parsed.id || (r.id ? String(r.id) : "");
+        if (!id) return null;
+        const updatedAt =
+          parsed.updatedAt ||
+          (r.updated_at && !Number.isNaN(new Date(r.updated_at).getTime())
+            ? new Date(r.updated_at).toISOString()
+            : undefined);
+        return { ...parsed, id, ...(updatedAt ? { updatedAt } : {}) };
+      })
       .filter((b) => Boolean(b && b.id));
     const deletedBlogIds = Array.isArray(blogsMeta?.deletedIds) ? blogsMeta.deletedIds.map(String) : [];
     const hasBlogsData = Boolean(customBlogs.length > 0 || deletedBlogIds.length > 0 || blogsMeta?.initialized);

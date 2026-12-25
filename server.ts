@@ -8,6 +8,7 @@ import { GoogleGenAI } from "@google/genai";
 import { createServer as createViteServer } from "vite";
 import { EV_MODELS, EVModel } from "./src/data/evModels";
 import { ALL_BLOG_POSTS } from "./src/data/allBlogPosts";
+import { sortBlogsLatestFirst } from "./src/utils/blogSorting";
 import {
   CANONICAL_ORIGIN,
   resolveSeoForPath,
@@ -1489,18 +1490,41 @@ Time: ${new Date().toISOString()}`,
       }
     }
     const baseFiltered = ALL_BLOG_POSTS.filter((b) => !deletedSet.has(b.id) && !customMap.has(b.id));
-    return [...Array.from(customMap.values()), ...baseFiltered];
+    return sortBlogsLatestFirst([...Array.from(customMap.values()), ...baseFiltered]);
   }
 
   function getMergedServerBlogs() {
     return mergeBlogsState(storedBlogs);
   }
 
-  // Public Blogs endpoint
-  app.get("/api/blogs", (_req, res) => {
+  async function getLiveServerBlogsState(): Promise<StoredBlogsState> {
+    if (isMysqlConfigured()) {
+      try {
+        if (pendingBlogsSync) {
+          await pendingBlogsSync;
+        }
+        const liveData = await fetchSitemapDataFromMysql();
+        if (liveData.ok && liveData.hasBlogsData && !lastBlogsSyncFailed) {
+          storedBlogs = liveData.blogsState;
+        }
+      } catch (err: any) {
+        console.warn("[MySQL] Live blogs read fallback:", err?.message || err);
+      }
+    }
+    return storedBlogs;
+  }
+
+  // Public Blogs endpoint (always returns ALL live published blogs, no hard cap)
+  app.get("/api/blogs", async (_req, res) => {
+    const liveBlogsState = await getLiveServerBlogsState();
+    const totalPublished = mergeBlogsState(liveBlogsState).length;
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
     res.json({
-      customBlogs: storedBlogs.customBlogs,
-      deletedIds: storedBlogs.deletedIds,
+      customBlogs: liveBlogsState.customBlogs,
+      deletedIds: liveBlogsState.deletedIds,
+      totalPublished,
     });
   });
 
@@ -3596,7 +3620,10 @@ Time: ${new Date().toISOString()}`,
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
         const transformed = await vite.transformIndexHtml(req.originalUrl, rawHtml);
         const searchStr = req.url.includes("?") ? req.url.split("?")[1] : "";
-        const mergedBlogs = getMergedServerBlogs();
+        const mergedBlogs =
+          req.path.startsWith("/blogs")
+            ? mergeBlogsState(await getLiveServerBlogsState())
+            : getMergedServerBlogs();
         const resolvedSeo = resolveSeoForPath(req.path, searchStr, CANONICAL_ORIGIN, liveCatalog, mergedBlogs);
         const ssrBodyHtml = renderSsrRootContent(req.path, searchStr, resolvedSeo, liveCatalog, mergedBlogs);
         const htmlWithSeo = injectSeoIntoHtml(transformed, resolvedSeo, ssrBodyHtml);
@@ -3609,12 +3636,15 @@ Time: ${new Date().toISOString()}`,
     app.use(vite.middlewares);
   } else {
     app.use(express.static(distPath, { index: false }));
-    app.get("*", (req, res) => {
+    app.get("*", async (req, res) => {
       const indexPath = path.join(distPath, "index.html");
       try {
         const rawHtml = fs.readFileSync(indexPath, "utf-8");
         const searchStr = req.url.includes("?") ? req.url.split("?")[1] : "";
-        const mergedBlogs = getMergedServerBlogs();
+        const mergedBlogs =
+          req.path.startsWith("/blogs")
+            ? mergeBlogsState(await getLiveServerBlogsState())
+            : getMergedServerBlogs();
         const resolvedSeo = resolveSeoForPath(req.path, searchStr, CANONICAL_ORIGIN, liveCatalog, mergedBlogs);
         const ssrBodyHtml = renderSsrRootContent(req.path, searchStr, resolvedSeo, liveCatalog, mergedBlogs);
         const htmlWithSeo = injectSeoIntoHtml(rawHtml, resolvedSeo, ssrBodyHtml);

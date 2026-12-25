@@ -6,6 +6,7 @@ import path from 'path';
 import { EV_MODELS, EVModel } from '../data/evModels';
 import { ALL_BLOG_POSTS } from '../data/allBlogPosts';
 import { extractBlogsFromZipData } from '../utils/blogParsers';
+import { sortBlogsLatestFirst } from '../utils/blogSorting';
 import { CANONICAL_ORIGIN, resolveSeoForPath } from '../seo/seoConfig';
 import {
   generateLlmsTxt,
@@ -712,7 +713,7 @@ function getMergedVercelBlogs(): any[] {
     }
   }
   const baseFiltered = ALL_BLOG_POSTS.filter((b) => !deletedSet.has(b.id) && !customMap.has(b.id));
-  return [...Array.from(customMap.values()), ...baseFiltered];
+  return sortBlogsLatestFirst([...Array.from(customMap.values()), ...baseFiltered]);
 }
 
 export default async function handler(req: any, res: any) {
@@ -1688,9 +1689,14 @@ export default async function handler(req: any, res: any) {
   // 11. Blogs & Guides Management APIs
   if (url === '/api/blogs' && req.method === 'GET') {
     memoryBlogs = readBlogsFromDisk();
+    const totalPublished = getMergedVercelBlogs().length;
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
     return res.status(200).json({
       customBlogs: memoryBlogs.customBlogs,
       deletedIds: memoryBlogs.deletedIds,
+      totalPublished,
     });
   }
 
