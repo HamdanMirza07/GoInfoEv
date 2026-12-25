@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import multer from 'multer';
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 import path from 'path';
 import { EV_MODELS, EVModel } from '../data/evModels';
 import { ALL_BLOG_POSTS } from '../data/allBlogPosts';
@@ -256,7 +256,7 @@ let memoryInquiries: VercelContactInquiry[] = readInquiriesFromDisk();
 function getVercelMailTransport(): {
   configured: boolean;
   fromUser: string;
-  transporter: nodemailer.Transporter | null;
+  transporter: Transporter | null;
 } {
   const gmailUser = process.env.GMAIL_USER?.trim();
   const gmailAppPass = process.env.GMAIL_APP_PASSWORD?.trim();

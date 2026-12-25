@@ -3,7 +3,7 @@ import express from "express";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import { GoogleGenAI } from "@google/genai";
 import { createServer as createViteServer } from "vite";
 import { EV_MODELS, EVModel } from "./src/data/evModels";
@@ -411,7 +411,7 @@ async function startServer() {
   function getMailTransportConfig(): {
     configured: boolean;
     fromUser: string;
-    transporter: nodemailer.Transporter | null;
+    transporter: Transporter | null;
   } {
     const gmailUser = process.env.GMAIL_USER?.trim();
     const gmailAppPass = process.env.GMAIL_APP_PASSWORD?.trim();

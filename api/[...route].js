@@ -12126,6 +12126,189 @@ async function extractBlogsFromZipData(data, opts = {}) {
 }
 
 // src/seo/seoConfig.ts
+var PAGE_H1_HEADINGS = {
+  home: "Electric Vehicle Calculators, Range & Fleet Guide for Pakistan",
+  ev: "Browse Electric Bikes & Scooters in Pakistan",
+  products: "Pakistan Electric Vehicle Fleet Catalog & Specifications",
+  comparison: "Compare Electric Bikes & Scooters Side-by-Side",
+  range: "Real-World EV Range & Speed Estimator",
+  charging: "EV Charging Cost & Electricity Tariff Calculator",
+  battery: "EV Battery Health & State of Health (SOH) Tracker",
+  savings: "EV vs Petrol Savings & Payback Calculator",
+  solar: "Solar EV Charging & Panel Sizing Calculator",
+  rider: "Delivery & Gig Rider EV Profit Calculator",
+  "charging-stations": "EV Charging Stations & Dealership Directory",
+  blogs: "EV Guides, Battery Tips & Market Insights",
+  content: "EV Buyer Checklists, Battery Chemistry & FAQs",
+  about: "About the GoInfoEV Research Platform",
+  contact: "Contact GoInfoEV Support & Partnerships",
+  admin: "GoInfoEV Platform Administration",
+  "user-dashboard": "Account & Subscription Overview"
+};
+var MONTH_NAME_MAP = {
+  jan: "01",
+  january: "01",
+  feb: "02",
+  february: "02",
+  mar: "03",
+  march: "03",
+  apr: "04",
+  april: "04",
+  may: "05",
+  jun: "06",
+  june: "06",
+  jul: "07",
+  july: "07",
+  aug: "08",
+  august: "08",
+  sep: "09",
+  sept: "09",
+  september: "09",
+  oct: "10",
+  october: "10",
+  nov: "11",
+  november: "11",
+  dec: "12",
+  december: "12"
+};
+function parseDateToIso(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return void 0;
+  const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoMatch) {
+    const [, y, m, d] = isoMatch;
+    if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+      return `${y}-${m}-${d}`;
+    }
+  }
+  const dmyMatch = s.match(/^(\d{1,2})\s+([A-Za-z]+),?\s+(\d{4})$/);
+  if (dmyMatch) {
+    const month = MONTH_NAME_MAP[dmyMatch[2].toLowerCase()];
+    if (month) {
+      const day = dmyMatch[1].padStart(2, "0");
+      return `${dmyMatch[3]}-${month}-${day}`;
+    }
+  }
+  const mdyMatch = s.match(/^([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})$/);
+  if (mdyMatch) {
+    const month = MONTH_NAME_MAP[mdyMatch[1].toLowerCase()];
+    if (month) {
+      const day = mdyMatch[2].padStart(2, "0");
+      return `${mdyMatch[3]}-${month}-${day}`;
+    }
+  }
+  const myMatch = s.match(/^([A-Za-z]+)\s+(\d{4})$/);
+  if (myMatch) {
+    const month = MONTH_NAME_MAP[myMatch[1].toLowerCase()];
+    if (month) {
+      return `${myMatch[2]}-${month}-01`;
+    }
+  }
+  const parsed = Date.parse(s);
+  if (!Number.isNaN(parsed)) {
+    return new Date(parsed).toISOString().split("T")[0];
+  }
+  return void 0;
+}
+function cleanPlainTextForSchema(raw) {
+  return String(raw || "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+function extractBlogFaqs(post) {
+  const results = [];
+  const seen = /* @__PURE__ */ new Set();
+  const pushPair = (qRaw, aRaw) => {
+    const question = cleanPlainTextForSchema(qRaw);
+    const answer = cleanPlainTextForSchema(aRaw);
+    if (question.length < 4 || answer.length < 4) return;
+    const key = question.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    results.push({ question, answer });
+  };
+  const explicitLists = [post.faqs, post.faq, post.content?.faqs, post.content?.faq];
+  for (const list of explicitLists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item || typeof item !== "object") continue;
+      pushPair(item.question ?? item.q, item.answer ?? item.a);
+    }
+  }
+  if (results.length > 0) return results;
+  const sections = Array.isArray(post.content?.sections) ? post.content.sections : [];
+  for (const sec of sections) {
+    const heading = String(sec?.heading || "").trim();
+    if (!/\b(faq|faqs|frequently asked questions)\b/i.test(heading)) continue;
+    if (sec.table && Array.isArray(sec.table.rows)) {
+      for (const row of sec.table.rows) {
+        if (Array.isArray(row) && row.length >= 2) {
+          const qText = cleanPlainTextForSchema(row[0]);
+          if (qText.includes("?")) {
+            pushPair(qText, row[1]);
+          }
+        }
+      }
+    }
+    const body = Array.isArray(sec.body) ? sec.body : [];
+    for (let i = 0; i < body.length; i += 1) {
+      const line = String(body[i] || "").trim();
+      if (!line) continue;
+      const inlineQA = line.match(/^Q[:.)]\s*(.+?)\s+(?:A[:.)])\s*(.+)$/i);
+      if (inlineQA) {
+        pushPair(inlineQA[1], inlineQA[2]);
+        continue;
+      }
+      const qOnly = line.match(/^(?:Q[:.)]\s*)?([^?]+\?)\s*(.+)?$/i);
+      if (qOnly) {
+        const question = qOnly[1].replace(/^[*_\s]+|[*_\s]+$/g, "");
+        let answer = (qOnly[2] || "").replace(/^A[:.)]\s*/i, "").trim();
+        if (!answer && i + 1 < body.length) {
+          const nextLine = String(body[i + 1] || "").trim();
+          if (nextLine && !nextLine.endsWith("?")) {
+            answer = nextLine.replace(/^A[:.)]\s*/i, "").trim();
+            i += 1;
+          }
+        }
+        if (answer) pushPair(question, answer);
+      }
+    }
+  }
+  return results;
+}
+function getDistinctBlogHeading(articleTitle, pageTitle) {
+  const cleanArticle = String(articleTitle || "").replace(/\s+/g, " ").trim();
+  const cleanPage = String(pageTitle || "").replace(/\s+/g, " ").trim();
+  if (!cleanArticle) return "EV Guide & Research Article";
+  if (cleanArticle.toLowerCase() !== cleanPage.toLowerCase()) {
+    return cleanArticle;
+  }
+  const withoutBrand = cleanArticle.replace(/\s*[|–-]\s*goinfoev\s*$/i, "").trim();
+  if (withoutBrand && withoutBrand.toLowerCase() !== cleanPage.toLowerCase()) {
+    return withoutBrand;
+  }
+  return `${cleanArticle} \u2014 Full Guide`;
+}
+function pruneEmptySchema(value) {
+  if (value === null || value === void 0) return void 0;
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed ? trimmed : void 0;
+  }
+  if (Array.isArray(value)) {
+    const filtered = value.map((item) => pruneEmptySchema(item)).filter((item) => item !== void 0);
+    return filtered.length > 0 ? filtered : void 0;
+  }
+  if (typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      const cleaned = pruneEmptySchema(v);
+      if (cleaned !== void 0) {
+        out[k] = cleaned;
+      }
+    }
+    return Object.keys(out).length > 0 ? out : void 0;
+  }
+  return value;
+}
 var SITE_NAME = "GoInfoEV";
 var CANONICAL_ORIGIN = "https://goinfoev.orinexai.com";
 var DEFAULT_OG_IMAGE_PATH = "/og-image.jpg";
@@ -12384,81 +12567,140 @@ var STATIC_ROUTE_SEO = {
 function buildModelSeo(model, origin) {
   const fullName = `${model.brand} ${model.model}${model.variant ? ` (${model.variant})` : ""}`.trim();
   const title = clampProductTitle(fullName);
-  const priceText = model.price ? `PKR ${model.price.toLocaleString("en-PK")}` : "Price on request";
-  const rangeText = model.rangeMin === model.rangeMax ? `${model.rangeMin} km` : `${model.rangeMin}-${model.rangeMax} km`;
-  const speedText = model.topSpeed || "45-60 km/h";
-  const cleanSpeedForMeta = speedText.replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim() || speedText;
-  const cleanMotorForMeta = (model.motor || "BLDC Hub Motor").replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim() || model.motor;
-  const chemLabel = model.chemistry === "lfp" ? "Lithium LFP" : model.chemistry === "graphene" ? "Graphene" : model.chemistry === "nmc" ? "Lithium NMC" : "Lead-Acid";
-  const shortBatt = `${model.voltage}V ${model.ampHours}Ah ${chemLabel} (${model.batteryWh}Wh)`;
-  const rawDesc = `${fullName} price in Pakistan: ${priceText}. Range ${rangeText}, top speed ${cleanSpeedForMeta}, battery ${shortBatt}, motor ${cleanMotorForMeta}.`;
+  const hasPrice = typeof model.price === "number" && model.price > 0;
+  const priceText = hasPrice ? `PKR ${model.price.toLocaleString("en-PK")}` : "Price on request";
+  const hasRange = Boolean(model.rangeMin || model.rangeMax);
+  const rangeText = hasRange ? model.rangeMin === model.rangeMax ? `${model.rangeMin} km` : `${model.rangeMin}-${model.rangeMax} km` : "";
+  const speedText = String(model.topSpeed || "").trim();
+  const cleanSpeedForMeta = speedText.replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  const cleanMotorForMeta = String(model.motor || "").replace(/\s*\([^)]*\)/g, "").replace(/\s+/g, " ").trim();
+  const chemLabel = model.chemistry === "lfp" ? "Lithium LFP" : model.chemistry === "graphene" ? "Graphene" : model.chemistry === "nmc" ? "Lithium NMC" : model.chemistry === "lead-acid" ? "Lead-Acid" : "";
+  const battParts = [
+    model.voltage ? `${model.voltage}V` : "",
+    model.ampHours ? `${model.ampHours}Ah` : "",
+    chemLabel,
+    model.batteryWh ? `(${model.batteryWh}Wh)` : ""
+  ].filter(Boolean);
+  const shortBatt = battParts.join(" ");
+  const rawDesc = [
+    `${fullName} price in Pakistan: ${priceText}.`,
+    rangeText ? `Range ${rangeText}.` : "",
+    cleanSpeedForMeta ? `Top speed ${cleanSpeedForMeta}.` : "",
+    shortBatt ? `Battery ${shortBatt}.` : "",
+    cleanMotorForMeta ? `Motor ${cleanMotorForMeta}.` : ""
+  ].filter(Boolean).join(" ");
   const description = clampDescription(rawDesc, " Full specs on GoInfoEV.");
   const canonicalPath = `/ev/${encodeURIComponent(model.id)}`;
-  const productSchema = {
+  const additionalProperty = [
+    model.batteryWh && model.batteryLabel ? { "@type": "PropertyValue", name: "Battery Capacity", value: `${model.batteryWh} Wh (${model.batteryLabel})` } : model.batteryWh ? { "@type": "PropertyValue", name: "Battery Capacity", value: `${model.batteryWh} Wh` } : null,
+    model.chemistry ? { "@type": "PropertyValue", name: "Battery Chemistry", value: model.chemistry.toUpperCase() } : null,
+    rangeText ? { "@type": "PropertyValue", name: "Range", value: rangeText } : null,
+    model.motor ? { "@type": "PropertyValue", name: "Motor Power", value: model.motor } : null,
+    speedText ? { "@type": "PropertyValue", name: "Top Speed", value: speedText } : null,
+    model.chargeTime ? { "@type": "PropertyValue", name: "Charge Time", value: model.chargeTime } : null,
+    model.warranty ? { "@type": "PropertyValue", name: "Warranty", value: model.warranty } : null
+  ].filter((p) => Boolean(p && p.value.trim()));
+  const productSchema = pruneEmptySchema({
     "@context": "https://schema.org",
     "@type": "Product",
     name: fullName,
-    brand: {
+    brand: model.brand ? {
       "@type": "Brand",
       name: model.brand
-    },
+    } : void 0,
     category: model.category || "Electric Two-Wheeler",
     description,
     url: `${origin}${canonicalPath}`,
     image: resolveOgImageUrl(model.image, origin),
-    additionalProperty: [
-      { "@type": "PropertyValue", name: "Battery Capacity", value: `${model.batteryWh} Wh (${model.batteryLabel})` },
-      { "@type": "PropertyValue", name: "Battery Chemistry", value: model.chemistry.toUpperCase() },
-      { "@type": "PropertyValue", name: "Range", value: rangeText },
-      { "@type": "PropertyValue", name: "Motor Power", value: model.motor },
-      { "@type": "PropertyValue", name: "Top Speed", value: speedText },
-      { "@type": "PropertyValue", name: "Charge Time", value: model.chargeTime }
-    ],
-    offers: {
+    additionalProperty: additionalProperty.length > 0 ? additionalProperty : void 0,
+    offers: hasPrice ? {
       "@type": "Offer",
-      priceCurrency: "PKR",
-      price: model.price || 0,
+      priceCurrency: model.currency || "PKR",
+      price: model.price,
       availability: "https://schema.org/InStock",
       url: `${origin}${canonicalPath}`
-    }
-  };
+    } : void 0
+  });
   return {
     title,
     description,
-    keywords: `${fullName}, ${fullName} price in Pakistan, ${model.brand} EV price Pakistan, ${model.model} range specs, ${model.batteryType} electric bike`,
+    keywords: [
+      fullName,
+      `${fullName} price in Pakistan`,
+      model.brand ? `${model.brand} EV price Pakistan` : "",
+      model.model ? `${model.model} range specs` : "",
+      model.batteryType ? `${model.batteryType} electric bike` : ""
+    ].filter(Boolean).join(", "),
     canonicalPath,
     robots: "index, follow",
     ogType: "product",
     ogImagePath: model.image,
-    jsonLd: [productSchema]
+    jsonLd: productSchema ? [productSchema] : []
   };
 }
 function buildBlogSeo(post, origin) {
+  const cleanOrigin = (origin || CANONICAL_ORIGIN).replace(/\/+$/, "");
   const title = clampTitle(post.seoTitle || post.title);
   const description = clampDescription(post.seoDescription || post.excerpt);
-  const keywords = post.seoKeywords?.trim() || `${post.category}, ${post.title}, GoInfoEV guides, electric vehicle tips`;
+  const keywords = post.seoKeywords?.trim() || [post.category, post.title, "GoInfoEV guides", "electric vehicle tips"].filter(Boolean).join(", ");
   const canonicalPath = `/blogs/${encodeURIComponent(post.id)}`;
-  const articleSchema = {
+  const canonicalUrl = `${cleanOrigin}${canonicalPath}`;
+  const rawHeadline = cleanPlainTextForSchema(post.seoTitle || post.title);
+  const headline = rawHeadline.length > 110 ? `${rawHeadline.slice(0, 107).trimEnd()}...` : rawHeadline;
+  const schemaDescription = cleanPlainTextForSchema(post.seoDescription || post.excerpt);
+  const authorName = String(post.author || "").trim() || "GoInfoEV Editorial Team";
+  const isOrgAuthor = /\b(team|editorial|goinfoev|staff|research)\b/i.test(authorName);
+  const publishedIso = parseDateToIso(post.datePublished) || parseDateToIso(post.date) || parseDateToIso(post.updatedAt);
+  const modifiedIso = parseDateToIso(post.dateModified) || parseDateToIso(post.updatedAt) || publishedIso;
+  const imageUrl = resolveOgImageUrl(post.coverImage, cleanOrigin);
+  const sectionText = cleanPlainTextForSchema(post.category);
+  const articleSchema = pruneEmptySchema({
     "@context": "https://schema.org",
-    "@type": "Article",
-    headline: post.seoTitle || post.title,
-    description: post.seoDescription || post.excerpt,
-    image: resolveOgImageUrl(post.coverImage, origin),
+    "@type": "BlogPosting",
+    headline,
+    description: schemaDescription,
+    image: imageUrl ? [imageUrl] : void 0,
+    datePublished: publishedIso,
+    dateModified: modifiedIso,
     author: {
-      "@type": "Person",
-      name: post.author || "GoInfoEV Research"
+      "@type": isOrgAuthor ? "Organization" : "Person",
+      name: authorName
     },
     publisher: {
       "@type": "Organization",
       name: "GoInfoEV",
       logo: {
         "@type": "ImageObject",
-        url: `${origin}${DEFAULT_OG_IMAGE_PATH}`
+        url: `${cleanOrigin}${DEFAULT_OG_IMAGE_PATH}`
       }
     },
-    mainEntityOfPage: `${origin}${canonicalPath}`,
-    articleSection: post.category
-  };
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": canonicalUrl
+    },
+    url: canonicalUrl,
+    articleSection: sectionText || void 0,
+    keywords: post.seoKeywords?.trim() || void 0,
+    inLanguage: "en"
+  });
+  const schemas = [];
+  if (articleSchema) schemas.push(articleSchema);
+  const faqPairs = extractBlogFaqs(post);
+  if (faqPairs.length > 0) {
+    const faqSchema = pruneEmptySchema({
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faqPairs.map((item) => ({
+        "@type": "Question",
+        name: item.question,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.answer
+        }
+      }))
+    });
+    if (faqSchema) schemas.push(faqSchema);
+  }
   return {
     title,
     description,
@@ -12467,7 +12709,7 @@ function buildBlogSeo(post, origin) {
     robots: "index, follow",
     ogType: "article",
     ogImagePath: post.coverImage,
-    jsonLd: [articleSchema]
+    jsonLd: schemas
   };
 }
 function buildTabSeo(tab, origin) {
@@ -12611,6 +12853,99 @@ function escapeHtmlText(str) {
 function escapeXml(str) {
   return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
+var INTERNAL_HOST_RE = /^(?:https?:\/\/)?(?:www\.)?goinfoev\.orinexai\.com(\/[^\s<>"')\]]*)?$/i;
+var INLINE_LINK_TOKEN_RE = /\[([^\]\n]+)\]\(([^)\s]+)\)|<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>|(https?:\/\/[^\s<>"')\]`]+)|((?:^|[\s(>])\/(?:ev|blogs|products|comparison|savings|range|charging|solar|battery|rider|charging-stations|content|about|contact)(?:\/[a-zA-Z0-9._~:/?#[\]@!$&'()*+,;=%-]+)?)/gi;
+function sanitizeHrefForHtml(rawHref) {
+  const trimmed = String(rawHref || "").trim();
+  if (!trimmed || /^(javascript|data|vbscript|blob|file):/i.test(trimmed) || trimmed.startsWith("//")) {
+    return null;
+  }
+  const internalMatch = trimmed.match(INTERNAL_HOST_RE);
+  if (internalMatch) {
+    const pathPart = internalMatch[1] || "/";
+    return { href: pathPart.startsWith("/") ? pathPart : `/${pathPart}`, isInternal: true };
+  }
+  if (trimmed.startsWith("/")) {
+    return { href: trimmed, isInternal: true };
+  }
+  if (/^https?:\/\//i.test(trimmed) || /^mailto:/i.test(trimmed)) {
+    return { href: trimmed, isInternal: false };
+  }
+  return null;
+}
+function renderInlineLinksHtml(text) {
+  const input = String(text ?? "");
+  if (!input) return "";
+  if (!input.includes("http") && !input.includes("](") && !input.includes("<a") && !input.includes("/")) {
+    return escapeHtmlText(input);
+  }
+  let out = "";
+  let lastIndex = 0;
+  let match;
+  INLINE_LINK_TOKEN_RE.lastIndex = 0;
+  while ((match = INLINE_LINK_TOKEN_RE.exec(input)) !== null) {
+    const full = match[0];
+    let start = match.index;
+    if (match[1] !== void 0 && match[2] !== void 0) {
+      out += escapeHtmlText(input.slice(lastIndex, start));
+      const safe = sanitizeHrefForHtml(match[2]);
+      out += safe ? `<a href="${escapeHtmlAttr(safe.href)}"${safe.isInternal ? "" : ' target="_blank" rel="noopener noreferrer"'}>${escapeHtmlText(match[1])}</a>` : escapeHtmlText(full);
+      lastIndex = start + full.length;
+      continue;
+    }
+    if (match[3] !== void 0 && match[4] !== void 0) {
+      out += escapeHtmlText(input.slice(lastIndex, start));
+      const label = match[4].replace(/<[^>]+>/g, "").trim() || match[3];
+      const safe = sanitizeHrefForHtml(match[3]);
+      out += safe ? `<a href="${escapeHtmlAttr(safe.href)}"${safe.isInternal ? "" : ' target="_blank" rel="noopener noreferrer"'}>${escapeHtmlText(label)}</a>` : escapeHtmlText(label);
+      lastIndex = start + full.length;
+      continue;
+    }
+    if (match[5] !== void 0) {
+      out += escapeHtmlText(input.slice(lastIndex, start));
+      let url = match[5];
+      let trailing = "";
+      const punct = url.match(/[.,;:!?]+$/);
+      if (punct) {
+        trailing = punct[0];
+        url = url.slice(0, -trailing.length);
+      }
+      const safe = sanitizeHrefForHtml(url);
+      if (safe) {
+        out += `<a href="${escapeHtmlAttr(safe.href)}"${safe.isInternal ? "" : ' target="_blank" rel="noopener noreferrer"'}>${escapeHtmlText(url)}</a>`;
+      } else {
+        out += escapeHtmlText(url);
+      }
+      out += escapeHtmlText(trailing);
+      lastIndex = start + full.length;
+      continue;
+    }
+    if (match[6] !== void 0) {
+      let token = match[6];
+      let leading = "";
+      if (token.length > 0 && token[0] !== "/") {
+        leading = token[0];
+        token = token.slice(1);
+        start += 1;
+      }
+      let trailing = "";
+      const punct = token.match(/[.,;:!?]+$/);
+      if (punct) {
+        trailing = punct[0];
+        token = token.slice(0, -trailing.length);
+      }
+      out += escapeHtmlText(input.slice(lastIndex, start - leading.length)) + escapeHtmlText(leading);
+      const safe = sanitizeHrefForHtml(token);
+      out += safe ? `<a href="${escapeHtmlAttr(safe.href)}">${escapeHtmlText(safe.href)}</a>` : escapeHtmlText(token);
+      out += escapeHtmlText(trailing);
+      lastIndex = match.index + full.length;
+    }
+  }
+  if (lastIndex < input.length) {
+    out += escapeHtmlText(input.slice(lastIndex));
+  }
+  return out;
+}
 function generateRobotsTxt(origin = CANONICAL_ORIGIN) {
   const cleanOrigin = (origin || CANONICAL_ORIGIN).replace(/\/+$/, "");
   return [
@@ -12623,6 +12958,40 @@ function generateRobotsTxt(origin = CANONICAL_ORIGIN) {
     "Disallow: /api/",
     "",
     `Sitemap: ${cleanOrigin}/sitemap.xml`,
+    ""
+  ].join("\n");
+}
+function generateLlmsTxt(origin = CANONICAL_ORIGIN, modelCount = 203, brandCount = 27, blogCount) {
+  const cleanOrigin = (origin || CANONICAL_ORIGIN).replace(/\/+$/, "");
+  const blogsLabel = typeof blogCount === "number" && blogCount > 0 ? `${blogCount} published EV guides and news articles` : "in-depth EV guides and news articles";
+  return [
+    "# GoInfoEV",
+    "",
+    `> Pakistan's electric bikes and scooters database featuring ${modelCount} models across ${brandCount} companies, calibrated EV calculators, charging station directory, and ${blogsLabel}.`,
+    "",
+    "GoInfoEV helps commuters, delivery riders, fleet owners, and buyers research verified electric two-wheeler specifications, compare models side-by-side, estimate real-world riding range, compute WAPDA/K-Electric charging costs, size rooftop solar EV charging setups, and calculate petrol-to-EV fuel savings.",
+    "",
+    "## Key Links",
+    `- [Home](${cleanOrigin}/): Overview of GoInfoEV calculators, EV fleet highlights, and FAQs.`,
+    `- [Electric Bikes & Scooters Directory](${cleanOrigin}/ev): Full directory of ${modelCount} electric bikes and scooters from ${brandCount} companies in Pakistan.`,
+    `- [EV Fleet Catalog](${cleanOrigin}/products): Filterable specifications catalog with prices, battery Wh, range, motor wattage, and warranties.`,
+    `- [Side-by-Side Comparison](${cleanOrigin}/comparison): Compare electric two-wheelers across specs, energy use, and estimated savings.`,
+    `- [EV Guides & Blogs](${cleanOrigin}/blogs): Research articles on LFP vs graphene batteries, charging tariffs, solar charging, maintenance, and Pakistan EV market updates.`,
+    `- [Sitemap](${cleanOrigin}/sitemap.xml): Dynamic XML sitemap listing all published pages, EV models, and blog articles.`,
+    "",
+    "## Calculators & Tools",
+    `- [EV vs Petrol Savings Calculator](${cleanOrigin}/savings): Monthly and annual cost savings and payback timeline.`,
+    `- [Range Estimator](${cleanOrigin}/range): Real-world riding range based on speed, load, terrain, and battery capacity.`,
+    `- [Charging Cost Calculator](${cleanOrigin}/charging): Per-charge and monthly electricity bill impact across utility tariff slabs.`,
+    `- [Solar EV Calculator](${cleanOrigin}/solar): Rooftop solar PV sizing for charging electric bikes and scooters.`,
+    `- [Battery Health Tracker](${cleanOrigin}/battery): Cycle life and State of Health (SOH) projections for LFP, NMC, and graphene packs.`,
+    `- [Rider Profit Calculator](${cleanOrigin}/rider): Earnings and fuel-saving analysis for delivery and gig riders.`,
+    `- [Charging Stations Map](${cleanOrigin}/charging-stations): Locate EV charging points and dealerships in Pakistan.`,
+    `- [EV Buyer & Owner Guide](${cleanOrigin}/content): Checklists, battery chemistry notes, and FAQs.`,
+    "",
+    "## Optional",
+    `- [About GoInfoEV](${cleanOrigin}/about)`,
+    `- [Contact](${cleanOrigin}/contact)`,
     ""
   ].join("\n");
 }
@@ -12667,6 +13036,50 @@ ${urlEntries.map(
 </urlset>
 `;
 }
+function buildFactualModelDescription(model) {
+  const fullName = `${model.brand} ${model.model}${model.variant ? ` (${model.variant})` : ""}`.trim();
+  const sentences = [];
+  const categoryText = model.category ? ` in the ${model.category} segment` : "";
+  const hasPrice = typeof model.price === "number" && model.price > 0;
+  const priceClause = hasPrice ? ` with a listed price of ${model.currency || "PKR"} ${model.price.toLocaleString("en-PK")} in Pakistan` : "";
+  sentences.push(
+    `${fullName} is an electric two-wheeler${model.brand ? ` by ${model.brand}` : ""}${categoryText}${priceClause}.`
+  );
+  const perfParts = [];
+  if (model.motor) perfParts.push(`a ${model.motor} motor`);
+  if (model.batteryLabel) {
+    perfParts.push(
+      `a ${model.batteryLabel} battery${model.batteryWh ? ` (${model.batteryWh} Wh)` : ""}`
+    );
+  } else if (model.batteryWh) {
+    perfParts.push(`a ${model.batteryWh} Wh battery`);
+  }
+  if (perfParts.length > 0) {
+    sentences.push(`It is equipped with ${perfParts.join(" and ")}.`);
+  }
+  const statParts = [];
+  if (model.rangeMin || model.rangeMax) {
+    const rText = model.rangeText || (model.rangeMin === model.rangeMax ? `${model.rangeMin} km` : `${model.rangeMin}-${model.rangeMax} km`);
+    statParts.push(`listed range of ${rText}`);
+  }
+  if (model.topSpeed) statParts.push(`top speed of ${model.topSpeed}`);
+  if (model.chargeTime) statParts.push(`charging time of ${model.chargeTime}`);
+  if (statParts.length > 0) {
+    sentences.push(`Published figures list a ${statParts.join(", ")}.`);
+  }
+  const buildParts = [];
+  if (model.brakes) buildParts.push(`brakes: ${model.brakes}`);
+  if (model.suspension) buildParts.push(`suspension: ${model.suspension}`);
+  if (model.weight) buildParts.push(`curb weight: ${model.weight}`);
+  if (model.loadingCapacity) buildParts.push(`loading capacity: ${model.loadingCapacity}`);
+  if (buildParts.length > 0) {
+    sentences.push(`Hardware specifications include ${buildParts.join("; ")}.`);
+  }
+  if (model.warranty) {
+    sentences.push(`Published warranty details: ${model.warranty}.`);
+  }
+  return sentences.join(" ");
+}
 function pickRelatedModels(target, allModels, count = 3) {
   const others = allModels.filter((m) => m.id !== target.id);
   const targetPrice = target.price || 0;
@@ -12692,17 +13105,17 @@ function renderSsrRootContent(pathname, search, seo, models, posts) {
     { href: "/", label: "Home" },
     { href: "/ev", label: "EV Bikes & Scooters" },
     { href: "/products", label: "Fleet Catalog" },
-    { href: "/comparison", label: "Side-by-Side Comparison" },
-    { href: "/savings", label: "EV vs Petrol Savings" },
-    { href: "/range", label: "Range Estimator" },
+    { href: "/comparison", label: "Comparison" },
+    { href: "/savings", label: "Savings" },
+    { href: "/range", label: "Range" },
     { href: "/charging", label: "Charging Cost" },
-    { href: "/solar", label: "Solar EV Calculator" },
-    { href: "/battery", label: "Battery Health" },
+    { href: "/solar", label: "Solar" },
+    { href: "/battery", label: "Battery" },
     { href: "/rider", label: "Rider Profit" },
-    { href: "/charging-stations", label: "Charging Stations" },
-    { href: "/blogs", label: "EV Guides & Blog" },
-    { href: "/content", label: "FAQs & Checklists" },
-    { href: "/about", label: "About GoInfoEV" },
+    { href: "/charging-stations", label: "Stations" },
+    { href: "/blogs", label: "Blogs" },
+    { href: "/content", label: "FAQs" },
+    { href: "/about", label: "About" },
     { href: "/contact", label: "Contact" }
   ].map((l) => `<a href="${escapeHtmlAttr(l.href)}">${escapeHtmlText(l.label)}</a>`).join(" \xB7 ");
   if (modelSlug) {
@@ -12712,32 +13125,76 @@ function renderSsrRootContent(pathname, search, seo, models, posts) {
     );
     if (model) {
       const fullName = `${model.brand} ${model.model}${model.variant ? ` (${model.variant})` : ""}`.trim();
-      const priceText = model.price ? `PKR ${model.price.toLocaleString("en-PK")}` : "Price on request";
-      const rangeText = model.rangeMin === model.rangeMax ? `${model.rangeMin} km` : `${model.rangeMin}-${model.rangeMax} km`;
+      const hasPrice = typeof model.price === "number" && model.price > 0;
+      const rangeText = model.rangeText || (model.rangeMin || model.rangeMax ? model.rangeMin === model.rangeMax ? `${model.rangeMin} km` : `${model.rangeMin}-${model.rangeMax} km` : "");
+      const chemMap = {
+        lfp: "Lithium Iron Phosphate (LFP)",
+        nmc: "Lithium NMC",
+        graphene: "Graphene",
+        "lead-acid": "Lead-Acid"
+      };
+      const specRows = [];
+      const addSpec = (label, val) => {
+        const s = val === null || val === void 0 ? "" : String(val).trim();
+        if (s) specRows.push([label, s]);
+      };
+      if (hasPrice) addSpec("Price in Pakistan", `${model.currency || "PKR"} ${model.price.toLocaleString("en-PK")}`);
+      addSpec("Brand", model.brand);
+      addSpec("Model", model.model);
+      addSpec("Variant", model.variant);
+      addSpec("Category", model.category);
+      addSpec("Battery Pack", model.batteryLabel || model.batteryType);
+      if (model.batteryWh) addSpec("Battery Energy", `${model.batteryWh} Wh`);
+      if (model.voltage && model.ampHours) addSpec("Voltage & Capacity", `${model.voltage}V / ${model.ampHours}Ah`);
+      else if (model.voltage) addSpec("Voltage", `${model.voltage}V`);
+      else if (model.ampHours) addSpec("Battery Capacity", `${model.ampHours}Ah`);
+      addSpec("Battery Chemistry", model.chemistry ? chemMap[model.chemistry] || model.chemistry.toUpperCase() : "");
+      addSpec("Motor", model.motor);
+      addSpec("Range", rangeText);
+      addSpec("Top Speed", model.topSpeed);
+      addSpec("Charging Time", model.chargeTime);
+      addSpec("Charger", model.charger);
+      if (model.speedModes) addSpec("Speed Modes", `${model.speedModes} Modes`);
+      addSpec("Curb Weight", model.weight);
+      addSpec("Loading Capacity", model.loadingCapacity);
+      addSpec("Brakes", model.brakes);
+      addSpec("Suspension", model.suspension);
+      addSpec("Security", model.security);
+      if (typeof model.regenBraking === "boolean") addSpec("Regenerative Braking", model.regenBraking ? "Yes" : "No");
+      addSpec("Water Resistance", model.waterResistance);
+      if (Array.isArray(model.colors) && model.colors.length > 0) addSpec("Available Colors", model.colors.join(", "));
+      addSpec("Warranty", model.warranty);
+      const factualSummary = buildFactualModelDescription(model);
+      const specHtml = specRows.map(([k, v]) => `<tr><th scope="row">${escapeHtmlText(k)}</th><td>${escapeHtmlText(v)}</td></tr>`).join("");
+      const featuresHtml = Array.isArray(model.keyFeatures) && model.keyFeatures.length > 0 ? `<section><h2>Key Features &amp; Equipment</h2><ul>${model.keyFeatures.filter((f) => String(f || "").trim()).map((f) => `<li>${escapeHtmlText(f)}</li>`).join("")}</ul></section>` : "";
+      const highlightsHtml = Array.isArray(model.featureHighlights) && model.featureHighlights.length > 0 ? `<section><h2>Highlights</h2><ul>${model.featureHighlights.filter((h) => h && (h.title || h.description)).map(
+        (h) => `<li><strong>${escapeHtmlText(h.title || "")}</strong>${h.description ? `: ${escapeHtmlText(h.description)}` : ""}</li>`
+      ).join("")}</ul></section>` : "";
+      const extraNotes = [model.note, model.notes, model.extraFeatures].map((s) => String(s || "").trim()).filter((s, idx, arr) => s && arr.indexOf(s) === idx);
+      const notesHtml = extraNotes.length > 0 ? `<section><h2>Model Notes</h2>${extraNotes.map((n) => `<p>${escapeHtmlText(n)}</p>`).join("")}</section>` : "";
       const related = pickRelatedModels(model, models, 4);
       const relatedLinks = related.map((rel) => {
         const relName = `${rel.brand} ${rel.model}${rel.variant ? ` (${rel.variant})` : ""}`.trim();
-        const relPrice = rel.price ? `PKR ${rel.price.toLocaleString("en-PK")}` : "Contact showroom";
-        return `<li><a href="/ev/${encodeURIComponent(rel.id)}">${escapeHtmlText(relName)} \u2014 ${escapeHtmlText(relPrice)}</a></li>`;
+        const relPrice = rel.price ? `PKR ${rel.price.toLocaleString("en-PK")}` : "";
+        const relRange = rel.rangeMin || rel.rangeMax ? `${rel.rangeMin}-${rel.rangeMax} km` : "";
+        const meta = [relPrice, relRange].filter(Boolean).join(", ");
+        return `<li><a href="/ev/${encodeURIComponent(rel.id)}">${escapeHtmlText(relName)}</a>${meta ? ` (${escapeHtmlText(meta)})` : ""}</li>`;
       }).join("");
-      return `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:Manrope,sans-serif;color:#071B2B">
-  <nav aria-label="Breadcrumb"><a href="/">Home</a> &rsaquo; <a href="/ev">Electric Bikes &amp; Scooters (/ev)</a> &rsaquo; <span>${escapeHtmlText(fullName)}</span></nav>
-  <h1>${escapeHtmlText(fullName)} Price in Pakistan 2026 &amp; Full Specs</h1>
-  <p>${escapeHtmlText(seo.description)}</p>
-  <dl>
-    <dt>Price in Pakistan</dt><dd>${escapeHtmlText(priceText)}</dd>
-    <dt>Brand</dt><dd>${escapeHtmlText(model.brand)}</dd>
-    <dt>Battery</dt><dd>${escapeHtmlText(`${model.batteryLabel} (${model.batteryWh} Wh)`)}</dd>
-    <dt>Range</dt><dd>${escapeHtmlText(rangeText)}</dd>
-    <dt>Top Speed</dt><dd>${escapeHtmlText(model.topSpeed)}</dd>
-    <dt>Motor</dt><dd>${escapeHtmlText(model.motor)}</dd>
-    <dt>Charge Time</dt><dd>${escapeHtmlText(model.chargeTime)}</dd>
-  </dl>
-  <p><a href="/ev">Browse All Electric Bikes &amp; Scooters</a> | <a href="/products">Open EV Fleet Catalog</a> | <a href="/comparison">Compare Electric Bikes</a></p>
-  <section aria-label="Related Electric Bikes">
-    <h2>Related Electric Bikes &amp; Scooters</h2>
-    <ul>${relatedLinks}</ul>
-  </section>
+      const headingText2 = `${fullName} Specifications & Overview`;
+      const sourceHtml = model.source && /^https?:\/\//i.test(model.source) ? `<p>Reference source: <a href="${escapeHtmlAttr(model.source)}" rel="noopener noreferrer">${escapeHtmlText(model.sourceName || model.source)}</a></p>` : "";
+      return `<main>
+  <nav aria-label="Breadcrumb"><a href="/">Home</a> &rsaquo; <a href="/ev">Electric Bikes &amp; Scooters</a> &rsaquo; <span>${escapeHtmlText(fullName)}</span></nav>
+  <article>
+    <h1>${escapeHtmlText(headingText2)}</h1>
+    <p>${escapeHtmlText(factualSummary)}</p>
+    <section><h2>Full Technical Specifications</h2><table><tbody>${specHtml}</tbody></table></section>
+    ${featuresHtml}
+    ${highlightsHtml}
+    ${notesHtml}
+    ${sourceHtml}
+  </article>
+  <p><a href="/ev">Browse All Electric Bikes &amp; Scooters</a> \xB7 <a href="/products">EV Fleet Catalog</a> \xB7 <a href="/comparison">Compare Electric Bikes</a> \xB7 <a href="/savings">Calculate Petrol Savings</a></p>
+  <section aria-label="Related Electric Bikes"><h2>Related Electric Bikes &amp; Scooters</h2><ul>${relatedLinks}</ul></section>
 </main>`;
     }
   }
@@ -12745,37 +13202,50 @@ function renderSsrRootContent(pathname, search, seo, models, posts) {
   if (blogSlug) {
     const post = posts.find((p) => p.id.toLowerCase() === blogSlug.toLowerCase());
     if (post) {
+      const h1Text = getDistinctBlogHeading(post.title, seo.title);
+      const introText = post.content?.introduction || post.excerpt || "";
+      const sectionsHtml = Array.isArray(post.content?.sections) ? post.content.sections.map((sec) => {
+        const heading = sec.heading ? `<h2>${escapeHtmlText(sec.heading)}</h2>` : "";
+        const bodyHtml = Array.isArray(sec.body) ? sec.body.filter((p) => String(p || "").trim()).map((p) => `<p>${renderInlineLinksHtml(p)}</p>`).join("") : "";
+        const tableHtml = sec.table && Array.isArray(sec.table.headers) && Array.isArray(sec.table.rows) ? `<table><thead><tr>${sec.table.headers.map((h) => `<th>${escapeHtmlText(h)}</th>`).join("")}</tr></thead><tbody>${sec.table.rows.map(
+          (r) => `<tr>${r.map((c) => `<td>${renderInlineLinksHtml(c)}</td>`).join("")}</tr>`
+        ).join("")}</tbody></table>` : "";
+        const calloutHtml = sec.callout ? `<blockquote>${renderInlineLinksHtml(sec.callout)}</blockquote>` : "";
+        return `<section>${heading}${bodyHtml}${tableHtml}${calloutHtml}</section>`;
+      }).join("") : "";
+      const takeawaysHtml = Array.isArray(post.content?.takeaways) && post.content.takeaways.length > 0 ? `<section><h2>Key Takeaways</h2><ul>${post.content.takeaways.filter((t) => String(t || "").trim()).map((t) => `<li>${renderInlineLinksHtml(t)}</li>`).join("")}</ul></section>` : "";
       const relatedPosts = posts.filter((p) => p.id !== post.id).slice(0, 4).map((p) => `<li><a href="/blogs/${encodeURIComponent(p.id)}">${escapeHtmlText(p.title)}</a></li>`).join("");
-      return `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:Manrope,sans-serif;color:#071B2B">
+      const metaLine = [post.author, post.date, post.category].filter(Boolean).join(" \xB7 ");
+      return `<main>
   <nav aria-label="Breadcrumb"><a href="/">Home</a> &rsaquo; <a href="/blogs">EV Guides &amp; Blog</a> &rsaquo; <span>${escapeHtmlText(post.title)}</span></nav>
-  <h1>${escapeHtmlText(post.title)}</h1>
-  <p>${escapeHtmlText(post.excerpt)}</p>
-  <p><a href="/blogs">All EV Guides</a> | <a href="/ev">Browse Electric Bikes &amp; Scooters</a></p>
-  <section aria-label="More EV Guides">
-    <h2>More EV Guides</h2>
-    <ul>${relatedPosts}</ul>
-  </section>
+  <article>
+    <h1>${escapeHtmlText(h1Text)}</h1>
+    ${metaLine ? `<p>${escapeHtmlText(metaLine)}</p>` : ""}
+    ${introText ? `<p>${renderInlineLinksHtml(introText)}</p>` : ""}
+    ${sectionsHtml}
+    ${takeawaysHtml}
+  </article>
+  <p><a href="/blogs">All EV Guides</a> \xB7 <a href="/ev">Browse Electric Bikes &amp; Scooters</a> \xB7 <a href="/sitemap.xml">Sitemap</a></p>
+  <section aria-label="More EV Guides"><h2>More EV Guides</h2><ul>${relatedPosts}</ul></section>
 </main>`;
     }
   }
+  const tabKey = (firstLower || searchParams.get("tab") || searchParams.get("page") || "home").toLowerCase();
+  const headingText = tabKey in PAGE_H1_HEADINGS ? PAGE_H1_HEADINGS[tabKey] : seo.title.replace(/\s*[|–-]\s*goinfoev\s*$/i, "").trim() || "GoInfoEV";
+  const brandCount = new Set(models.map((m) => m.brand).filter(Boolean)).size;
   const modelListItems = models.map((m) => {
     const fullName = `${m.brand} ${m.model}${m.variant ? ` (${m.variant})` : ""}`.trim();
-    const priceText = m.price ? `PKR ${m.price.toLocaleString("en-PK")}` : "Contact showroom";
-    return `<li><a href="/ev/${encodeURIComponent(m.id)}">${escapeHtmlText(fullName)} \u2014 ${escapeHtmlText(priceText)}</a></li>`;
+    const priceText = m.price ? `PKR ${m.price.toLocaleString("en-PK")}` : "";
+    return `<li><a href="/ev/${encodeURIComponent(m.id)}">${escapeHtmlText(fullName)}</a>${priceText ? ` \u2014 ${escapeHtmlText(priceText)}` : ""}</li>`;
   }).join("");
   const blogListItems = posts.map((p) => `<li><a href="/blogs/${encodeURIComponent(p.id)}">${escapeHtmlText(p.title)}</a></li>`).join("");
-  return `<main style="max-width:960px;margin:0 auto;padding:24px;font-family:Manrope,sans-serif;color:#071B2B">
+  return `<main>
   <nav aria-label="Primary">${navLinks}</nav>
-  <h1>${escapeHtmlText(seo.title)}</h1>
+  <h1>${escapeHtmlText(headingText)}</h1>
   <p>${escapeHtmlText(seo.description)}</p>
-  <section aria-label="Pakistan EV Fleet Catalog Links">
-    <h2>All Electric Bikes &amp; Scooters (${models.length} Models)</h2>
-    <ul>${modelListItems}</ul>
-  </section>
-  <section aria-label="EV Guides and Articles">
-    <h2>EV Guides &amp; Articles (${posts.length} Guides)</h2>
-    <ul>${blogListItems}</ul>
-  </section>
+  <p>GoInfoEV indexes ${models.length} electric bike and scooter models across ${brandCount} companies in Pakistan along with ${posts.length} published EV research guides and free calculators.</p>
+  <section aria-label="Pakistan EV Fleet Catalog Links"><h2>All Electric Bikes &amp; Scooters (${models.length} Models)</h2><ul>${modelListItems}</ul></section>
+  <section aria-label="EV Guides and Articles"><h2>EV Guides &amp; Articles (${posts.length} Guides)</h2><ul>${blogListItems}</ul></section>
 </main>`;
 }
 function injectSeoIntoHtml(html, seo, ssrBodyHtml) {
@@ -12787,7 +13257,9 @@ function injectSeoIntoHtml(html, seo, ssrBodyHtml) {
   const safeOgImage = escapeHtmlAttr(seo.ogImageUrl);
   const safeOgType = escapeHtmlAttr(seo.ogType);
   let out = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`).replace(/<meta\s+name=["']?description["']?[^>]*>/i, `<meta name="description" content="${safeDesc}" />`).replace(/<meta\s+name=["']?keywords["']?[^>]*>/i, `<meta name="keywords" content="${safeKeywords}" />`).replace(/<meta\s+name=["']?robots["']?[^>]*>/i, `<meta name="robots" content="${safeRobots}" />`).replace(/<link\s+rel=["']?canonical["']?[^>]*>/i, `<link rel="canonical" href="${safeCanonical}" />`).replace(/<meta\s+property=["']?og:type["']?[^>]*>/i, `<meta property="og:type" content="${safeOgType}" />`).replace(/<meta\s+property=["']?og:title["']?[^>]*>/i, `<meta property="og:title" content="${safeTitle}" />`).replace(/<meta\s+property=["']?og:description["']?[^>]*>/i, `<meta property="og:description" content="${safeDesc}" />`).replace(/<meta\s+property=["']?og:url["']?[^>]*>/i, `<meta property="og:url" content="${safeCanonical}" />`).replace(/<meta\s+property=["']?og:image["']?[^>]*>/i, `<meta property="og:image" content="${safeOgImage}" />`).replace(/<meta\s+name=["']?twitter:title["']?[^>]*>/i, `<meta name="twitter:title" content="${safeTitle}" />`).replace(/<meta\s+name=["']?twitter:description["']?[^>]*>/i, `<meta name="twitter:description" content="${safeDesc}" />`).replace(/<meta\s+name=["']?twitter:image["']?[^>]*>/i, `<meta name="twitter:image" content="${safeOgImage}" />`);
-  const jsonLdScripts = seo.jsonLd.map((schema) => `<script type="application/ld+json" data-seo-jsonld="true">${JSON.stringify(schema)}</script>`).join("\n    ");
+  const jsonLdScripts = seo.jsonLd.map(
+    (schema) => `<script type="application/ld+json" data-seo-jsonld="true">${JSON.stringify(schema).replace(/</g, "\\u003c")}</script>`
+  ).join("\n    ");
   if (/<script[^>]*data-seo-jsonld=["']?true["']?[^>]*>[\s\S]*?<\/script>/i.test(out)) {
     out = out.replace(/<script[^>]*data-seo-jsonld=["']?true["']?[^>]*>[\s\S]*?<\/script>/gi, jsonLdScripts);
   } else {
@@ -14884,6 +15356,14 @@ async function handler(req, res) {
   if (routeParam === "robots.txt" || urlPath === "/robots.txt") {
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     return res.status(200).send(generateRobotsTxt(CANONICAL_ORIGIN));
+  }
+  if (routeParam === "llms.txt" || urlPath === "/llms.txt") {
+    const catalogModels = catalogPersisted ? memoryCatalog : readCatalogFromDisk().models;
+    const brandCount = new Set(catalogModels.map((m) => m.brand).filter(Boolean)).size;
+    const blogs = getMergedVercelBlogs();
+    res.setHeader("Content-Type", "text/plain; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+    return res.status(200).send(generateLlmsTxt(CANONICAL_ORIGIN, catalogModels.length, brandCount, blogs.length));
   }
   if (routeParam === "sitemap.xml" || urlPath === "/sitemap.xml") {
     const catalogModels = catalogPersisted ? memoryCatalog : readCatalogFromDisk().models;
