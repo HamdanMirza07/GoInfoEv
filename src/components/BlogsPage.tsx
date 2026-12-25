@@ -16,14 +16,7 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { TabType } from './Navbar';
-import { BLOG_CATEGORIES } from '../data/allBlogPosts';
-import {
-  CONTENT_UPDATED_EVENT,
-  fetchBlogsStateFromServer,
-  mergeBlogsList,
-  readLocalBlogsState,
-  StoredBlogsState,
-} from '../utils/contentStore';
+import { useLiveBlogs } from '../hooks/useLiveBlogs';
 import { UI_TRANSLATIONS } from '../data/blogTranslations';
 import { renderInlineLinks } from '../utils/renderInlineLinks';
 import { clampTitle, getDistinctBlogHeading } from '../seo/seoConfig';
@@ -105,40 +98,7 @@ export const BlogsPage: React.FC<BlogsPageProps> = ({
     }
   }, [categoryRequestNonce, initialCategory, onArticleChange]);
 
-  const [blogsState, setBlogsState] = useState<StoredBlogsState>(() => readLocalBlogsState());
-
-  useEffect(() => {
-    let active = true;
-    const syncBlogs = async () => {
-      const next = await fetchBlogsStateFromServer();
-      if (active) setBlogsState(next);
-    };
-    syncBlogs();
-    const onUpdated = () => {
-      syncBlogs();
-    };
-    window.addEventListener(CONTENT_UPDATED_EVENT, onUpdated);
-    return () => {
-      active = false;
-      window.removeEventListener(CONTENT_UPDATED_EVENT, onUpdated);
-    };
-  }, []);
-
-  const articles = useMemo(() => mergeBlogsList(blogsState), [blogsState]);
-  const categories = useMemo(() => {
-    const base: string[] = [...BLOG_CATEGORIES];
-    const seen = new Set<string>(base);
-    for (const post of articles) {
-      const cat = String(post.category || '').trim();
-      if (cat && !seen.has(cat)) {
-        seen.add(cat);
-        base.push(cat);
-      }
-    }
-    return base;
-  }, [articles]);
-  const getCategoryCount = (cat: string) =>
-    cat === 'All' ? articles.length : articles.filter((p) => p.category === cat).length;
+  const { articles, categories, getCategoryCount } = useLiveBlogs();
   const ui = UI_TRANSLATIONS.en;
 
   const getCategoryBadgeClass = (category: string) => {

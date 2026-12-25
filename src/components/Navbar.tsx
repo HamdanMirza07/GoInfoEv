@@ -31,7 +31,7 @@ import {
 import { useSubscription } from '../context/SubscriptionContext';
 import { useCatalog } from '../context/CatalogContext';
 import { GlobalSearchBar } from './GlobalSearchBar';
-import { BLOG_CATEGORIES, getCategoryCount } from '../data/allBlogPosts';
+import { useLiveBlogs } from '../hooks/useLiveBlogs';
 
 export type TabType =
   | 'home'
@@ -110,6 +110,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const closeTimerRef = useRef<number | null>(null);
 
   const { totalCount, brands, brandCounts } = useCatalog();
+  const { totalBlogsCount, categories: blogCategories, getCategoryCount: getLiveBlogCategoryCount } = useLiveBlogs();
   const {
     user,
     isSubscriber,
@@ -269,7 +270,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'products', label: 'Fleet Catalog', shortLabel: 'Fleet', badge: `${totalCount}`, megaMenu: 'fleet' },
     { id: 'calculators', label: 'Calculators', shortLabel: 'Calculators', megaMenu: 'calculators' },
     { id: 'content', label: 'EV Guides', shortLabel: 'Guides', megaMenu: 'guides' },
-    { id: 'blogs', label: 'Blogs & Insights', shortLabel: 'Blogs', badge: '40+', megaMenu: 'blogs' },
+    { id: 'blogs', label: 'Blogs & Insights', shortLabel: 'Blogs', badge: `${totalBlogsCount}`, megaMenu: 'blogs' },
     { id: 'about', label: 'About Us', shortLabel: 'About' },
     { id: 'contact', label: 'Contact Us', shortLabel: 'Contact' },
   ];
@@ -280,7 +281,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'products', label: 'Catalog', icon: <Database className="w-3.5 h-3.5 text-emerald-400" />, badge: `${totalCount}` },
     { id: 'savings', label: 'Calculators', icon: <Calculator className="w-3.5 h-3.5 text-[#16A36A]" /> },
     { id: 'content', label: 'Guides', icon: <BookOpen className="w-3.5 h-3.5 text-emerald-300" /> },
-    { id: 'blogs', label: 'Blogs', icon: <FileText className="w-3.5 h-3.5 text-cyan-300" />, badge: '40+' },
+    { id: 'blogs', label: 'Blogs', icon: <FileText className="w-3.5 h-3.5 text-cyan-300" />, badge: `${totalBlogsCount}` },
   ];
 
   const firstMenuItems: {
@@ -293,7 +294,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'home', label: 'Home', desc: 'Main welcome dashboard & fleet overview', icon: <Home className="w-4 h-4 text-[#16A36A]" /> },
     { id: 'products', label: 'Fleet Catalog', desc: `Browse ${totalCount}+ verified EV motorcycle models in Pakistan`, icon: <Database className="w-4 h-4 text-[#16A36A]" />, badge: `${totalCount} Models` },
     { id: 'content', label: 'EV Buyer Guides & FAQs', desc: 'Pre-purchase checklist, battery tips & home wiring', icon: <BookOpen className="w-4 h-4 text-emerald-400" /> },
-    { id: 'blogs', label: 'Blogs & Insights', desc: '40+ in-depth EV technology, repair & tariff articles', icon: <FileText className="w-4 h-4 text-cyan-400" />, badge: '40+' },
+    { id: 'blogs', label: 'Blogs & Insights', desc: `${totalBlogsCount} in-depth EV technology, repair & tariff articles`, icon: <FileText className="w-4 h-4 text-cyan-400" />, badge: `${totalBlogsCount}` },
     { id: 'about', label: 'About Us & Creator', desc: 'Hamdan Mirza & OrinexAI partnership details', icon: <Info className="w-4 h-4 text-slate-300" /> },
     { id: 'contact', label: 'Contact Us', desc: 'Direct WhatsApp (+92 303 6001701) & inquiry form', icon: <Mail className="w-4 h-4 text-[#16A36A]" /> },
   ];
@@ -852,7 +853,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <div>
                     <h3 className="text-sm font-black text-[#071B2B]">Blogs &amp; EV Insights Library</h3>
                     <p className="text-xs text-slate-500">
-                      40+ researched English articles covering batteries, tariffs, and rider ROI
+                      {totalBlogsCount} researched English articles covering batteries, tariffs, and rider ROI
                     </p>
                   </div>
                   <button
@@ -866,7 +867,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </div>
 
                 <div className="grid grid-cols-4 gap-3">
-                  {BLOG_CATEGORIES.map((cat) => (
+                  {blogCategories.map((cat) => (
                     <button
                       key={cat}
                       type="button"
@@ -878,7 +879,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           {cat === 'All' ? 'All Articles' : cat}
                         </div>
                         <div className="text-[11px] text-slate-500 mt-0.5 font-mono tabular-nums">
-                          {getCategoryCount(cat)} guides
+                          {getLiveBlogCategoryCount(cat)} guides
                         </div>
                       </div>
                       <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-[#16A36A] shrink-0" />

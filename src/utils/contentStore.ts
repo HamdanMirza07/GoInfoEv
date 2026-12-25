@@ -34,7 +34,13 @@ const BLOGS_STORAGE_KEY = 'goinfoev_custom_blogs_v1';
 const GUIDES_STORAGE_KEY = 'goinfoev_custom_guides_v1';
 export const CONTENT_UPDATED_EVENT = 'goinfoev-content-updated';
 
+let inFlightBlogsPromise: Promise<StoredBlogsState> | null = null;
+let lastBlogsFetchedAt = 0;
+let cachedBlogsState: StoredBlogsState | null = null;
+
 export function notifyContentUpdated() {
+  lastBlogsFetchedAt = 0;
+  cachedBlogsState = null;
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new CustomEvent(CONTENT_UPDATED_EVENT));
   }
@@ -57,6 +63,8 @@ export function readLocalBlogsState(): StoredBlogsState {
 }
 
 export function saveLocalBlogsState(state: StoredBlogsState) {
+  cachedBlogsState = state;
+  lastBlogsFetchedAt = Date.now();
   try {
     localStorage.setItem(BLOGS_STORAGE_KEY, JSON.stringify(state));
   } catch {
@@ -102,23 +110,39 @@ export function saveLocalGuidesState(state: StoredGuidesState) {
   }
 }
 
-export async function fetchBlogsStateFromServer(): Promise<StoredBlogsState> {
-  try {
-    const res = await fetch('/api/blogs', { cache: 'no-store' });
-    const isJson = res.headers.get('content-type')?.includes('application/json');
-    if (res.ok && isJson) {
-      const data = await res.json();
-      const state: StoredBlogsState = {
-        customBlogs: Array.isArray(data?.customBlogs) ? data.customBlogs : [],
-        deletedIds: Array.isArray(data?.deletedIds) ? data.deletedIds : [],
-      };
-      saveLocalBlogsState(state);
-      return state;
-    }
-  } catch {
-    // fall back to local cache
+export async function fetchBlogsStateFromServer(force = false): Promise<StoredBlogsState> {
+  if (!force && cachedBlogsState && Date.now() - lastBlogsFetchedAt < 3000) {
+    return cachedBlogsState;
   }
-  return readLocalBlogsState();
+  if (!force && inFlightBlogsPromise) {
+    return inFlightBlogsPromise;
+  }
+
+  const promise = (async () => {
+    try {
+      const res = await fetch('/api/blogs', { cache: 'no-store' });
+      const isJson = res.headers.get('content-type')?.includes('application/json');
+      if (res.ok && isJson) {
+        const data = await res.json();
+        const state: StoredBlogsState = {
+          customBlogs: Array.isArray(data?.customBlogs) ? data.customBlogs : [],
+          deletedIds: Array.isArray(data?.deletedIds) ? data.deletedIds : [],
+        };
+        saveLocalBlogsState(state);
+        return state;
+      }
+    } catch {
+      // fall back to local cache
+    }
+    return readLocalBlogsState();
+  })().finally(() => {
+    if (inFlightBlogsPromise === promise) {
+      inFlightBlogsPromise = null;
+    }
+  });
+
+  inFlightBlogsPromise = promise;
+  return promise;
 }
 
 export async function fetchGuidesStateFromServer(): Promise<StoredGuidesState> {

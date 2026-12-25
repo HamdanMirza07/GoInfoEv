@@ -1,6 +1,7 @@
 import React from 'react';
 import { TabType } from './Navbar';
 import { useCatalog } from '../context/CatalogContext';
+import { useLiveBlogs } from '../hooks/useLiveBlogs';
 import { 
   ArrowUp, 
   ExternalLink, 
@@ -24,6 +25,7 @@ interface FooterProps {
 
 export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenWhatsAppForm }) => {
   const { totalCount, brands } = useCatalog();
+  const { totalBlogsCount } = useLiveBlogs();
   const WHATSAPP_NUMBER = '923036001701';
   const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('Hi Hamdan Mirza, I saw your goinfoEV platform and would like to connect!')}`;
   
@@ -151,7 +153,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate, onOpenWhatsAppForm }
                 className="flex items-center justify-between w-full text-slate-700 hover:text-[#071B2B] transition-colors cursor-pointer text-left font-medium whitespace-nowrap"
               >
                 <span>Blogs &amp; Insights</span>
-                <span className="text-[9px] px-1.5 py-0.2 bg-white text-cyan-600 rounded-full font-black shadow-2xs">40+</span>
+                <span className="text-[9px] px-1.5 py-0.2 bg-white text-cyan-600 rounded-full font-black shadow-2xs">{totalBlogsCount}</span>
               </button>
               <button
                 onClick={() => handleNavClick('about')}

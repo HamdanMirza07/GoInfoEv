@@ -3,6 +3,7 @@ import { EV_MODELS, EVModel, formatPKR, getFullName } from '../data/evModels';
 import { TabType } from './Navbar';
 import { useSubscription } from '../context/SubscriptionContext';
 import { useCatalog } from '../context/CatalogContext';
+import { useLiveBlogs } from '../hooks/useLiveBlogs';
 import { HOME_FAQS } from '../seo/seoConfig';
 import { 
   AnimatedBatteryCellSvg, 
@@ -71,6 +72,7 @@ interface HomeOverviewProps {
 export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelectModelForTool, onOpenModel }) => {
   const { isSubscriber, isPending, remainingUses, freeUsesCount, maxFreeUses, openSubscriptionModal } = useSubscription();
   const { models: activeCatalogModels } = useCatalog();
+  const { totalBlogsCount } = useLiveBlogs();
   const allModels = activeCatalogModels && activeCatalogModels.length > 0 ? activeCatalogModels : EV_MODELS;
 
   // Filter States
@@ -1627,7 +1629,7 @@ export const HomeOverview: React.FC<HomeOverviewProps> = ({ onNavigate, onSelect
               onClick={() => onNavigate('blogs')}
               className="px-4 py-2 rounded-xl bg-[#F5F8F6] hover:bg-slate-100 text-[#071B2B] border border-slate-200 text-xs font-bold transition-colors cursor-pointer"
             >
-              Read 40+ EV Guides
+              Read {totalBlogsCount} EV Guides
             </button>
             <button
               onClick={() => onNavigate('savings')}

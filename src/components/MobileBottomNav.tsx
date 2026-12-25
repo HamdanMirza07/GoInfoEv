@@ -25,6 +25,7 @@ import {
 } from 'lucide-react';
 import { useSubscription } from '../context/SubscriptionContext';
 import { useCatalog } from '../context/CatalogContext';
+import { useLiveBlogs } from '../hooks/useLiveBlogs';
 
 interface MobileBottomNavProps {
   activeTab: TabType;
@@ -35,6 +36,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, set
   const [toolsSheetOpen, setToolsSheetOpen] = useState(false);
   const [moreSheetOpen, setMoreSheetOpen] = useState(false);
   const { totalCount } = useCatalog();
+  const { totalBlogsCount } = useLiveBlogs();
   const { user, isSubscriber, isPending, openSubscriptionModal } = useSubscription();
 
   const handleNavClick = (tab: TabType) => {
@@ -63,7 +65,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ activeTab, set
 
   const moreItems: { id: TabType; label: string; desc: string; icon: React.ReactNode; badge?: string }[] = [
     { id: 'content', label: 'EV Buyer Guides & FAQs', desc: 'Pre-purchase checklist & battery maintenance', icon: <BookOpen className="w-4 h-4 text-emerald-400" /> },
-    { id: 'blogs', label: 'Blogs & Insights', desc: '40+ in-depth EV technology & tariff articles', icon: <FileText className="w-4 h-4 text-cyan-400" />, badge: '40+' },
+    { id: 'blogs', label: 'Blogs & Insights', desc: `${totalBlogsCount} in-depth EV technology & tariff articles`, icon: <FileText className="w-4 h-4 text-cyan-400" />, badge: `${totalBlogsCount}` },
     { id: 'about', label: 'About Us & Creator', desc: 'Hamdan Mirza & OrinexAI partnership details', icon: <Info className="w-4 h-4 text-slate-300" /> },
     { id: 'contact', label: 'Contact Us', desc: 'WhatsApp (+92 303 6001701) & inquiry form', icon: <Mail className="w-4 h-4 text-[#16A36A]" /> },
     { id: 'admin', label: 'Admin Portal', desc: 'CSV Product Fleet Manager & Settings', icon: <Lock className="w-4 h-4 text-[#F0B429]" />, badge: 'CSV' },
